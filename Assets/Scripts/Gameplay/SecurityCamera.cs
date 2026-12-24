@@ -54,7 +54,7 @@ namespace LostPassenger.FP
             if (alarmCooldown > 0f) alarmCooldown -= Time.deltaTime;
 
             var dir = NightAirportDirector.Instance;
-            if (dir == null || !dir.IsRunning || dir.player == null) return;
+            if (dir == null || !dir.IsRunning || dir.IsPlayerHidden || dir.player == null) return;
 
             Transform target = dir.player.transform;
             Vector3 eye = pivot.position;

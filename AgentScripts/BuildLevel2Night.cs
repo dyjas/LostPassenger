@@ -36,6 +36,7 @@ public static class BuildLevel2Night
         var world = new GameObject("FrankfurtAirport_8Rooms");
         BuildShellAndRooms(world.transform);
         BuildProps(world.transform);
+        BuildPuzzlesAndLockers(world.transform);
         BuildDoors(world.transform);
         BuildPickups(world.transform);
         BuildCameras(world.transform);
@@ -66,7 +67,7 @@ public static class BuildLevel2Night
             new EditorBuildSettingsScene(ScenePath, true)
         };
         AssetDatabase.SaveAssets();
-        return "Mass-swarmed 8-room Level 2 Frankfurt Airport (7 guards + 4 CCTV cameras + breaker + expanded tarmac) at " + ScenePath;
+        return "Built RE x RV Level 2 (3 scary guards + 4-digit keypad safe + 4 clue notes + Blue/Green/Red keycards + 3 fuses + voltage breaker + 4 hiding lockers) at " + ScenePath;
     }
 
     private static Texture2D SavePng(string name, Texture2D tex)
@@ -437,10 +438,14 @@ public static class BuildLevel2Night
         AddSign("OutletSign", p, new Vector3(-26.6f, 3.0f, 8f), new Vector3(0f, -90f, 0f), "WORKING\nOUTLET", Color.black, mNeonGreen, new Vector3(2.8f, 1.1f, 0.2f));
         outlet.AddComponent<NightInteractable>().kind = NightInteractable.ZoneKind.WorkingOutlet;
 
-        // CCTV Breaker Switch inside NEW Room 8: CCTV SERVER ROOM!
-        var breaker = Prim(PrimitiveType.Cube, "CCTVBreaker", p, new Vector3(40.8f, 1.3f, 35.5f), new Vector3(0.6f, 1.4f, 1.3f), mNeonRed);
-        AddSign("BreakerSign", p, new Vector3(40.6f, 3.1f, 35.5f), new Vector3(0f, 90f, 0f), "CCTV\nBREAKER", Color.white, mNeonRed, new Vector3(2.8f, 1.1f, 0.2f));
-        var bz = breaker.AddComponent<NightInteractable>(); bz.kind = NightInteractable.ZoneKind.BreakerSwitch; bz.radius = 3.6f;
+        // Server Room Main Power Board (replaces instant CCTVBreaker — now requires 3 Fuses + Voltage Breaker Puzzle!)
+        var breaker = Prim(PrimitiveType.Cube, "PowerPanelBox", p, new Vector3(40.8f, 1.35f, 35.5f), new Vector3(0.65f, 1.8f, 1.6f), mTrim, true);
+        var pLed = Prim(PrimitiveType.Sphere, "StatusLED", breaker.transform, new Vector3(-0.55f, 0.35f, 0f), new Vector3(0.28f, 0.22f, 0.22f), mNeonRed).GetComponent<Renderer>();
+        AddSign("BreakerSign", p, new Vector3(40.6f, 3.25f, 35.5f), new Vector3(0f, 90f, 0f), "POWER BOARD\n(3 FUSES)", Color.white, mNeonRed, new Vector3(3.1f, 1.15f, 0.2f));
+        var pp = breaker.AddComponent<PowerPanel>();
+        pp.panelLabel = "SERVER POWER BOARD";
+        pp.statusLight = pLed;
+        pp.onlineMat = mNeonGreen;
 
         // Parked Cairo Express Jet on the EXPANDED Tarmac (z=70)!
         var jet = new GameObject("CairoJet").transform;
@@ -453,39 +458,47 @@ public static class BuildLevel2Night
         var hz = hatch.AddComponent<NightInteractable>(); hz.kind = NightInteractable.ZoneKind.CargoHatch; hz.radius = 4.8f;
     }
 
-    private static void BuildDoor(Transform p, string label, Vector3 pos, float rotY, float width, bool locked, bool keycard, bool bagUnlock = false)
+    private static void BuildDoor(Transform p, string label, Vector3 pos, float rotY, float width, bool locked,
+        InteractiveDoor.DoorKeyRequirement req = InteractiveDoor.DoorKeyRequirement.None, bool bagUnlock = false)
     {
         var root = new GameObject($"Door_{label}").transform;
         root.SetParent(p, false); root.position = pos; root.rotation = Quaternion.Euler(0f, rotY, 0f);
-        // Full-height solid door leaf (zero jumping/clipping through doors!)
         var leaf = Prim(PrimitiveType.Cube, "Leaf", root, new Vector3(0f, 2.45f, 0f), new Vector3(width, 4.9f, 0.42f), mShutter, true);
-        var indA = Prim(PrimitiveType.Cube, "IndA", root, new Vector3(width * 0.58f, 1.7f, -0.35f), new Vector3(0.32f, 0.48f, 0.14f), locked ? mNeonRed : mNeonGreen).GetComponent<Renderer>();
-        var indB = Prim(PrimitiveType.Cube, "IndB", root, new Vector3(width * 0.58f, 1.7f, 0.35f), new Vector3(0.32f, 0.48f, 0.14f), locked ? mNeonRed : mNeonGreen).GetComponent<Renderer>();
+        Material lockCol = req switch
+        {
+            InteractiveDoor.DoorKeyRequirement.BlueKeycard => mNeonBlue,
+            InteractiveDoor.DoorKeyRequirement.GreenKeycard => mNeonGreen,
+            InteractiveDoor.DoorKeyRequirement.PowerOnline => mNeonGold,
+            _ => mNeonRed
+        };
+        var indA = Prim(PrimitiveType.Cube, "IndA", root, new Vector3(width * 0.58f, 1.7f, -0.35f), new Vector3(0.32f, 0.48f, 0.14f), locked ? lockCol : mNeonGreen).GetComponent<Renderer>();
+        var indB = Prim(PrimitiveType.Cube, "IndB", root, new Vector3(width * 0.58f, 1.7f, 0.35f), new Vector3(0.32f, 0.48f, 0.14f), locked ? lockCol : mNeonGreen).GetComponent<Renderer>();
 
         var d = root.gameObject.AddComponent<InteractiveDoor>();
         d.doorLabel = label;
         d.movingLeaf = leaf.transform;
         d.openOffset = new Vector3(width * 0.92f, 0f, 0f);
         d.isLocked = locked;
-        d.requiresKeycard = keycard;
+        d.requiresKeycard = req == InteractiveDoor.DoorKeyRequirement.RedKeycard;
+        d.keyRequirement = req;
         d.triggersBaggageUnlock = bagUnlock;
         d.lockIndicators = new[] { indA, indB };
-        d.lockedMat = mNeonRed;
+        d.lockedMat = lockCol;
         d.unlockedMat = mNeonGreen;
     }
 
     private static void BuildDoors(Transform p)
     {
-        BuildDoor(p, "CLOSED CAFÉ", new Vector3(-12f, 0f, 8f), 90f, 4.3f, locked: false, keycard: false);
-        BuildDoor(p, "DUTY FREE", new Vector3(12f, 0f, 8f), 90f, 4.3f, locked: false, keycard: false);
-        BuildDoor(p, "MAINTENANCE", new Vector3(-20f, 0f, 21f), 0f, 3.9f, locked: false, keycard: false);
-        BuildDoor(p, "SECURITY HUB", new Vector3(20f, 0f, 21f), 0f, 3.9f, locked: false, keycard: false);
-        BuildDoor(p, "MAINT SHORTCUT", new Vector3(-12f, 0f, 34f), 90f, 4.3f, locked: false, keycard: false);
-        BuildDoor(p, "STAFF LOCKERS", new Vector3(-27.8f, 0f, 35.5f), 90f, 4.3f, locked: false, keycard: false);
-        BuildDoor(p, "SECURITY DOOR", new Vector3(12f, 0f, 34f), 90f, 4.3f, locked: false, keycard: false);
-        BuildDoor(p, "SERVER ROOM", new Vector3(27.8f, 0f, 35.5f), 90f, 4.3f, locked: false, keycard: false);
-        BuildDoor(p, "BAGGAGE CLAIM", new Vector3(0f, 0f, 22f), 0f, 5.1f, locked: true, keycard: true, bagUnlock: true);
-        BuildDoor(p, "TARMAC GATE", new Vector3(0f, 0f, 49f), 0f, 5.1f, locked: false, keycard: false);
+        BuildDoor(p, "CLOSED CAFÉ", new Vector3(-12f, 0f, 8f), 90f, 4.3f, locked: false);
+        BuildDoor(p, "DUTY FREE", new Vector3(12f, 0f, 8f), 90f, 4.3f, locked: false);
+        BuildDoor(p, "MAINTENANCE", new Vector3(-20f, 0f, 21f), 0f, 3.9f, locked: false);
+        BuildDoor(p, "SECURITY HUB", new Vector3(20f, 0f, 21f), 0f, 3.9f, locked: false);
+        BuildDoor(p, "MAINT SHORTCUT", new Vector3(-12f, 0f, 34f), 90f, 4.3f, locked: true, InteractiveDoor.DoorKeyRequirement.BlueKeycard);
+        BuildDoor(p, "STAFF LOCKERS", new Vector3(-27.8f, 0f, 35.5f), 90f, 4.3f, locked: true, InteractiveDoor.DoorKeyRequirement.BlueKeycard);
+        BuildDoor(p, "SECURITY DOOR", new Vector3(12f, 0f, 34f), 90f, 4.3f, locked: false);
+        BuildDoor(p, "SERVER ROOM", new Vector3(27.8f, 0f, 35.5f), 90f, 4.3f, locked: true, InteractiveDoor.DoorKeyRequirement.GreenKeycard);
+        BuildDoor(p, "BAGGAGE CLAIM", new Vector3(0f, 0f, 22f), 0f, 5.1f, locked: true, InteractiveDoor.DoorKeyRequirement.RedKeycard, bagUnlock: true);
+        BuildDoor(p, "TARMAC GATE", new Vector3(0f, 0f, 49f), 0f, 5.1f, locked: true, InteractiveDoor.DoorKeyRequirement.PowerOnline);
     }
 
     private static void BuildProps(Transform p)
@@ -582,6 +595,61 @@ public static class BuildLevel2Night
         tm.fontSize = 3.2f;
     }
 
+    private static void BuildClueNote(Transform p, string name, Vector3 pos, string title, int digitIdx, string template)
+    {
+        var g = Prim(PrimitiveType.Cube, name, p, pos, new Vector3(0.55f, 0.06f, 0.72f), mNeonGold);
+        g.AddComponent<BoxCollider>();
+        var n = g.AddComponent<ClueNote>();
+        n.noteTitle = title;
+        n.digitIndex = digitIdx;
+        n.noteBodyTemplate = template;
+        AddFloatingTag(g.transform, $"NOTE #{digitIdx + 1}", Palette.AccentGold);
+    }
+
+    private static void BuildHidingLocker(Transform p, string name, Vector3 pos, float yaw)
+    {
+        var root = new GameObject(name).transform;
+        root.SetParent(p, false); root.position = pos; root.rotation = Quaternion.Euler(0f, yaw, 0f);
+        Prim(PrimitiveType.Cube, "Body", root, new Vector3(0f, 1.15f, 0f), new Vector3(1.15f, 2.3f, 0.95f), mMetal, true);
+        Prim(PrimitiveType.Cube, "Trim", root, new Vector3(0f, 1.15f, 0.49f), new Vector3(1.02f, 2.12f, 0.05f), mBottle);
+        Prim(PrimitiveType.Cube, "Slit", root, new Vector3(0f, 1.6f, 0.52f), new Vector3(0.65f, 0.22f, 0.03f), mShadow);
+        var inside = new GameObject("Inside").transform; inside.SetParent(root, false); inside.localPosition = new Vector3(0f, 0.08f, 0.72f);
+        var exit = new GameObject("Exit").transform; exit.SetParent(root, false); exit.localPosition = new Vector3(0f, 0.08f, 1.65f);
+        var hl = root.gameObject.AddComponent<HidingLocker>();
+        hl.lockerLabel = "HIDE LOCKER";
+        hl.insidePoint = inside;
+        hl.exitPoint = exit;
+        AddFloatingTag(root, "HIDE [E]", Palette.PropTealLight);
+    }
+
+    private static void BuildPuzzlesAndLockers(Transform p)
+    {
+        // 4 Readable Clue Notes scattered across OPEN rooms -> randomized 4-digit Café Safe code!
+        BuildClueNote(p, "Note_1_Concourse", new Vector3(1.6f, 1.16f, 10f), "BOARDING MEMO", 0,
+            "Kraków -> Frankfurt delay sheet.\n\nFlight delayed by __ hours again...\n\nCAFÉ SAFE DIGIT #{0}:   {1}");
+        BuildClueNote(p, "Note_2_DutyFree", new Vector3(18.0f, 1.85f, 4.0f), "DUTY FREE RECEIPT", 1,
+            "Peter tried to buy 9 bottles.\nCashier yelled 'MAX 2 PER PASSPORT!'\n\nCAFÉ SAFE DIGIT #{0}:   {1}");
+        BuildClueNote(p, "Note_3_Cafe", new Vector3(-19.5f, 0.85f, 8.5f), "NAPKIN DOODLE", 2,
+            "Written in espresso stains:\n'bro do u want 2 zilla?'\n— Casper\n\nCAFÉ SAFE DIGIT #{0}:   {1}");
+        BuildClueNote(p, "Note_4_Maint", new Vector3(-23.0f, 1.66f, 30.0f), "STICKY NOTE", 3,
+            "PETER TEXT (03:14 AM):\n'which gate to go to??'\nCheck B42 before dawn!\n\nCAFÉ SAFE DIGIT #{0}:   {1}");
+
+        // Locked Closed Café Manager Safe (4-digit keypad -> rewards BLUE KEYCARD!)
+        var safe = Prim(PrimitiveType.Cube, "CafeSafe", p, new Vector3(-26.4f, 0.72f, 2.2f), new Vector3(1.2f, 1.44f, 1.1f), mTrim, true);
+        var sLed = Prim(PrimitiveType.Cube, "SafeLED", safe.transform, new Vector3(0.54f, 0.25f, 0f), new Vector3(0.08f, 0.2f, 0.3f), mNeonBlue).GetComponent<Renderer>();
+        var ks = safe.AddComponent<KeypadSafe>();
+        ks.safeLabel = "CAFÉ SAFE (4 DIGITS)";
+        ks.statusLight = sLed;
+        ks.unlockedMat = mNeonGreen;
+        AddFloatingTag(safe.transform, "SAFE [E]", Palette.PropTealLight);
+
+        // 4 Resident Evil Hiding Lockers in high-stakes wings!
+        BuildHidingLocker(p, "HideLocker_Concourse", new Vector3(-10.8f, 0f, -4.5f), 90f);
+        BuildHidingLocker(p, "HideLocker_Security", new Vector3(13.2f, 0f, 44.5f), 90f);
+        BuildHidingLocker(p, "HideLocker_Lockers", new Vector3(-40.2f, 0f, 35.5f), 90f);
+        BuildHidingLocker(p, "HideLocker_Baggage", new Vector3(-10.8f, 0f, 44.5f), 90f);
+    }
+
     private static void BuildPickups(Transform p)
     {
         // Duty Free Bottle (Weapon — inside DUTY FREE!)
@@ -593,6 +661,22 @@ public static class BuildLevel2Night
         var c = Prim(PrimitiveType.Cube, "Pickup_Charger", p, new Vector3(-20f, 1.1f, 34f), new Vector3(0.65f, 0.25f, 0.65f), mNeonGreen);
         var cp = c.AddComponent<NightPickup>(); cp.kind = NightKeyItem.ChargerCable; cp.label = "CHARGER CABLE";
         AddFloatingTag(c.transform, "CHARGER CABLE", Palette.AccentGold);
+
+        // 3 Power Fuses (Duty Free, Maintenance, Staff Lockers -> Server Room Power Board!)
+        var f1 = Prim(PrimitiveType.Cylinder, "Fuse_DutyFree", p, new Vector3(23f, 2.0f, 10f), new Vector3(0.28f, 0.52f, 0.28f), mNeonGold);
+        var fp1 = f1.AddComponent<NightPickup>(); fp1.kind = NightKeyItem.Fuse; fp1.label = "FUSE #1 (DUTY)";
+        AddFloatingTag(f1.transform, "FUSE 1", Palette.AccentGold);
+        var f2 = Prim(PrimitiveType.Cylinder, "Fuse_Maint", p, new Vector3(-23f, 1.8f, 38f), new Vector3(0.28f, 0.52f, 0.28f), mNeonGold);
+        var fp2 = f2.AddComponent<NightPickup>(); fp2.kind = NightKeyItem.Fuse; fp2.label = "FUSE #2 (MAINT)";
+        AddFloatingTag(f2.transform, "FUSE 2", Palette.AccentGold);
+        var f3 = Prim(PrimitiveType.Cylinder, "Fuse_Lockers", p, new Vector3(-34.2f, 1.15f, 35.5f), new Vector3(0.28f, 0.52f, 0.28f), mNeonGold);
+        var fp3 = f3.AddComponent<NightPickup>(); fp3.kind = NightKeyItem.Fuse; fp3.label = "FUSE #3 (LOCKERS)";
+        AddFloatingTag(f3.transform, "FUSE 3", Palette.AccentGold);
+
+        // GREEN KEYCARD inside Staff Lockers (unlocked via Blue Keycard from Café Safe!)
+        var gk = Prim(PrimitiveType.Cube, "Key_Green_Server", p, new Vector3(-37.5f, 1.25f, 44.5f), new Vector3(0.55f, 0.34f, 0.12f), mNeonGreen);
+        var gkp = gk.AddComponent<NightPickup>(); gkp.kind = NightKeyItem.GreenKeycard; gkp.label = "GREEN KEYCARD";
+        AddFloatingTag(gk.transform, "GREEN KEYCARD", Palette.PropTealLight);
 
         // Battery Pickups (+65% flashlight battery!)
         var bat1 = Prim(PrimitiveType.Cylinder, "Battery_Cafe", p, new Vector3(-23.5f, 1.1f, 14f), new Vector3(0.28f, 0.35f, 0.28f), mNeonBlue);
@@ -674,12 +758,9 @@ public static class BuildLevel2Night
 
     private static void BuildGuards(Transform p)
     {
-        BuildGuard(p, "Guard_Concourse", new[] { new Vector3(-6f, 0f, 14f), new Vector3(6f, 0f, 14f), new Vector3(6f, 0f, 19f), new Vector3(-6f, 0f, 19f) }, false);
-        BuildGuard(p, "Guard_CafeDoor", new[] { new Vector3(-8.5f, 0f, 4f), new Vector3(8.5f, 0f, 4f) }, false);
-        BuildGuard(p, "Guard_Maint", new[] { new Vector3(-16f, 0f, 26f), new Vector3(-24f, 0f, 26f), new Vector3(-24f, 0f, 40f), new Vector3(-16f, 0f, 40f) }, false);
-        BuildGuard(p, "Guard_Locker", new[] { new Vector3(-31.5f, 0f, 26f), new Vector3(-31.5f, 0f, 43f), new Vector3(-34.8f, 0f, 43f), new Vector3(-34.8f, 0f, 26f) }, false);
+        // Only 3 SCARIER, deliberate room-specific guards — quiet eerie rooms in between!
+        BuildGuard(p, "Guard_Concourse", new[] { new Vector3(-6.5f, 0f, 14f), new Vector3(6.5f, 0f, 14f), new Vector3(6.5f, 0f, 19f), new Vector3(-6.5f, 0f, 19f) }, false);
         BuildGuard(p, "Guard_Chief_Keycard", new[] { new Vector3(16f, 0f, 28f), new Vector3(16f, 0f, 40f), new Vector3(24f, 0f, 40f), new Vector3(24f, 0f, 28f) }, true);
-        BuildGuard(p, "Guard_Baggage", new[] { new Vector3(-8f, 0f, 42f), new Vector3(8f, 0f, 42f) }, false);
         BuildGuard(p, "Guard_Tarmac", new[] { new Vector3(-13f, 0f, 54f), new Vector3(13f, 0f, 54f), new Vector3(13f, 0f, 62f), new Vector3(-13f, 0f, 62f) }, false);
     }
 
@@ -722,7 +803,7 @@ public static class BuildLevel2Night
         for (int i = 0; i < pts.Length; i++) { var wp = new GameObject($"{name}_WP_{i}").transform; wp.SetParent(p, false); wp.position = pts[i]; wpObjs[i] = wp; }
         var ai = g.AddComponent<SecurityGuardAI>();
         ai.waypoints = wpObjs; ai.flashlight = spot; ai.dropsKeycardOnKo = chief; ai.isChief = chief;
-        ai.maxHp = chief ? 130f : 70f; ai.damage = chief ? 26f : 18f; ai.chaseSpeed = chief ? 6.3f : 5.7f; ai.spotDistance = chief ? 16f : 15f;
+        ai.maxHp = chief ? 150f : 95f; ai.damage = chief ? 34f : 24f; ai.chaseSpeed = chief ? 6.6f : 6.0f; ai.spotDistance = chief ? 17f : 16f;
     }
 
     private static void BuildPeterBraincells(Transform p)
@@ -910,7 +991,7 @@ public static class BuildLevel2Night
         var title = Panel("TitlePanel", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.85f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         dir.titlePanel = title.gameObject;
         Txt("T", title, "LEVEL 2: 3:00 AM AT FRANKFURT", 68f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.08f, 0.60f), new Vector2(0.92f, 0.78f), Vector2.zero, Vector2.zero);
-        Txt("S", title, "8 INTERCONNECTED ROOMS  •  7 GUARDS  •  4 CCTV CAMERAS  •  STEALTH & BREAKER\nDuty Free -> Maintenance -> Lockers -> Café -> Security -> Server Room -> Baggage -> Tarmac!", 21f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.06f, 0.44f), new Vector2(0.94f, 0.60f), Vector2.zero, Vector2.zero);
+        Txt("S", title, "3 SCARY GUARDS  •  QUIET PUZZLE AIRPORT  •  RE x RV THERE YET\nRead 4 Clue Notes -> Crack Café Safe -> Blue/Green/Red Keys -> 3 Fuses & Voltage Puzzle -> Hide in Lockers!", 21f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.06f, 0.44f), new Vector2(0.94f, 0.60f), Vector2.zero, Vector2.zero);
         dir.playButton = Btn("StartNightBtn", title, "WAKE UP (3:00 AM)", Palette.PeterShirt, new Vector2(0.5f, 0.28f), Vector2.zero, new Vector2(390f, 84f), 30f);
 
         var hud = new GameObject("HUDPanel", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -924,7 +1005,7 @@ public static class BuildLevel2Night
         wpRoot.gameObject.SetActive(false);
         var wp = playerGo.AddComponent<WorldPromptUI>(); wp.playerCamera = cam; wp.promptRoot = wpRoot.gameObject; wp.promptText = wpTxt;
 
-        var chk = Panel("ChecklistBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.9f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -278f), new Vector2(455f, -24f));
+        var chk = Panel("ChecklistBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.9f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -310f), new Vector2(465f, -24f));
         dir.checklistText = Txt("ChkTxt", chk, "3:00 AM OBJECTIVES", 17f, Palette.AccentGold, TextAlignmentOptions.TopLeft, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), Vector2.zero, Vector2.zero);
         dir.checklistText.textWrappingMode = TextWrappingModes.Normal;
 
@@ -969,5 +1050,77 @@ public static class BuildLevel2Night
         dir.restartButton = Btn("ReBtn", end, "TRY AGAIN", Palette.PeterShirt, new Vector2(0.5f, 0.28f), new Vector2(-170f, 0f), new Vector2(280f, 76f), 26f);
         dir.backToL1Button = Btn("L1Btn", end, "REPLAY LEVEL 1", Palette.WallPanel, new Vector2(0.5f, 0.28f), new Vector2(170f, 0f), new Vector2(290f, 76f), 24f);
         end.gameObject.SetActive(false);
+
+        BuildPuzzleModals(dir, cGo.transform);
+    }
+
+    private static void BuildPuzzleModals(NightAirportDirector dir, Transform canvasRoot)
+    {
+        // Hiding Locker Peek Slit Overlay!
+        var hide = new GameObject("HidingOverlay", typeof(RectTransform)).GetComponent<RectTransform>();
+        hide.SetParent(canvasRoot, false); hide.anchorMin = Vector2.zero; hide.anchorMax = Vector2.one; hide.offsetMin = Vector2.zero; hide.offsetMax = Vector2.zero;
+        Panel("SlitL", hide, new Color(0.04f, 0.06f, 0.1f, 0.94f), new Vector2(0f, 0f), new Vector2(0.32f, 1f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        Panel("SlitR", hide, new Color(0.04f, 0.06f, 0.1f, 0.94f), new Vector2(0.68f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        Panel("SlitT", hide, new Color(0.04f, 0.06f, 0.1f, 0.94f), new Vector2(0.32f, 0.78f), new Vector2(0.68f, 1f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        Panel("SlitB", hide, new Color(0.04f, 0.06f, 0.1f, 0.94f), new Vector2(0.32f, 0f), new Vector2(0.68f, 0.22f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        hide.gameObject.SetActive(false);
+        hide.SetAsFirstSibling();
+        dir.hidingOverlay = hide.gameObject;
+
+        // 1. Readable Clue Note Modal (parchment style!)
+        var noteBg = Panel("NoteModal", canvasRoot, Palette.WithAlpha(Palette.ShadowDark, 0.72f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var noteCard = Panel("NoteCard", noteBg, Palette.Hex("#F7EDD0"), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -220f), new Vector2(340f, 220f));
+        dir.noteTitleText = Txt("NT", noteCard, "SCRIBBLED NOTE", 30f, Palette.ShadowDark, TextAlignmentOptions.Center, new Vector2(0.06f, 0.78f), new Vector2(0.94f, 0.94f), Vector2.zero, Vector2.zero);
+        dir.noteBodyText = Txt("NB", noteCard, "", 24f, Palette.Hex("#262936"), TextAlignmentOptions.Center, new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.74f), Vector2.zero, Vector2.zero);
+        dir.noteBodyText.textWrappingMode = TextWrappingModes.Normal;
+        dir.noteCloseBtn = Btn("NoteClose", noteCard, "CLOSE [ESC]", Palette.Trim, new Vector2(0.5f, 0.12f), Vector2.zero, new Vector2(220f, 56f), 22f);
+        noteBg.gameObject.SetActive(false);
+        dir.noteModal = noteBg.gameObject;
+
+        // 2. Interactive 4-Digit Keypad Modal (Closed Café Safe!)
+        var kpBg = Panel("KeypadModal", canvasRoot, Palette.WithAlpha(Palette.ShadowDark, 0.78f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var kpCard = Panel("KpCard", kpBg, Palette.Hex("#1A2232"), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-240f, -310f), new Vector2(240f, 310f));
+        Txt("KT", kpCard, "CAFÉ MANAGER SAFE", 24f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f), Vector2.zero, Vector2.zero);
+        var disp = Panel("Disp", kpCard, Palette.ShadowDark, new Vector2(0.10f, 0.76f), new Vector2(0.90f, 0.87f), Vector2.zero, Vector2.zero);
+        dir.keypadDisplayText = Txt("DT", disp, "____", 44f, Palette.PropTealLight, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        dir.keypadFeedbackText = Txt("KF", kpCard, "ENTER 4-DIGIT CODE", 16f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.08f, 0.69f), new Vector2(0.92f, 0.75f), Vector2.zero, Vector2.zero);
+
+        dir.keypadDigitBtns = new Button[10];
+        for (int i = 1; i <= 9; i++)
+        {
+            int row = (i - 1) / 3;
+            int col = (i - 1) % 3;
+            float x = -112f + col * 112f;
+            float y = 78f - row * 78f;
+            dir.keypadDigitBtns[i] = Btn($"Key_{i}", kpCard, i.ToString(), Palette.WallPanel, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(96f, 64f), 28f);
+        }
+        dir.keypadClearBtn = Btn("Key_CLR", kpCard, "CLR", Palette.HazardOrange, new Vector2(0.5f, 0.5f), new Vector2(-112f, -156f), new Vector2(96f, 64f), 20f);
+        dir.keypadDigitBtns[0] = Btn("Key_0", kpCard, "0", Palette.WallPanel, new Vector2(0.5f, 0.5f), new Vector2(0f, -156f), new Vector2(96f, 64f), 28f);
+        dir.keypadEnterBtn = Btn("Key_OK", kpCard, "OK", Palette.PeterShirt, new Vector2(0.5f, 0.5f), new Vector2(112f, -156f), new Vector2(96f, 64f), 22f);
+        dir.keypadCloseBtn = Btn("KpClose", kpCard, "CLOSE [ESC]", Palette.Trim, new Vector2(0.5f, 0.5f), new Vector2(0f, -248f), new Vector2(220f, 52f), 20f);
+        kpBg.gameObject.SetActive(false);
+        dir.keypadModal = kpBg.gameObject;
+
+        // 3. Server Room Fuse & Voltage Breaker Puzzle Modal!
+        var pwBg = Panel("PowerModal", canvasRoot, Palette.WithAlpha(Palette.ShadowDark, 0.80f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var pwCard = Panel("PwCard", pwBg, Palette.Hex("#1A2232"), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -270f), new Vector2(340f, 270f));
+        Txt("PT", pwCard, "SERVER POWER BOARD", 28f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.86f), new Vector2(0.95f, 0.96f), Vector2.zero, Vector2.zero);
+        dir.powerStatusText = Txt("PS", pwCard, "MISSING FUSES: 0/3", 20f, Palette.HazardOrange, TextAlignmentOptions.Center, new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.84f), Vector2.zero, Vector2.zero);
+        dir.powerVoltageText = Txt("PV", pwCard, "CURRENT: 0V  /  TARGET: 80V", 28f, Palette.PropTealLight, TextAlignmentOptions.Center, new Vector2(0.06f, 0.62f), new Vector2(0.94f, 0.72f), Vector2.zero, Vector2.zero);
+
+        dir.breakerBtns = new Button[4];
+        dir.breakerLabels = new TextMeshProUGUI[4];
+        string[] defNames = { "A (+30V) [OFF]", "B (+20V) [OFF]", "C (+50V) [OFF]", "D (+10V) [OFF]" };
+        for (int i = 0; i < 4; i++)
+        {
+            float bx = (i % 2 == 0) ? -148f : 148f;
+            float by = (i < 2) ? 18f : -76f;
+            var btn = Btn($"Breaker_{i}", pwCard, defNames[i], Palette.WallPanel, new Vector2(0.5f, 0.5f), new Vector2(bx, by), new Vector2(268f, 70f), 22f);
+            dir.breakerBtns[i] = btn;
+            dir.breakerLabels[i] = btn.GetComponentInChildren<TextMeshProUGUI>();
+        }
+        dir.powerCloseBtn = Btn("PwClose", pwCard, "CLOSE [ESC]", Palette.Trim, new Vector2(0.5f, 0.12f), Vector2.zero, new Vector2(220f, 52f), 20f);
+        pwBg.gameObject.SetActive(false);
+        dir.powerModal = pwBg.gameObject;
     }
 }

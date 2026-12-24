@@ -152,7 +152,8 @@ namespace LostPassenger.FP
             float detectRange = crouching ? spotDistance * 0.52f : spotDistance;
             float nearRange = crouching ? 2.6f : 4.8f;
 
-            bool seesPlayer = dist < detectRange && (angle < 60f || dist < nearRange) && HasLineOfSight(dir.player.transform, detectRange);
+            bool hidden = dir.IsPlayerHidden;
+            bool seesPlayer = !hidden && dist < detectRange && (angle < 60f || dist < nearRange) && HasLineOfSight(dir.player.transform, detectRange);
 
             if (seesPlayer)
             {

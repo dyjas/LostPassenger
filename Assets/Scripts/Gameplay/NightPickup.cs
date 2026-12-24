@@ -9,7 +9,10 @@ namespace LostPassenger.FP
         RedKeycard,
         LostBag,
         Battery,
-        EnergySnack
+        EnergySnack,
+        BlueKeycard,
+        GreenKeycard,
+        Fuse
     }
 
     /// <summary>

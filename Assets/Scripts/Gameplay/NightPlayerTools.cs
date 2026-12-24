@@ -48,7 +48,7 @@ namespace LostPassenger.FP
         private void Update()
         {
             var dir = NightAirportDirector.Instance;
-            if (dir == null || !dir.IsRunning) return;
+            if (dir == null || !dir.IsRunning || dir.IsModalOpen || dir.IsPlayerHidden) return;
 
             if (playerFlashlight != null && playerFlashlight.enabled)
             {

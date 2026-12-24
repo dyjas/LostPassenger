@@ -15,10 +15,13 @@ namespace LostPassenger.FP
         public Material lockedMat;
         public Material unlockedMat;
 
+        public enum DoorKeyRequirement { None, BlueKeycard, GreenKeycard, RedKeycard, PowerOnline }
+
         public Vector3 openOffset = new Vector3(3.4f, 0f, 0f);
         public float slideSpeed = 5.5f;
         public bool isLocked;
         public bool requiresKeycard;
+        public DoorKeyRequirement keyRequirement = DoorKeyRequirement.None;
         public bool isOpen;
         public bool triggersBaggageUnlock;
 
@@ -26,16 +29,57 @@ namespace LostPassenger.FP
         private Vector3 openPos;
         private float rattleTimer;
 
+        private DoorKeyRequirement EffectiveReq
+        {
+            get
+            {
+                if (keyRequirement != DoorKeyRequirement.None) return keyRequirement;
+                return requiresKeycard ? DoorKeyRequirement.RedKeycard : DoorKeyRequirement.None;
+            }
+        }
+
+        private bool CanUnlock(NightAirportDirector d)
+        {
+            if (d == null) return false;
+            return EffectiveReq switch
+            {
+                DoorKeyRequirement.BlueKeycard => d.HasBlueKeycard,
+                DoorKeyRequirement.GreenKeycard => d.HasGreenKeycard,
+                DoorKeyRequirement.RedKeycard => d.HasKeycard,
+                DoorKeyRequirement.PowerOnline => d.PowerRestored,
+                _ => true
+            };
+        }
+
         public string PromptText
         {
             get
             {
-                if (isLocked && requiresKeycard)
+                if (isLocked)
                 {
                     var d = NightAirportDirector.Instance;
-                    return (d != null && d.HasKeycard) ? $"[E] UNLOCK {doorLabel} (RED KEYCARD)" : $"[E] LOCKED — NEED RED KEYCARD";
+                    var req = EffectiveReq;
+                    if (req != DoorKeyRequirement.None && CanUnlock(d))
+                    {
+                        string withWhat = req switch
+                        {
+                            DoorKeyRequirement.BlueKeycard => "BLUE KEYCARD",
+                            DoorKeyRequirement.GreenKeycard => "GREEN KEYCARD",
+                            DoorKeyRequirement.RedKeycard => "RED KEYCARD",
+                            DoorKeyRequirement.PowerOnline => "POWER ONLINE!",
+                            _ => "KEY"
+                        };
+                        return $"[E] UNLOCK {doorLabel} ({withWhat})";
+                    }
+                    return req switch
+                    {
+                        DoorKeyRequirement.BlueKeycard => $"[E] LOCKED — NEED BLUE KEYCARD (CAFÉ SAFE)",
+                        DoorKeyRequirement.GreenKeycard => $"[E] LOCKED — NEED GREEN KEYCARD (LOCKERS)",
+                        DoorKeyRequirement.RedKeycard => $"[E] LOCKED — NEED RED KEYCARD (CHIEF)",
+                        DoorKeyRequirement.PowerOnline => $"[E] NO POWER — SOLVE SERVER ROOM BOARD",
+                        _ => $"[E] LOCKED ({doorLabel})"
+                    };
                 }
-                if (isLocked) return $"[E] LOCKED ({doorLabel})";
                 return isOpen ? $"[E] CLOSE {doorLabel}" : $"[E] OPEN {doorLabel}";
             }
         }
@@ -55,7 +99,8 @@ namespace LostPassenger.FP
             var dir = NightAirportDirector.Instance;
             if (isLocked)
             {
-                if (requiresKeycard && dir != null && dir.HasKeycard)
+                var req = EffectiveReq;
+                if (req != DoorKeyRequirement.None && CanUnlock(dir))
                 {
                     isLocked = false;
                     isOpen = true;
@@ -69,7 +114,15 @@ namespace LostPassenger.FP
                 {
                     rattleTimer = 0.28f;
                     AirportAudio.Instance?.PlayDoorLocked();
-                    dir?.ShowChat("SYSTEM", requiresKeycard ? "LOCKED — KO the Security Chief for the RED KEYCARD!" : $"{doorLabel} is locked from the other side!", Core.Palette.HazardRed);
+                    string hint = req switch
+                    {
+                        DoorKeyRequirement.BlueKeycard => "LOCKED — Crack the Closed Café Safe code for the BLUE KEYCARD!",
+                        DoorKeyRequirement.GreenKeycard => "LOCKED — Check the Staff Lockers for the GREEN KEYCARD!",
+                        DoorKeyRequirement.RedKeycard => "LOCKED — KO the Security Chief for the RED KEYCARD!",
+                        DoorKeyRequirement.PowerOnline => "NO POWER — Slot 3 fuses & solve the Server Room breaker board!",
+                        _ => $"{doorLabel} is locked from the other side!"
+                    };
+                    dir?.ShowChat("SYSTEM", hint, Core.Palette.HazardRed);
                 }
                 return;
             }
