@@ -246,6 +246,14 @@ namespace LostPassenger.FP
             ShowBanner("PARANOIA MODE!", Palette.HazardOrange);
         }
 
+        public void CalmParanoia()
+        {
+            ParanoiaActive = false;
+            paranoiaTimer = 0f;
+            if (playerCamera != null) playerCamera.fieldOfView = baseFov;
+            if (paranoiaVignette != null) paranoiaVignette.color = new Color(0.55f, 0.16f, 0.85f, 0f);
+        }
+
         public void ShowBanner(string text, Color col)
         {
             if (bannerText == null) return;
@@ -337,11 +345,13 @@ namespace LostPassenger.FP
             if (zoneText != null && player != null)
             {
                 Vector3 pos = player.transform.position;
-                string zName = pos.z < -26f ? "HOTEL ROOM 304"
+                string zName = pos.y > 3.6f ? "ROOFTOP PYRAMID BALCONY"
+                    : (pos.z < -26f ? "HOTEL ROOM 304"
                     : (pos.z < -12f ? "GIZA HOTEL LOBBY"
+                    : (pos.x < -17f && pos.z < 8f ? "GIZA MINI-MART"
                     : (pos.z > 62f ? "PYRAMID PLATEAU"
                     : (pos.x < -28f ? "CAMEL STABLES"
-                    : (pos.x > 28f ? "EXCHANGE & TAXI ALLEY" : "GIZA BAZAAR STREETS"))));
+                    : (pos.x > 28f ? "EXCHANGE & TAXI ALLEY" : "GIZA BAZAAR STREETS"))))));
                 float pyrDist = Mathf.Max(0f, 92f - pos.z);
                 zoneText.text = $"{zName}   •   PYRAMID: {pyrDist:0}m";
             }

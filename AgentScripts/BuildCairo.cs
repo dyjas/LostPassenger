@@ -34,23 +34,27 @@ public static class BuildCairo
 
         var world = new GameObject("GizaOpenWorld");
         BuildGroundAndPyramids(world.transform);
+        BuildGizaSkyline(world.transform);
         BuildGizaHotel(world.transform);
+        BuildRooftopBalcony(world.transform);
+        BuildMiniMart(world.transform);
         BuildBazaarDistricts(world.transform);
         BuildStoryStalls(world.transform);
+        BuildStreetNPCs(world.transform);
         BuildCollectibles(world.transform);
         BuildHustlers(world.transform);
         BuildFriendsOutside(world.transform);
         BuildKeffiyehSeller(world.transform, new Vector3(0f, 0.02f, 74f));
         BuildSandMotes(world.transform);
 
-        var playerGo = BuildPlayer(out FPPlayerController fp, out Camera cam);
+        var playerGo = BuildPlayer(out FPPlayerController fp, out Camera cam, out GameObject schVM, out GameObject laysVM);
 
         var sys = new GameObject("CairoSystems");
         sys.AddComponent<AirportAudio>();
         var dir = sys.AddComponent<CairoDirector>();
         dir.player = fp;
         dir.playerCamera = cam;
-        BuildUI(dir);
+        BuildUI(dir, playerGo, schVM, laysVM);
 
         var es = new GameObject("EventSystem");
         es.AddComponent<EventSystem>();
@@ -65,7 +69,7 @@ public static class BuildCairo
             new EditorBuildSettingsScene(ScenePath, true),
         };
         AssetDatabase.SaveAssets();
-        return "Built OPEN-WORLD LEVEL 3: GIZA HUB (Hotel Room 304 -> Lobby -> Bazaar Streets -> Camel Stables -> Taxi Alley -> 3 Pyramids + Sphinx + Keffiyeh Seller) at " + ScenePath;
+        return "Built POLISHED OPEN-WORLD GIZA HUB (Hotel + Rooftop Pyramid Balcony + Mini-Mart w/ Schweppes & Lay's + Skyline + Minarets + 10 NPCs + 3 Pyramids + Sphinx + Keffiyeh Seller) at " + ScenePath;
     }
 
     private static Material Toon(string name, Color col, bool outline = true, float ow = 0.022f, Color? emission = null, Texture2D tex = null, Vector2? tiling = null)
@@ -311,6 +315,135 @@ public static class BuildCairo
         BuildSign("LobbyExitSign", h, new Vector3(0f, 4.1f, -12.6f), "EXIT TO GIZA STREETS [E]", Color.white, mAwningTeal, new Vector3(6.2f, 1.0f, 0.25f));
     }
 
+    private static void BuildGizaSkyline(Transform p)
+    {
+        var sky = new GameObject("GizaSkyline").transform; sky.SetParent(p, false);
+        // Layered sandstone Cairo/Giza apartment blocks framing both horizons & behind the hotel!
+        (float x, float z, float w, float h, float d)[] blocks =
+        {
+            (-72f, -35f, 16f, 22f, 16f), (-52f, -48f, 18f, 18f, 14f), (-28f, -58f, 22f, 26f, 16f),
+            (0f, -64f, 24f, 20f, 14f), (32f, -56f, 20f, 28f, 16f), (58f, -46f, 18f, 19f, 16f),
+            (-76f, 4f, 14f, 24f, 18f), (-78f, 34f, 16f, 19f, 18f), (-82f, 68f, 18f, 22f, 16f),
+            (76f, 6f, 16f, 26f, 18f), (78f, 36f, 18f, 21f, 18f), (82f, 66f, 16f, 24f, 16f),
+            (-64f, -12f, 14f, 16f, 14f), (64f, -14f, 14f, 17f, 14f),
+        };
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            var b = blocks[i];
+            var mat = (i % 3 == 0) ? mHotelWall : ((i % 3 == 1) ? mStone : mSandDark);
+            var bld = Prim(PrimitiveType.Cube, $"Apt_{i}", sky, new Vector3(b.x, b.h * 0.5f, b.z), new Vector3(b.w, b.h, b.d), mat);
+            // Rooftop parapet trim + warm lit windows!
+            Prim(PrimitiveType.Cube, "Cap", bld.transform, new Vector3(0f, 0.52f, 0f), new Vector3(1.04f, 0.06f, 1.04f), mTrim);
+            Prim(PrimitiveType.Cube, "WinBand1", bld.transform, new Vector3(0f, 0.22f, 0f), new Vector3(1.01f, 0.09f, 0.65f), mBlack);
+            Prim(PrimitiveType.Cube, "WinBand2", bld.transform, new Vector3(0f, -0.05f, 0f), new Vector3(1.01f, 0.09f, 0.65f), mBlack);
+        }
+
+        // 2 Graceful Mosque Minaret Silhouettes on West & East Giza skyline
+        foreach (float mx in new[] { -68f, 68f })
+        {
+            var min = new GameObject($"Minaret_{mx}").transform; min.SetParent(sky, false); min.position = new Vector3(mx, 0f, 52f);
+            Prim(PrimitiveType.Cylinder, "Shaft", min, new Vector3(0f, 18f, 0f), new Vector3(2.8f, 18f, 2.8f), mHotelWall);
+            Prim(PrimitiveType.Cylinder, "Ring", min, new Vector3(0f, 32f, 0f), new Vector3(4.2f, 1.2f, 4.2f), mGold);
+            Prim(PrimitiveType.Sphere, "Dome", min, new Vector3(0f, 37f, 0f), new Vector3(2.4f, 4.2f, 2.4f), mGold);
+        }
+
+        // Soft golden sunset clouds drifting high over Giza
+        Vector3[] clouds = { new Vector3(-40f, 46f, 92f), new Vector3(36f, 52f, 102f), new Vector3(0f, 58f, 126f) };
+        foreach (var cl in clouds)
+            Prim(PrimitiveType.Sphere, "SunsetCloud", sky, cl, new Vector3(26f, 4.5f, 11f), mWhite);
+    }
+
+    private static void BuildRooftopBalcony(Transform p)
+    {
+        var rb = new GameObject("RooftopPyramidBalcony").transform; rb.SetParent(p, false);
+        float y = 5.45f;
+
+        // Panoramic balcony deck directly atop the Giza Hotel overlooking ALL 3 Pyramids!
+        Prim(PrimitiveType.Cube, "Deck", rb, new Vector3(0f, y - 0.15f, -25f), new Vector3(29f, 0.35f, 26.5f), mPlazaTile, true);
+        // Transparent glass safety railings along North (Pyramid view!), West & South
+        Prim(PrimitiveType.Cube, "RailN", rb, new Vector3(0f, y + 0.65f, -12.0f), new Vector3(28.8f, 1.15f, 0.2f), mGlass, true);
+        Prim(PrimitiveType.Cube, "TopRailN", rb, new Vector3(0f, y + 1.25f, -12.0f), new Vector3(29.0f, 0.12f, 0.28f), mGold);
+        Prim(PrimitiveType.Cube, "RailW", rb, new Vector3(-14.3f, y + 0.65f, -25f), new Vector3(0.2f, 1.15f, 26.2f), mGlass, true);
+        Prim(PrimitiveType.Cube, "RailS", rb, new Vector3(0f, y + 0.65f, -38.0f), new Vector3(28.8f, 1.15f, 0.2f), mGlass, true);
+
+        // Smooth wide exterior Marble Stair Ramp along the east side of the hotel (y=0 -> y=5.45m!)
+        var ramp = Prim(PrimitiveType.Cube, "BalconyStairRamp", rb, new Vector3(16.5f, 2.72f, -15.5f), new Vector3(4.0f, 0.4f, 18.0f), mWood, true);
+        ramp.transform.localRotation = Quaternion.Euler(17.6f, 0f, 0f);
+        Prim(PrimitiveType.Cube, "RampLanding", rb, new Vector3(16.5f, y - 0.15f, -25.8f), new Vector3(4.4f, 0.35f, 5.2f), mPlazaTile, true);
+        BuildSign("BalconyStairSign", rb, new Vector3(16.5f, 3.6f, -7.2f), "↑ ROOFTOP BALCONY\nPYRAMID VIEW", Palette.ShadowDark, mAwningGold, new Vector3(4.6f, 1.2f, 0.25f));
+
+        // Cozy patio table, umbrella, golden Schweppes can, Lay's bowl & warm string lights!
+        Prim(PrimitiveType.Cylinder, "PatioTable", rb, new Vector3(-2.5f, y + 0.78f, -16f), new Vector3(2.2f, 0.08f, 2.2f), mWood, true);
+        Prim(PrimitiveType.Cylinder, "UmbrellaPole", rb, new Vector3(-2.5f, y + 1.72f, -16f), new Vector3(0.18f, 1.72f, 0.18f), mTrim);
+        Prim(PrimitiveType.Cylinder, "UmbrellaTop", rb, new Vector3(-2.5f, y + 3.45f, -16f), new Vector3(4.8f, 0.16f, 4.8f), mAwningRed);
+        Prim(PrimitiveType.Cylinder, "TableSchweppes", rb, new Vector3(-2.9f, y + 0.98f, -16f), new Vector3(0.18f, 0.24f, 0.18f), mGold);
+        Prim(PrimitiveType.Cube, "TableLays", rb, new Vector3(-2.1f, y + 1.00f, -15.9f), new Vector3(0.28f, 0.34f, 0.12f), mRed);
+        AddLamp(rb, new Vector3(-2.5f, y + 3.1f, -16f), Palette.Hex("#FFD88A"), 18f, 5.5f);
+
+        // 2 Best Friends chilling on the balcony staring at the Pyramids!
+        BuildNiceNPC(rb, "Friend_Casper", new Vector3(-4.2f, y, -14.8f), 12f, mBlue, mDenim, mSkin, mHair, holdSchweppes: true);
+        BuildNiceNPC(rb, "Friend_Mate", new Vector3(0.2f, y, -14.4f), -18f, mTeal, mBlack, mSkin, mBeard, holdSchweppes: false);
+    }
+
+    private static void BuildMiniMart(Transform p)
+    {
+        var mm = new GameObject("GizaMiniMart").transform; mm.SetParent(p, false);
+        mm.position = new Vector3(-25f, 0f, -1f);
+
+        Prim(PrimitiveType.Cube, "Floor", mm, new Vector3(0f, 0.02f, 0f), new Vector3(13f, 0.06f, 13f), mPlazaTile, true);
+        Prim(PrimitiveType.Cube, "Ceil", mm, new Vector3(0f, 4.2f, 0f), new Vector3(13.4f, 0.35f, 13.4f), mWhite);
+        Prim(PrimitiveType.Cube, "BackW", mm, new Vector3(-6.4f, 2.1f, 0f), new Vector3(0.45f, 4.2f, 13.4f), mHotelWall, true);
+        Prim(PrimitiveType.Cube, "SideS", mm, new Vector3(0f, 2.1f, -6.4f), new Vector3(13.4f, 4.2f, 0.45f), mHotelWall, true);
+        Prim(PrimitiveType.Cube, "SideN", mm, new Vector3(0f, 2.1f, 6.4f), new Vector3(13.4f, 4.2f, 0.45f), mHotelWall, true);
+        AddLamp(mm, new Vector3(0f, 3.5f, 0f), Palette.Hex("#E8F8FF"), 20f, 7.0f);
+        BuildSign("MartSign", mm, new Vector3(6.6f, 4.8f, 0f), "GIZA MINI-MART 24/7\nSCHWEPPES & LAY'S!", Palette.ShadowDark, mAwningGold, new Vector3(8.4f, 1.55f, 0.3f), -90f);
+
+        // Glowing SCHWEPPES Drink Fridge! ([E] buy cold can!)
+        var sch = Prim(PrimitiveType.Cube, "SchweppesFridge", mm, new Vector3(-5.2f, 1.45f, 3.4f), new Vector3(1.5f, 2.9f, 2.8f), mGold, true);
+        Prim(PrimitiveType.Cube, "GlassFront", sch.transform, new Vector3(0.51f, 0.04f, 0f), new Vector3(0.05f, 0.78f, 0.82f), mBlack);
+        BuildSign("SchSign", mm, new Vector3(-4.4f, 3.3f, 3.4f), "SCHWEPPES [E]\n$2 COLD CAN", Palette.ShadowDark, mGold, new Vector3(2.8f, 0.9f, 0.18f), -90f);
+        sch.AddComponent<CairoStoreShelf>().snackKind = CairoSnackKind.Schweppes;
+
+        // Glowing LAY'S Chip Rack! ([E] grab red/gold bag!)
+        var lays = Prim(PrimitiveType.Cube, "LaysRack", mm, new Vector3(-5.2f, 1.3f, -3.4f), new Vector3(1.5f, 2.6f, 2.8f), mRed, true);
+        Prim(PrimitiveType.Cube, "LogoBand1", lays.transform, new Vector3(0.52f, 0.22f, 0f), new Vector3(0.06f, 0.22f, 0.84f), mGold);
+        Prim(PrimitiveType.Cube, "LogoBand2", lays.transform, new Vector3(0.52f, -0.22f, 0f), new Vector3(0.06f, 0.22f, 0.84f), mGold);
+        BuildSign("LaysSign", mm, new Vector3(-4.4f, 3.1f, -3.4f), "LAY'S CHIPS [E]\n$2 BAG", Palette.AccentGold, mRed, new Vector3(2.8f, 0.9f, 0.18f), -90f);
+        lays.AddComponent<CairoStoreShelf>().snackKind = CairoSnackKind.Lays;
+
+        // Checkout Counter + Smiling Cashier NPC
+        Prim(PrimitiveType.Cube, "Counter", mm, new Vector3(1.6f, 0.55f, 4.2f), new Vector3(3.6f, 1.1f, 1.2f), mWood, true);
+        BuildNiceNPC(mm, "MartCashier", new Vector3(1.6f, 0.02f, 5.4f), 180f, mAwningTeal, mJeans, mSkinOlive, mBlack, holdSchweppes: false);
+    }
+
+    private static void BuildNiceNPC(Transform p, string name, Vector3 pos, float yaw, Material shirt, Material pants, Material skin, Material hair, bool holdSchweppes)
+    {
+        var r = new GameObject(name).transform; r.SetParent(p, false); r.position = pos; r.rotation = Quaternion.Euler(0f, yaw, 0f);
+        Prim(PrimitiveType.Cylinder, "LegL", r, new Vector3(-0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), pants);
+        Prim(PrimitiveType.Cylinder, "LegR", r, new Vector3(0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), pants);
+        Prim(PrimitiveType.Cube, "Torso", r, new Vector3(0f, 1.05f, 0f), new Vector3(0.60f, 0.72f, 0.38f), shirt);
+        Prim(PrimitiveType.Cylinder, "ArmL", r, new Vector3(-0.42f, 1.02f, 0f), new Vector3(0.15f, 0.28f, 0.15f), skin);
+        Prim(PrimitiveType.Cylinder, "ArmR", r, new Vector3(0.42f, 1.02f, holdSchweppes ? 0.18f : 0f), new Vector3(0.15f, 0.28f, 0.15f), skin).transform.localRotation = Quaternion.Euler(holdSchweppes ? -68f : 0f, 0f, 0f);
+        if (holdSchweppes)
+            Prim(PrimitiveType.Cylinder, "Can", r, new Vector3(0.42f, 1.12f, 0.42f), new Vector3(0.13f, 0.16f, 0.13f), mGold);
+        Prim(PrimitiveType.Sphere, "Head", r, new Vector3(0f, 1.68f, 0f), new Vector3(0.48f, 0.48f, 0.48f), skin);
+        Prim(PrimitiveType.Sphere, "Hair", r, new Vector3(0f, 1.82f, -0.05f), new Vector3(0.50f, 0.28f, 0.48f), hair);
+        Prim(PrimitiveType.Cube, "Shades", r, new Vector3(0f, 1.70f, 0.22f), new Vector3(0.36f, 0.10f, 0.05f), mBlack);
+    }
+
+    private static void BuildStreetNPCs(Transform p)
+    {
+        var npcs = new GameObject("GizaNPCs").transform; npcs.SetParent(p, false);
+        // Local tea/café loungers sitting along the boulevard!
+        BuildNiceNPC(npcs, "Local_Tea1", new Vector3(-9.2f, 0f, 22f), 90f, mIceBlue, mBlack, mSkinOlive, mHair, holdSchweppes: true);
+        BuildNiceNPC(npcs, "Local_Tea2", new Vector3(9.2f, 0f, 28f), -90f, mAwningPurple, mJeans, mSkinOlive, mBlack, holdSchweppes: false);
+        // Camel handler in West Stables
+        BuildNiceNPC(npcs, "CamelHandler", new Vector3(-37.5f, 0f, 24f), 85f, mCamelTan, mBlack, mSkinOlive, mWhite, holdSchweppes: false);
+        // Tourists snapping photos near the Sphinx & Great Pyramid!
+        BuildNiceNPC(npcs, "Tourist_A", new Vector3(-16f, 0f, 76f), -42f, mOrange, mDenim, mSkin, mHair, holdSchweppes: true);
+        BuildNiceNPC(npcs, "Tourist_B", new Vector3(14f, 0f, 70f), 32f, mTeal, mJeans, mSkin, mBeard, holdSchweppes: false);
+    }
+
     private static void BuildBazaarDistricts(Transform p)
     {
         // Palm trees lining the grand boulevard & side districts!
@@ -497,7 +630,7 @@ public static class BuildCairo
         g.GetComponent<ParticleSystemRenderer>().sharedMaterial = Toon("SandDust", Palette.Hex("#FFE0A3"), false, emission: Palette.Hex("#A87E3D"));
     }
 
-    private static GameObject BuildPlayer(out FPPlayerController fp, out Camera cam)
+    private static GameObject BuildPlayer(out FPPlayerController fp, out Camera cam, out GameObject schVM, out GameObject laysVM)
     {
         // Spawn right INSIDE Giza Hotel Room 304!
         var go = new GameObject("FPPlayer_Cairo"); go.transform.position = new Vector3(0f, 0.10f, -33.5f);
@@ -505,6 +638,18 @@ public static class BuildCairo
         var camGo = new GameObject("Main Camera"); camGo.tag = "MainCamera"; camGo.transform.SetParent(go.transform, false); camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
         cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 70f; cam.nearClipPlane = 0.06f; cam.farClipPlane = 300f;
         camGo.AddComponent<AudioListener>(); camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+
+        // Physical first-person Schweppes Can & Lay's Bag viewmodels!
+        schVM = Prim(PrimitiveType.Cylinder, "VM_Schweppes", camGo.transform, new Vector3(0.32f, -0.22f, 0.50f), new Vector3(0.11f, 0.14f, 0.11f), mGold);
+        schVM.transform.localRotation = Quaternion.Euler(10f, -15f, 8f);
+        Prim(PrimitiveType.Cylinder, "Top", schVM.transform, new Vector3(0f, 1.0f, 0f), new Vector3(0.92f, 0.12f, 0.92f), mWhite);
+        schVM.SetActive(false);
+
+        laysVM = Prim(PrimitiveType.Cube, "VM_Lays", camGo.transform, new Vector3(0.32f, -0.22f, 0.52f), new Vector3(0.22f, 0.28f, 0.08f), mRed);
+        laysVM.transform.localRotation = Quaternion.Euler(12f, -18f, 4f);
+        Prim(PrimitiveType.Cube, "LogoBand", laysVM.transform, new Vector3(0f, 0.1f, -0.55f), new Vector3(0.82f, 0.42f, 0.12f), mGold);
+        laysVM.SetActive(false);
+
         fp = go.AddComponent<FPPlayerController>(); fp.playerCamera = cam; fp.sprintSpeed = 10.6f; fp.jumpVelocity = 8.0f;
         return go;
     }
@@ -537,7 +682,7 @@ public static class BuildCairo
         return b;
     }
 
-    private static void BuildUI(CairoDirector dir)
+    private static void BuildUI(CairoDirector dir, GameObject playerGo, GameObject schVM, GameObject laysVM)
     {
         var cGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         cGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
@@ -575,7 +720,12 @@ public static class BuildCairo
         dir.chatMessageText = Txt("Msg", chat, "", 18f, Palette.LightText, TextAlignmentOptions.Left, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.58f), Vector2.zero, Vector2.zero);
         dir.chatMessageText.textWrappingMode = TextWrappingModes.Normal; dir.chatBubble = chat.gameObject; chat.gameObject.SetActive(false);
 
-        Txt("Hints", hud, "WASD: WALK  •  SHIFT: SPRINT  •  E: DOORS & STALLS  •  M: MENU", 16f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.30f, 0.02f), new Vector2(0.78f, 0.07f), Vector2.zero, Vector2.zero);
+        var snackBg = Panel("SnackBar", hud, Palette.WithAlpha(Palette.PanelDark, 0.88f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-340f, 52f), new Vector2(340f, 94f));
+        var snackTxt = Txt("SnackTxt", snackBg, "[1] SCHWEPPES x1   •   [2] LAY'S x1   •   [LMB] CONSUME", 16f, Palette.AccentGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var inv = playerGo.AddComponent<CairoSnackInventory>();
+        inv.schweppesViewmodel = schVM; inv.laysViewmodel = laysVM; inv.snackHudText = snackTxt;
+
+        Txt("Hints", hud, "WASD: WALK  •  SHIFT: SPRINT  •  E: DOORS / STALLS / STORE  •  1-2: SNACKS  •  M: MENU", 15f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.24f, 0.01f), new Vector2(0.84f, 0.05f), Vector2.zero, Vector2.zero);
         hud.gameObject.SetActive(false);
 
         var cm = Panel("ChoiceModal", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
