@@ -140,23 +140,102 @@ public static class BuildLevel2Night
         return mat;
     }
 
+    private static Texture2D BuildWallPanelTex()
+    {
+        const int sz = 128;
+        var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+        Color baseC = Palette.Hex("#334057");
+        Color seam = Palette.Hex("#1E2636");
+        Color hi = Palette.Hex("#3D4C66");
+        for (int y = 0; y < sz; y++)
+            for (int x = 0; x < sz; x++)
+            {
+                bool isSeam = x < 3 || y < 3 || (x >= 63 && x <= 65);
+                float n = Mathf.PerlinNoise(x * 0.14f, y * 0.14f) * 0.04f - 0.02f;
+                Color c = isSeam ? seam : (y > 120 ? hi : baseC) + new Color(n, n, n, 0f);
+                tex.SetPixel(x, y, c);
+            }
+        tex.Apply();
+        return SavePng("Tex_WallPanel", tex);
+    }
+
+    private static Texture2D BuildWoodTex()
+    {
+        const int sz = 128;
+        var tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+        Color a = Palette.Hex("#9B6B44");
+        Color b = Palette.Hex("#784E2F");
+        for (int y = 0; y < sz; y++)
+            for (int x = 0; x < sz; x++)
+            {
+                float g = Mathf.Sin((y + Mathf.PerlinNoise(x * 0.08f, y * 0.2f) * 14f) * 0.35f) * 0.5f + 0.5f;
+                tex.SetPixel(x, y, Color.Lerp(b, a, g));
+            }
+        tex.Apply();
+        return SavePng("Tex_WoodGrain", tex);
+    }
+
+    private static Mesh BuildConeMesh(float rNear, float rFar, float length, int segs)
+    {
+        const string meshPath = "Assets/Data/FlashlightCone.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+        if (existing != null) return existing;
+        var m = new Mesh { name = "FlashlightCone" };
+        var verts = new Vector3[segs * 2];
+        var tris = new int[segs * 6];
+        for (int i = 0; i < segs; i++)
+        {
+            float a = (i / (float)segs) * Mathf.PI * 2f;
+            float cx = Mathf.Cos(a); float cy = Mathf.Sin(a);
+            verts[i] = new Vector3(cx * rNear, cy * rNear, 0f);
+            verts[segs + i] = new Vector3(cx * rFar, cy * rFar, length);
+            int next = (i + 1) % segs;
+            int ti = i * 6;
+            tris[ti] = i; tris[ti + 1] = segs + i; tris[ti + 2] = segs + next;
+            tris[ti + 3] = i; tris[ti + 4] = segs + next; tris[ti + 5] = next;
+        }
+        m.vertices = verts; m.triangles = tris; m.RecalculateNormals();
+        AssetDatabase.CreateAsset(m, meshPath);
+        return m;
+    }
+
+    private static Material MakeVolumetricBeamMat(string name, Color col)
+    {
+        string path = $"{MatDir}/MatBeam_{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        var sh = Shader.Find("Universal Render Pipeline/Unlit");
+        if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = sh;
+        mat.SetFloat("_Surface", 1f);
+        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+        mat.SetInt("_ZWrite", 0);
+        mat.renderQueue = 3050;
+        mat.SetColor("_BaseColor", col);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
     private static void MakeMaterials()
     {
+        AssetDatabase.ImportAsset("Assets/Shaders/LostPassengerToon.shader", ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
         var tTile = BuildTileTex();
         var tShut = BuildShutterTex();
+        var tWall = BuildWallPanelTex();
+        var tWood = BuildWoodTex();
         var tTie = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterTieDye.png");
         var tTee = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterTee.png");
         var tDen = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterDenim.png");
         var tPat = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterCapPatch.png");
 
         mFloorTile = Toon("FloorTile", Color.white, false, tex: tTile, tiling: new Vector2(18f, 22f));
-        mCafeFloor = Toon("CafeFloor", Palette.Hex("#D9B89C"), false, tex: tTile, tiling: new Vector2(6f, 6f));
-        mMaintFloor = Toon("MaintFloor", Palette.Hex("#7C8594"), false, tex: tTile, tiling: new Vector2(6f, 6f));
-        mWall = Toon("Wall", Palette.Hex("#283145"), false);
+        mCafeFloor = Toon("CafeFloor", Palette.Hex("#E3C2A3"), false, tex: tTile, tiling: new Vector2(6f, 6f));
+        mMaintFloor = Toon("MaintFloor", Palette.Hex("#8892A3"), false, tex: tTile, tiling: new Vector2(6f, 6f));
+        mWall = Toon("Wall", Color.white, false, tex: tWall, tiling: new Vector2(8f, 2f));
         mTrim = Toon("Trim", Palette.Hex("#151B28"), true, 0.018f);
-        mMetal = Toon("Metal", Palette.Hex("#5B6980"), true, 0.018f);
+        mMetal = Toon("Metal", Palette.Hex("#6C7B94"), true, 0.018f);
         mShutter = Toon("Shutter", Color.white, true, 0.02f, tex: tShut, tiling: new Vector2(2f, 2f));
-        mWood = Toon("Wood", Palette.Hex("#8A5D3B"), true, 0.02f);
+        mWood = Toon("Wood", Color.white, true, 0.02f, tex: tWood, tiling: new Vector2(2f, 2f));
         mPlant = Toon("Plant", Palette.Hex("#2FA86E"), true, 0.022f);
 
         mNeonGreen = Toon("NeonGreen", Palette.Hex("#22E58B"), true, 0.02f, emission: Palette.Hex("#22E58B") * 0.9f);
@@ -213,7 +292,16 @@ public static class BuildLevel2Night
 
         var volGo = new GameObject("Global Volume");
         var vol = volGo.AddComponent<Volume>(); vol.isGlobal = true;
-        vol.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/LostPassengerVolume.asset");
+        var prof = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/LostPassengerVolume.asset");
+        if (prof != null)
+        {
+            if (!prof.TryGet<ColorAdjustments>(out var ca)) ca = prof.Add<ColorAdjustments>(true);
+            ca.postExposure.overrideState = true; ca.postExposure.value = 0.25f;
+            ca.contrast.overrideState = true; ca.contrast.value = 18f;
+            ca.saturation.overrideState = true; ca.saturation.value = 22f;
+            EditorUtility.SetDirty(prof);
+        }
+        vol.sharedProfile = prof;
     }
 
     private static GameObject Prim(PrimitiveType t, string name, Transform p, Vector3 pos, Vector3 scale, Material m, bool col = false)
@@ -298,14 +386,21 @@ public static class BuildLevel2Night
         BuildWallWithDoorway(p, "Div_BaggageS", new Vector3(0f, 0f, 22f), 24f, 5.2f, alongZ: false);
         BuildWallWithDoorway(p, "Div_Tarmac", new Vector3(0f, 0f, 49f), 24f, 5.2f, alongZ: false);
 
+        // Add dark architectural baseboards & glowing ceiling fluorescent fixtures!
+        Prim(PrimitiveType.Cube, "BaseS", p, new Vector3(0f, 0.35f, -9.45f), new Vector3(56f, 0.7f, 0.25f), mTrim);
+        Prim(PrimitiveType.Cube, "BaseW", p, new Vector3(-27.45f, 0.35f, 28f), new Vector3(0.25f, 0.7f, 76f), mTrim);
+        Prim(PrimitiveType.Cube, "BaseE", p, new Vector3(27.45f, 0.35f, 28f), new Vector3(0.25f, 0.7f, 76f), mTrim);
+        for (float fz = -2f; fz <= 42f; fz += 12f)
+            Prim(PrimitiveType.Cube, $"Tube_{fz}", p, new Vector3(0f, 7.35f, fz), new Vector3(4.6f, 0.14f, 0.55f), mWhite);
+
         // Room atmosphere lamps (warm Café, buzzing Maintenance, neon Duty Free, cool Security, golden Baggage!)
-        AddLamp(p, new Vector3(0f, 6.2f, 4f), Palette.Hex("#9EC0FF"), 22f, 3.8f);
-        AddLamp(p, new Vector3(-20f, 5.8f, 8f), Palette.Hex("#FFD4A3"), 18f, 3.6f);
-        AddLamp(p, new Vector3(-20f, 5.8f, 34f), Palette.Hex("#7CF0B0"), 18f, 3.2f, flicker: true);
-        AddLamp(p, new Vector3(20f, 5.8f, 8f), Palette.Hex("#D46BFF"), 18f, 3.8f);
-        AddLamp(p, new Vector3(20f, 5.8f, 34f), Palette.Hex("#4CC9FF"), 18f, 3.6f, flicker: true);
-        AddLamp(p, new Vector3(0f, 6.2f, 36f), Palette.Hex("#FFE07D"), 22f, 4.2f, flicker: true);
-        AddLamp(p, new Vector3(0f, 8f, 57f), Palette.Hex("#FFD233"), 28f, 4.8f);
+        AddLamp(p, new Vector3(0f, 6.2f, 4f), Palette.Hex("#9EC0FF"), 28f, 6.5f);
+        AddLamp(p, new Vector3(-20f, 5.8f, 8f), Palette.Hex("#FFD4A3"), 22f, 5.8f);
+        AddLamp(p, new Vector3(-20f, 5.8f, 34f), Palette.Hex("#7CF0B0"), 22f, 5.0f, flicker: true);
+        AddLamp(p, new Vector3(20f, 5.8f, 8f), Palette.Hex("#D46BFF"), 22f, 6.0f);
+        AddLamp(p, new Vector3(20f, 5.8f, 34f), Palette.Hex("#4CC9FF"), 22f, 5.8f, flicker: true);
+        AddLamp(p, new Vector3(0f, 6.2f, 36f), Palette.Hex("#FFE07D"), 26f, 6.8f, flicker: true);
+        AddLamp(p, new Vector3(0f, 8f, 57f), Palette.Hex("#FFD233"), 32f, 7.5f);
 
         // Room Signage!
         AddSign("Sign_Baggage", p, new Vector3(0f, 5.5f, 21.5f), Vector3.zero, "BAGGAGE CLAIM\n[RED KEYCARD]", Color.white, mNeonRed, new Vector3(6.2f, 1.4f, 0.25f));
@@ -512,7 +607,16 @@ public static class BuildLevel2Night
         if (chief) Prim(PrimitiveType.Cube, "KeyGlow", g.transform, new Vector3(0.32f, 0.72f, 0.24f), new Vector3(0.24f, 0.18f, 0.06f), mNeonRed);
 
         var spotGo = new GameObject("Flashlight"); spotGo.transform.SetParent(g.transform, false); spotGo.transform.localPosition = new Vector3(0.46f, 1.16f, 0.62f);
-        var spot = spotGo.AddComponent<Light>(); spot.type = LightType.Spot; spot.range = 16f; spot.spotAngle = 54f; spot.intensity = 12f; spot.color = Palette.AccentGold;
+        var spot = spotGo.AddComponent<Light>(); spot.type = LightType.Spot; spot.range = 18f; spot.spotAngle = 54f; spot.intensity = 20f; spot.color = Palette.AccentGold;
+        // Real tapered translucent volumetric flashlight cone mesh (no blocky cylinder!)
+        var coneGo = new GameObject("VolumetricCone");
+        coneGo.transform.SetParent(spotGo.transform, false);
+        var mf = coneGo.AddComponent<MeshFilter>();
+        mf.sharedMesh = BuildConeMesh(0.08f, 1.95f, 7.5f, 20);
+        var mr = coneGo.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = MakeVolumetricBeamMat(chief ? "GuardRed" : "GuardGold",
+            chief ? new Color(1f, 0.25f, 0.22f, 0.065f) : new Color(1f, 0.88f, 0.45f, 0.055f));
+        mr.shadowCastingMode = ShadowCastingMode.Off;
 
         var wpObjs = new Transform[pts.Length];
         for (int i = 0; i < pts.Length; i++) { var wp = new GameObject($"{name}_WP_{i}").transform; wp.SetParent(p, false); wp.position = pts[i]; wpObjs[i] = wp; }

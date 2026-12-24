@@ -53,11 +53,27 @@ public static class BuildMainMenu
         var stage = new GameObject("ShowcasePivot").transform;
         stage.position = new Vector3(1.55f, 0f, 0f);
         stage.rotation = Quaternion.Euler(0f, 180f, 0f);
+        // Sleek tiled studio floor + glowing rim backlight!
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.transform.position = new Vector3(0f, -0.1f, 0f);
+        floor.transform.localScale = new Vector3(4f, 1f, 4f);
+        floor.GetComponent<Renderer>().sharedMaterial = Load("FloorTile");
+
+        var rimGo = new GameObject("StudioRimLight");
+        rimGo.transform.position = new Vector3(2.8f, 3.2f, 2.8f);
+        var rim = rimGo.AddComponent<Light>();
+        rim.type = LightType.Point; rim.range = 16f; rim.intensity = 10f; rim.color = Palette.Hex("#4CC9FF");
+
         var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         disc.transform.SetParent(stage, false);
         disc.transform.localPosition = new Vector3(0f, -0.06f, 0f);
         disc.transform.localScale = new Vector3(4.6f, 0.08f, 4.6f);
         disc.GetComponent<Renderer>().sharedMaterial = Load("Trim");
+        var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ring.transform.SetParent(stage, false);
+        ring.transform.localPosition = new Vector3(0f, -0.01f, 0f);
+        ring.transform.localScale = new Vector3(4.25f, 0.02f, 4.25f);
+        ring.GetComponent<Renderer>().sharedMaterial = Load("NeonGold");
 
         BuildShowcasePeter(stage, "Peter_PyramidDrip", new Vector3(0f, 0f, 0f), 180f, mode: 0);
         BuildShowcasePeter(stage, "Peter_Keffiyeh", new Vector3(-1.35f, 0f, 0.65f), 155f, mode: 1);

@@ -92,9 +92,13 @@ public static class BuildFrankfurtFP
         var tDen = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterDenim.png");
         var tPat = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterCapPatch.png");
 
-        mFloor = Toon("Floor", Palette.Hex("#DCE3EA"), false);
-        mLane = Toon("Lane", Palette.Hex("#F2C43D"), false, emission: Palette.Hex("#F2C43D") * 0.1f);
-        mWall = Toon("Wall", Palette.Hex("#E7ECF2"), false);
+        var tTile = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_AirportTile.png");
+        var tWall = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_WallPanel.png");
+        mFloor = Toon("Floor", Palette.Hex("#E7EEF5"), false, tex: tTile);
+        mFloor.SetTextureScale("_MainTex", new Vector2(10f, 24f));
+        mLane = Toon("Lane", Palette.Hex("#F2C43D"), false, emission: Palette.Hex("#F2C43D") * 0.14f);
+        mWall = Toon("Wall", Palette.Hex("#EEF3F8"), false, tex: tWall);
+        mWall.SetTextureScale("_MainTex", new Vector2(12f, 2f));
         mTrim = Toon("Trim", Palette.Hex("#243447"), true, 0.018f);
         mGlass = Toon("Glass", Palette.Hex("#8FC6EA"), false, emission: Palette.Hex("#8FC6EA") * 0.22f);
         var urpLit = Shader.Find("Universal Render Pipeline/Lit");
@@ -220,11 +224,12 @@ public static class BuildFrankfurtFP
         // Yellow sprint runner leading straight to GATE B42!
         Prim(PrimitiveType.Cube, "SprintLane", p, new Vector3(0f, 0.02f, 26f), new Vector3(2.4f, 0.04f, 64f), mLane);
 
-        // Structural pillars & benches
+        // Structural pillars, benches & panoramic window mullions!
         for (float z = 0f; z <= 56f; z += 14f)
         {
             Prim(PrimitiveType.Cube, $"PillarL_{z}", p, new Vector3(-7.5f, 4f, z), new Vector3(0.9f, 8f, 0.9f), mTrim, true);
             Prim(PrimitiveType.Cube, $"PillarR_{z}", p, new Vector3(7.5f, 4f, z), new Vector3(0.9f, 8f, 0.9f), mTrim, true);
+            Prim(PrimitiveType.Cube, $"Mullion_{z}", p, new Vector3(11.65f, 4.2f, z), new Vector3(0.35f, 6.6f, 0.35f), mTrim);
             Prim(PrimitiveType.Cube, $"Beam_{z}", p, new Vector3(0f, 7.2f, z), new Vector3(23.5f, 0.6f, 0.8f), mTrim);
             if (z > 0f && z < 56f)
             {

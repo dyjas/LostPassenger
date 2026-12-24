@@ -32,6 +32,7 @@ Material:
     - _OutlineWidth: 0.024
     - _RimIntensity: 0.34
     - _RimPower: 2.8
+    - _SpecStrength: 0.26
     - _UseOutline: 1
     m_Colors:
     - _BaseColor: {r: 0.9529412, g: 0.9490196, b: 0.9254902, a: 1}
