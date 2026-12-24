@@ -8,10 +8,12 @@ using LostPassenger.Core;
 namespace LostPassenger.FP
 {
     /// <summary>
-    /// Director for Level 3: Cairo Reunion (2024 Trip Finale!).
-    /// Features Peter's $40 USD wallet, 4 real-story bazaar stops (Cigarette Scam,
-    /// Perfume for Siri, Free Pita + Sparkling Water, Hashish Paranoia Ice Cream),
-    /// roaming $2 math-trick hustlers, and the photo-accurate Keffiyeh Seller finale!
+    /// Director for Level 3: Giza Open World — "THE LOST PASSPORT & PYRAMID HEIST".
+    /// Hard Resident Evil-style puzzle chain across the whole district:
+    /// 1) 4 Clue Notes -> Randomized 4-Digit Exchange Vault -> EGP Pack (+$25!)
+    /// 2) 3 Ancient Tablets -> Randomized 3-Rune Sphinx Pedestal -> Sphinx Medallion!
+    /// 3) 4 Bazaar Story Stops (Cig Shop, Perfume, Free Pita, Ice Cream Paranoia)
+    /// 4) Keffiyeh Seller Finale (requires ALL 3 above!) -> Win Peter's Missing Passport!
     /// </summary>
     public class CairoDirector : MonoBehaviour
     {
@@ -51,6 +53,27 @@ namespace LostPassenger.FP
         public TextMeshProUGUI choiceLabelA;
         public TextMeshProUGUI choiceLabelB;
 
+        [Header("Giza Puzzle Modals")]
+        public GameObject noteModal;
+        public TextMeshProUGUI noteTitleText;
+        public TextMeshProUGUI noteBodyText;
+        public Button noteCloseBtn;
+
+        public GameObject vaultModal;
+        public TextMeshProUGUI vaultDisplayText;
+        public TextMeshProUGUI vaultFeedbackText;
+        public Button[] vaultDigitBtns; // 0..9
+        public Button vaultClearBtn;
+        public Button vaultEnterBtn;
+        public Button vaultCloseBtn;
+
+        public GameObject sphinxModal;
+        public TextMeshProUGUI sphinxDisplayText;
+        public TextMeshProUGUI sphinxFeedbackText;
+        public Button[] sphinxRuneBtns; // SUN, CAMEL, SCARAB, EYE
+        public Button sphinxClearBtn;
+        public Button sphinxCloseBtn;
+
         public bool IsRunning { get; private set; }
         public bool IsModalOpen { get; private set; }
         public bool ParanoiaActive { get; private set; }
@@ -58,33 +81,59 @@ namespace LostPassenger.FP
         public int StopsDone { get; private set; }
         public int MemoriesFound { get; private set; }
         public int ScamsDodged { get; private set; }
+        public bool HasEgpPack { get; private set; }
+        public bool HasSphinxMedallion { get; private set; }
         public bool CigDone { get; private set; }
         public bool PerfumeDone { get; private set; }
         public bool DinnerDone { get; private set; }
         public bool IceCreamDone { get; private set; }
-        public bool KeffiyehUnlocked => StopsDone >= totalStops;
+        public string VaultCode { get; private set; } = "5274";
+        public string[] SphinxOrder { get; private set; } = { "SUN", "CAMEL", "SCARAB" };
+
+        public bool KeffiyehUnlocked => StopsDone >= totalStops && HasEgpPack && HasSphinxMedallion;
+
+        private readonly string[] runeNames = { "SUN", "CAMEL", "SCARAB", "EYE" };
+        private readonly System.Collections.Generic.List<string> sphinxEntry = new();
+        private string vaultEntry = "";
+        private GizaKeypadVault activeVault;
+        private GizaSphinxPuzzle activeSphinx;
 
         private float chatTimer;
         private float bannerTimer;
         private float paranoiaTimer;
         private float baseFov = 70f;
         private bool ended;
-        private CairoStoryStop activeStop;
         private System.Action pendingChoiceA;
         private System.Action pendingChoiceB;
         private InputAction restartKey;
         private InputAction menuKey;
+        private InputAction escKey;
 
         private void Awake()
         {
             Instance = this;
             restartKey = new InputAction("CairoRestart", InputActionType.Button, "<Keyboard>/r");
             menuKey = new InputAction("CairoMenu", InputActionType.Button, "<Keyboard>/m");
+            escKey = new InputAction("CairoEsc", InputActionType.Button, "<Keyboard>/escape");
+            RollPuzzles();
         }
 
-        private void OnEnable() { restartKey?.Enable(); menuKey?.Enable(); }
-        private void OnDisable() { restartKey?.Disable(); menuKey?.Disable(); }
-        private void OnDestroy() { restartKey?.Dispose(); menuKey?.Dispose(); if (Instance == this) Instance = null; }
+        private void RollPuzzles()
+        {
+            VaultCode = $"{Random.Range(1, 10)}{Random.Range(1, 10)}{Random.Range(1, 10)}{Random.Range(1, 10)}";
+            var pool = new System.Collections.Generic.List<string>(runeNames);
+            SphinxOrder = new string[3];
+            for (int i = 0; i < 3; i++)
+            {
+                int pick = Random.Range(0, pool.Count);
+                SphinxOrder[i] = pool[pick];
+                pool.RemoveAt(pick);
+            }
+        }
+
+        private void OnEnable() { restartKey?.Enable(); menuKey?.Enable(); escKey?.Enable(); }
+        private void OnDisable() { restartKey?.Disable(); menuKey?.Disable(); escKey?.Disable(); }
+        private void OnDestroy() { restartKey?.Dispose(); menuKey?.Dispose(); escKey?.Dispose(); if (Instance == this) Instance = null; }
 
         private void Start()
         {
@@ -96,10 +145,37 @@ namespace LostPassenger.FP
             if (choiceBtnA != null) choiceBtnA.onClick.AddListener(() => PickChoice(true));
             if (choiceBtnB != null) choiceBtnB.onClick.AddListener(() => PickChoice(false));
 
+            if (noteCloseBtn != null) noteCloseBtn.onClick.AddListener(CloseAllModals);
+            if (vaultCloseBtn != null) vaultCloseBtn.onClick.AddListener(CloseAllModals);
+            if (vaultClearBtn != null) vaultClearBtn.onClick.AddListener(() => { vaultEntry = ""; RefreshVaultUI("CLEARED"); });
+            if (vaultEnterBtn != null) vaultEnterBtn.onClick.AddListener(SubmitVaultCode);
+            if (vaultDigitBtns != null)
+            {
+                for (int i = 0; i < vaultDigitBtns.Length; i++)
+                {
+                    int d = i;
+                    if (vaultDigitBtns[i] != null) vaultDigitBtns[i].onClick.AddListener(() => PressVaultDigit(d));
+                }
+            }
+
+            if (sphinxCloseBtn != null) sphinxCloseBtn.onClick.AddListener(CloseAllModals);
+            if (sphinxClearBtn != null) sphinxClearBtn.onClick.AddListener(() => { sphinxEntry.Clear(); RefreshSphinxUI("DIALS RESET"); });
+            if (sphinxRuneBtns != null)
+            {
+                for (int i = 0; i < sphinxRuneBtns.Length && i < runeNames.Length; i++)
+                {
+                    string r = runeNames[i];
+                    if (sphinxRuneBtns[i] != null) sphinxRuneBtns[i].onClick.AddListener(() => PressSphinxRune(r));
+                }
+            }
+
             if (titlePanel != null) titlePanel.SetActive(true);
             if (hudPanel != null) hudPanel.SetActive(false);
             if (endPanel != null) endPanel.SetActive(false);
             if (choiceModal != null) choiceModal.SetActive(false);
+            if (noteModal != null) noteModal.SetActive(false);
+            if (vaultModal != null) vaultModal.SetActive(false);
+            if (sphinxModal != null) sphinxModal.SetActive(false);
             if (chatBubble != null) chatBubble.SetActive(false);
             if (paranoiaVignette != null) paranoiaVignette.color = new Color(0.55f, 0.16f, 0.85f, 0f);
             if (player != null) { player.ControlsActive = false; player.SetCursorLocked(false); }
@@ -116,17 +192,138 @@ namespace LostPassenger.FP
             if (hudPanel != null) hudPanel.SetActive(true);
             if (endPanel != null) endPanel.SetActive(false);
             if (player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
-            ShowChat("CASPER", "Wake up in Giza Hotel Room 304! Leave the hotel, explore the streets & meet the boys near the Pyramids!", Palette.AccentGold);
+            ShowChat("CASPER", "Peter LOST his passport! Crack the Exchange Vault (EGP), solve the Sphinx Runes & finish all 4 stops!", Palette.AccentGold);
             RefreshHUD();
         }
 
-        public void CollectMemory(string name, string line, int bonus)
+        public void CloseAllModals()
         {
-            MemoriesFound++;
-            Dollars += bonus;
-            ShowBanner($"CLUE {MemoriesFound}/{totalMemories}! +${bonus} USD", Palette.PropTealLight);
-            ShowChat("PETER MEMORY", $"{name}: {line}", Palette.PropTealLight);
-            RefreshHUD();
+            IsModalOpen = false;
+            if (choiceModal != null) choiceModal.SetActive(false);
+            if (noteModal != null) noteModal.SetActive(false);
+            if (vaultModal != null) vaultModal.SetActive(false);
+            if (sphinxModal != null) sphinxModal.SetActive(false);
+            if (IsRunning && !ended && player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
+        }
+
+        public void OpenGizaNote(GizaClueNote note)
+        {
+            if (note == null || noteModal == null) return;
+            CloseAllModals();
+            IsModalOpen = true;
+            noteModal.SetActive(true);
+            string val = note.noteKind == GizaNoteKind.VaultDigit
+                ? VaultCode[Mathf.Clamp(note.index, 0, VaultCode.Length - 1)].ToString()
+                : SphinxOrder[Mathf.Clamp(note.index, 0, SphinxOrder.Length - 1)];
+            if (noteTitleText != null) noteTitleText.text = note.title;
+            if (noteBodyText != null) noteBodyText.text = string.Format(note.bodyTemplate, note.index + 1, val);
+            if (player != null) { player.ControlsActive = false; player.SetCursorLocked(false); }
+        }
+
+        public void OpenVaultModal(GizaKeypadVault vault)
+        {
+            if (vaultModal == null) return;
+            CloseAllModals();
+            IsModalOpen = true;
+            activeVault = vault;
+            vaultEntry = "";
+            vaultModal.SetActive(true);
+            RefreshVaultUI("4-DIGIT EXCHANGE VAULT CODE");
+            if (player != null) { player.ControlsActive = false; player.SetCursorLocked(false); }
+        }
+
+        private void PressVaultDigit(int d)
+        {
+            if (vaultEntry.Length >= 4) return;
+            vaultEntry += d.ToString();
+            AirportAudio.Instance?.PlayFlashlight();
+            RefreshVaultUI(vaultEntry.Length == 4 ? "PRESS OK TO UNLOCK" : "...");
+        }
+
+        private void RefreshVaultUI(string msg)
+        {
+            if (vaultDisplayText != null) vaultDisplayText.text = vaultEntry.PadRight(4, '_');
+            if (vaultFeedbackText != null) vaultFeedbackText.text = msg;
+        }
+
+        public void SubmitVaultCode()
+        {
+            if (vaultEntry == VaultCode)
+            {
+                HasEgpPack = true;
+                Dollars += 25;
+                ScamsDodged++;
+                AirportAudio.Instance?.PlayKeycard();
+                activeVault?.MarkUnlocked();
+                CloseAllModals();
+                ShowBanner("EGP PACK UNLOCKED! +$25!", Palette.PropTealLight);
+                ShowChat("PETER", "OH THANK GOD!! REAL EGYPTIAN POUNDS (finally no begging Casper!)", Palette.PropTealLight);
+                RefreshHUD();
+            }
+            else
+            {
+                vaultEntry = "";
+                AirportAudio.Instance?.PlayDoorLocked();
+                Spend(2);
+                RefreshVaultUI("WRONG CODE! -$2 FEE!");
+                ShowChat("VAULT ALARM", "incorrect pin! hustlers heard the buzzer!", Palette.HazardRed);
+            }
+        }
+
+        public void OpenSphinxModal(GizaSphinxPuzzle sphinx)
+        {
+            if (sphinxModal == null) return;
+            CloseAllModals();
+            IsModalOpen = true;
+            activeSphinx = sphinx;
+            sphinxEntry.Clear();
+            sphinxModal.SetActive(true);
+            RefreshSphinxUI("MATCH 3 ANCIENT TABLETS (ORDER MATTERS!)");
+            if (player != null) { player.ControlsActive = false; player.SetCursorLocked(false); }
+        }
+
+        private void PressSphinxRune(string rune)
+        {
+            if (sphinxEntry.Count >= 3) return;
+            sphinxEntry.Add(rune);
+            AirportAudio.Instance?.PlayCanClink();
+            if (sphinxEntry.Count < 3)
+            {
+                RefreshSphinxUI($"PICKED {sphinxEntry.Count}/3");
+                return;
+            }
+
+            bool match = sphinxEntry[0] == SphinxOrder[0] && sphinxEntry[1] == SphinxOrder[1] && sphinxEntry[2] == SphinxOrder[2];
+            if (match)
+            {
+                HasSphinxMedallion = true;
+                ScamsDodged++;
+                AirportAudio.Instance?.PlayKeycard();
+                activeSphinx?.MarkSolved();
+                CloseAllModals();
+                ShowBanner("SPHINX MEDALLION UNLOCKED!", Palette.AccentGold);
+                ShowChat("CASPER", "NO WAY BRO ACTUALLY SOLVED THE SPHINX!! Bring it to the Keffiyeh Seller!", Palette.AccentGold);
+                RefreshHUD();
+            }
+            else
+            {
+                sphinxEntry.Clear();
+                AirportAudio.Instance?.PlayBonk();
+                RefreshSphinxUI("WRONG ORDER! STONE LOCKED — TRY AGAIN!");
+                TriggerParanoia(7f);
+            }
+        }
+
+        private void RefreshSphinxUI(string msg)
+        {
+            if (sphinxDisplayText != null)
+            {
+                string a = sphinxEntry.Count > 0 ? sphinxEntry[0] : "___";
+                string b = sphinxEntry.Count > 1 ? sphinxEntry[1] : "___";
+                string c = sphinxEntry.Count > 2 ? sphinxEntry[2] : "___";
+                sphinxDisplayText.text = $"{a}  •  {b}  •  {c}";
+            }
+            if (sphinxFeedbackText != null) sphinxFeedbackText.text = msg;
         }
 
         public void OpenStopChoice(CairoStoryStop stop)
@@ -135,12 +332,16 @@ namespace LostPassenger.FP
             if (stop.stopKind == CairoStopKind.KeffiyehBoss && !KeffiyehUnlocked)
             {
                 AirportAudio.Instance?.PlayDoorLocked();
-                ShowBanner($"FINISH BAZAAR STOPS FIRST ({StopsDone}/{totalStops})", Palette.HazardOrange);
-                ShowChat("KEFFIYEH SELLER", "my friend, my friend! explore Cairo first, then come get best price!", Palette.AccentGold);
+                string missing = "";
+                if (StopsDone < totalStops) missing += $"Bazaar ({StopsDone}/{totalStops}) ";
+                if (!HasEgpPack) missing += "EGP Vault ";
+                if (!HasSphinxMedallion) missing += "Sphinx Medallion";
+                ShowBanner($"NEED: {missing}", Palette.HazardOrange);
+                ShowChat("KEFFIYEH SELLER", $"Wait my friend! Still missing: {missing}! Solve Giza first!", Palette.AccentGold);
                 return;
             }
 
-            activeStop = stop;
+            CloseAllModals();
             IsModalOpen = true;
             if (player != null) { player.ControlsActive = false; player.SetCursorLocked(false); }
             if (choiceModal != null) choiceModal.SetActive(true);
@@ -158,12 +359,12 @@ namespace LostPassenger.FP
                     SetChoiceUI("EGYPTIAN PERFUME STALL",
                         "You remember Siri doesn't even like perfume...\nSuddenly enlightenment hits Peter.",
                         "BUY FOR SIRI (-$20)", () => { Spend(20); MarkStop(stop, "Perfume"); ShowChat("PETER", "bro I have $0 left now... worth it?", Palette.HazardOrange); },
-                        "HOLD CASH (DODGE -$5)", () => { Spend(5); ScamsDodged++; MarkStop(stop, "Perfume"); ShowChat("YOU", "smartest decision of the whole Cairo trip.", Palette.PropTealLight); });
+                        "HOLD CASH (-$5)", () => { Spend(5); ScamsDodged++; MarkStop(stop, "Perfume"); ShowChat("YOU", "smartest decision of the whole Cairo trip.", Palette.PropTealLight); });
                     break;
 
                 case CairoStopKind.Restaurant:
                     SetChoiceUI("LUXURY-LOOKING RESTAURANT",
-                        "Everyone ordered steaks & cocktails.\nYou check the menu: still water & pita are FREE!",
+                        "Everyone ordered steaks & cocktails.\nMenu says: still water & pita are FREE!",
                         "SPARKLING WATER (-$12)", () => { Spend(12); MarkStop(stop, "Dinner"); ShowChat("CASPER", "\"don't be ridiculous I'll buy you water\" — bro picked SPARKLING!!", Palette.HazardRed); },
                         "FREE PITA + STILL WATER", () => { ScamsDodged++; MarkStop(stop, "Dinner"); ShowChat("WAITER", "smart tourist. free pita + still water for you!", Palette.PropTealLight); });
                     break;
@@ -171,15 +372,15 @@ namespace LostPassenger.FP
                 case CairoStopKind.IceCreamParanoia:
                     SetChoiceUI("DOWNTOWN ICE CREAM & HASHISH",
                         "Everyone else sobered up already.\nPeter smoked too much and thinks EVERYONE is staring...",
-                        "RUN TO PYRAMIDS (PARANOIA!)", () => { TriggerParanoia(18f); MarkStop(stop, "IceCream"); ShowChat("PETER", "BRO WE'RE GOING TO EGYPTIAN JAIL!! EVERYONE IS LOOKING!!", Palette.HazardRed); },
-                        "GRAB CONE & CHILL (-$4)", () => { Spend(4); TriggerParanoia(10f); MarkStop(stop, "IceCream"); ShowChat("CASPER", "relax bro they're looking bc we're white in downtown Cairo lol", Palette.AccentGold); });
+                        "RUN! (PARANOIA 18s)", () => { TriggerParanoia(18f); MarkStop(stop, "IceCream"); ShowChat("PETER", "EGYPTIAN JAIL!! EAT LAY'S [2] TO CALM DOWN!!", Palette.HazardRed); },
+                        "GRAB CONE (-$4)", () => { Spend(4); TriggerParanoia(10f); MarkStop(stop, "IceCream"); ShowChat("CASPER", "relax bro eat a Lay's bag [2]!", Palette.AccentGold); });
                     break;
 
                 case CairoStopKind.KeffiyehBoss:
-                    SetChoiceUI("THE KEFFIYEH SELLER",
-                        "The legend himself wraps a scarf on your head with a cigarette in hand.\n\"My friend, for you, $50 — best photo at Pyramids!\"",
-                        "HAGGLE -> $10 + PHOTO", () => { Spend(10); ScamsDodged++; Finish(true); },
-                        "PAY $30 + CAMEL RIDE", () => { Spend(30); Finish(true); });
+                    SetChoiceUI("KEFFIYEH SELLER — FINAL TEST",
+                        "He holds Peter's LOST PASSPORT & a crisp keffiyeh scarf!\n\"You have EGP & the Sphinx Medallion! Final offer?\"",
+                        "PAY $50 SCAM PRICE", () => { Spend(15); TriggerParanoia(10f); ShowChat("KEFFIYEH SELLER", "HAHA NO MY FRIEND — HAGGLE LIKE A TRUE GIZA LEGEND!", Palette.HazardRed); },
+                        "OFFER 2 ZILLA + MEDALLION", () => { ScamsDodged++; Finish(true); });
                     break;
             }
         }
@@ -216,17 +417,22 @@ namespace LostPassenger.FP
                 case "IceCream": IceCreamDone = true; break;
             }
             StopsDone++;
-            if (KeffiyehUnlocked)
-                ShowBanner("PYRAMID OPEN! FIND THE KEFFIYEH SELLER!", Palette.AccentGold);
-            else
-                ShowBanner($"STOP DONE ({StopsDone}/{totalStops})", Palette.PropTealLight);
+            ShowBanner(KeffiyehUnlocked ? "ALL READY! SEE KEFFIYEH SELLER!" : $"STOP DONE ({StopsDone}/{totalStops})", Palette.AccentGold);
+        }
+
+        public void CollectMemory(string name, string line, int bonus)
+        {
+            MemoriesFound++;
+            Dollars += bonus;
+            ShowBanner($"CLUE {MemoriesFound}/{totalMemories}! +${bonus} USD", Palette.PropTealLight);
+            ShowChat("PETER MEMORY", $"{name}: {line}", Palette.PropTealLight);
+            RefreshHUD();
         }
 
         public void Spend(int amount)
         {
             Dollars = Mathf.Max(0, Dollars - amount);
-            if (Dollars == 0)
-                ShowBanner("0 USD LEFT! (FREE PITA ONLY!)", Palette.HazardRed);
+            if (Dollars == 0) ShowBanner("0 USD! CHECK MINI-MART OR VAULT!", Palette.HazardRed);
             RefreshHUD();
         }
 
@@ -243,7 +449,7 @@ namespace LostPassenger.FP
         {
             ParanoiaActive = true;
             paranoiaTimer = Mathf.Max(paranoiaTimer, duration);
-            ShowBanner("PARANOIA MODE!", Palette.HazardOrange);
+            ShowBanner("PARANOIA! EAT LAY'S [2]!", Palette.HazardOrange);
         }
 
         public void CalmParanoia()
@@ -260,7 +466,7 @@ namespace LostPassenger.FP
             bannerText.text = text;
             bannerText.color = col;
             bannerText.gameObject.SetActive(true);
-            bannerTimer = 2.6f;
+            bannerTimer = 2.8f;
         }
 
         public void ShowChat(string sender, string msg, Color col)
@@ -277,50 +483,53 @@ namespace LostPassenger.FP
         {
             if (walletText != null)
             {
-                walletText.text = Dollars > 0 ? $"WALLET: ${Dollars} USD" : "WALLET: $0 (PITA ONLY)";
-                walletText.color = Dollars > 15 ? Palette.AccentGold : Palette.HazardRed;
+                string egp = HasEgpPack ? " + EGP" : "";
+                walletText.text = $"${Dollars} USD{egp}";
+                walletText.color = HasEgpPack ? Palette.PropTealLight : (Dollars > 15 ? Palette.AccentGold : Palette.HazardRed);
             }
             if (checklistText != null)
             {
-                string s1 = CigDone ? "[X]" : "[ ]";
-                string s2 = PerfumeDone ? "[X]" : "[ ]";
-                string s3 = DinnerDone ? "[X]" : "[ ]";
-                string s4 = IceCreamDone ? "[X]" : "[ ]";
-                string s5 = KeffiyehUnlocked ? "[!]" : "[ ]";
+                string sV = HasEgpPack ? "[X]" : "[ ]";
+                string sS = HasSphinxMedallion ? "[X]" : "[ ]";
+                string sB = StopsDone >= totalStops ? "[X]" : "[ ]";
+                string sK = KeffiyehUnlocked ? "[!]" : "[ ]";
                 checklistText.text =
-                    $"GIZA OPEN WORLD ({StopsDone}/{totalStops})\n" +
-                    $"{s1} Hotel Cigarette Shop\n" +
-                    $"{s2} Perfume for Siri\n" +
-                    $"{s3} Free Pita & Water\n" +
-                    $"{s4} Ice Cream (Downtown)\n" +
-                    $"{s5} Keffiyeh Seller @ Pyramid\n" +
-                    $"Clues Found: {MemoriesFound}/{totalMemories}";
+                    $"THE LOST PASSPORT (HARD)\n" +
+                    $"{sV} Exchange Vault (4 Notes)\n" +
+                    $"{sS} Sphinx Runes (3 Tablets)\n" +
+                    $"{sB} Bazaar Stops ({StopsDone}/{totalStops})\n" +
+                    $"{sK} Keffiyeh Seller Finale!\n" +
+                    $"Memories: {MemoriesFound}/{totalMemories}";
             }
         }
 
         private void Finish(bool won)
         {
+            CloseAllModals();
             IsRunning = false;
-            IsModalOpen = false;
             ended = true;
-            if (choiceModal != null) choiceModal.SetActive(false);
             if (player != null) { player.ControlsActive = false; player.SetCursorLocked(false); }
             if (hudPanel != null) hudPanel.SetActive(false);
             if (endPanel != null) endPanel.SetActive(true);
             if (endTitleText != null)
             {
-                endTitleText.text = won ? "BEST WORST TRIP OF 2024!!" : "BROKE IN CAIRO";
+                endTitleText.text = won ? "PASSPORT RECOVERED!!" : "STUCK IN GIZA";
                 endTitleText.color = Palette.AccentGold;
             }
             if (endSubText != null)
             {
-                endSubText.text = $"Left Giza Hotel Room 304, explored the whole district & got the iconic Pyramid keffiyeh photo!\n" +
-                                  $"Wallet Left: ${Dollars} USD   •   Clues: {MemoriesFound}/{totalMemories}   •   Scams Dodged: {ScamsDodged}/5";
+                endSubText.text = $"Cracked Vault ({VaultCode}), solved Sphinx ({SphinxOrder[0]}-{SphinxOrder[1]}-{SphinxOrder[2]}) & beat the Keffiyeh Seller!\n" +
+                                  $"Wallet: ${Dollars} USD + EGP  •  Memories: {MemoriesFound}/{totalMemories}  •  Scams Dodged: {ScamsDodged}";
             }
         }
 
         private void Update()
         {
+            if (IsModalOpen && escKey != null && escKey.WasPressedThisFrame())
+            {
+                CloseAllModals();
+                return;
+            }
             if (!IsModalOpen && menuKey != null && menuKey.WasPressedThisFrame())
             {
                 Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
@@ -359,16 +568,9 @@ namespace LostPassenger.FP
             {
                 paranoiaTimer -= Time.deltaTime;
                 float wave = Mathf.Sin(Time.time * 4.5f);
-                if (playerCamera != null)
-                    playerCamera.fieldOfView = baseFov + 8f + wave * 5f;
-                if (paranoiaVignette != null)
-                    paranoiaVignette.color = new Color(0.55f, 0.16f, 0.85f, 0.18f + 0.12f * Mathf.Abs(wave));
-                if (paranoiaTimer <= 0f)
-                {
-                    ParanoiaActive = false;
-                    if (playerCamera != null) playerCamera.fieldOfView = baseFov;
-                    if (paranoiaVignette != null) paranoiaVignette.color = new Color(0.55f, 0.16f, 0.85f, 0f);
-                }
+                if (playerCamera != null) playerCamera.fieldOfView = baseFov + 8f + wave * 5f;
+                if (paranoiaVignette != null) paranoiaVignette.color = new Color(0.55f, 0.16f, 0.85f, 0.18f + 0.12f * Mathf.Abs(wave));
+                if (paranoiaTimer <= 0f) CalmParanoia();
             }
         }
     }

@@ -42,6 +42,7 @@ public static class BuildCairo
         BuildMiniMart(world.transform);
         BuildBazaarDistricts(world.transform);
         BuildStoryStalls(world.transform);
+        BuildGizaPuzzles(world.transform);
         BuildStreetNPCs(world.transform);
         BuildCollectibles(world.transform);
         BuildHustlers(world.transform);
@@ -711,6 +712,55 @@ public static class BuildCairo
         Prim(PrimitiveType.Cube, "Shades", r, new Vector3(0f, 1.70f, 0.22f), new Vector3(0.36f, 0.10f, 0.05f), mBlack);
     }
 
+    private static void BuildNoteProp(Transform p, string name, Vector3 pos, GizaNoteKind kind, int idx, string title, string template)
+    {
+        bool tablet = kind == GizaNoteKind.SphinxOrder;
+        var g = Prim(PrimitiveType.Cube, name, p, pos, tablet ? new Vector3(0.75f, 0.95f, 0.22f) : new Vector3(0.55f, 0.08f, 0.72f), tablet ? mAwningPurple : mGold);
+        if (tablet)
+            Prim(PrimitiveType.Cube, "Trim", g.transform, Vector3.zero, new Vector3(1.08f, 1.08f, 0.6f), mGold);
+        var gn = g.AddComponent<GizaClueNote>();
+        gn.noteKind = kind; gn.index = idx; gn.title = title; gn.bodyTemplate = template;
+        BuildSign($"Tag_{name}", p, pos + new Vector3(0f, tablet ? 0.95f : 0.75f, 0f),
+            tablet ? $"TABLET #{idx + 1} [E]" : $"NOTE #{idx + 1} [E]",
+            tablet ? Color.white : Palette.ShadowDark, tablet ? mAwningPurple : mGold, new Vector3(2.2f, 0.55f, 0.14f));
+    }
+
+    private static void BuildGizaPuzzles(Transform p)
+    {
+        var pz = new GameObject("GizaPuzzles").transform; pz.SetParent(p, false);
+
+        // 4 Vault Digit Notes -> randomized 4-digit Exchange Vault code!
+        BuildNoteProp(pz, "Note1_Room304", new Vector3(3.8f, 1.22f, -34.2f), GizaNoteKind.VaultDigit, 0,
+            "ROOM 304 DELAY SHEET", "Kraków -> Frankfurt flight delayed...\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
+        BuildNoteProp(pz, "Note2_Balcony", new Vector3(-3.3f, 6.38f, -15.4f), GizaNoteKind.VaultDigit, 1,
+            "BALCONY SCHWEPPES TAB", "Peter drank __ bottles of Schweppes\nbefore noon!\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
+        BuildNoteProp(pz, "Note3_MiniMart", new Vector3(-22.4f, 1.20f, 3.2f), GizaNoteKind.VaultDigit, 2,
+            "LAY'S RECEIPT", "Cashier scribbled on the bag:\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
+        BuildNoteProp(pz, "Note4_Stables", new Vector3(-30.5f, 1.25f, 14.5f), GizaNoteKind.VaultDigit, 3,
+            "CAMEL PRICE SIGN", "Scam rate posted on the fence!\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
+
+        // 3 Ancient Sphinx Rune Tablets -> exact randomized order for Sphinx Pedestal!
+        BuildNoteProp(pz, "Tablet1_Lobby", new Vector3(-7.4f, 1.75f, -19.0f), GizaNoteKind.SphinxOrder, 0,
+            "ANCIENT TABLET I", "Carved into hotel marble:\n\nRUNE #{0}:   {1}");
+        BuildNoteProp(pz, "Tablet2_Stables", new Vector3(-44.5f, 1.65f, 22.0f), GizaNoteKind.SphinxOrder, 1,
+            "ANCIENT TABLET II", "Hidden under the camel canopy:\n\nRUNE #{0}:   {1}");
+        var pillar = Prim(PrimitiveType.Cube, "EastPlateauPillar", pz, new Vector3(22.0f, 1.2f, 76.0f), new Vector3(1.6f, 2.4f, 1.6f), mPyramid, true);
+        BuildNoteProp(pz, "Tablet3_Plateau", new Vector3(22.0f, 2.95f, 76.0f), GizaNoteKind.SphinxOrder, 2,
+            "ANCIENT TABLET III", "Chiseled near the Great Pyramid:\n\nRUNE #{0}:   {1}");
+
+        // Locked Steel EXCHANGE VAULT in East Taxi Alley!
+        var vault = Prim(PrimitiveType.Cube, "ExchangeVault", pz, new Vector3(40.2f, 0.95f, 20.5f), new Vector3(1.5f, 1.9f, 1.4f), mBlack, true);
+        var vLed = Prim(PrimitiveType.Sphere, "LED", vault.transform, new Vector3(-0.55f, 0.35f, 0f), new Vector3(0.24f, 0.2f, 0.2f), mRed).GetComponent<Renderer>();
+        var kv = vault.AddComponent<GizaKeypadVault>(); kv.statusLed = vLed; kv.unlockedMat = mTeal;
+        BuildSign("VaultSign", pz, new Vector3(40.2f, 2.75f, 20.5f), "EXCHANGE VAULT [E]\n(4-DIGIT CODE -> EGP)", Color.white, mAwningTeal, new Vector3(4.2f, 1.05f, 0.22f), -90f);
+
+        // Ancient SPHINX 3-RUNE PEDESTAL beside the Mini Sphinx!
+        var ped = Prim(PrimitiveType.Cylinder, "SphinxPedestal", pz, new Vector3(-19.5f, 0.85f, 81.5f), new Vector3(1.5f, 0.85f, 1.5f), mPyramid, true);
+        var orb = Prim(PrimitiveType.Sphere, "Orb", ped.transform, new Vector3(0f, 1.55f, 0f), new Vector3(0.65f, 0.65f, 0.65f), mPurple).GetComponent<Renderer>();
+        var sp = ped.AddComponent<GizaSphinxPuzzle>(); sp.statusGlow = orb; sp.solvedMat = mGold;
+        BuildSign("SphinxSign", pz, new Vector3(-19.5f, 3.2f, 81.5f), "SPHINX RUNES [E]\n(3 TABLETS -> MEDALLION)", Color.white, mAwningPurple, new Vector3(4.6f, 1.1f, 0.22f), 180f);
+    }
+
     private static void BuildStreetNPCs(Transform p)
     {
         var npcs = new GameObject("GizaNPCs").transform; npcs.SetParent(p, false);
@@ -1019,10 +1069,63 @@ public static class BuildCairo
 
         var end = Panel("EndPanel", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.90f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         dir.endPanel = end.gameObject;
-        dir.endTitleText = Txt("ET", end, "BEST WORST TRIP OF 2024!!", 62f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.76f), Vector2.zero, Vector2.zero);
+        dir.endTitleText = Txt("ET", end, "PASSPORT RECOVERED!!", 62f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.76f), Vector2.zero, Vector2.zero);
         dir.endSubText = Txt("ES", end, "", 24f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.10f, 0.40f), new Vector2(0.90f, 0.56f), Vector2.zero, Vector2.zero);
-        dir.restartButton = Btn("ReBtn", end, "PLAY CAIRO AGAIN", Palette.PeterShirt, new Vector2(0.5f, 0.26f), new Vector2(-175f, 0f), new Vector2(300f, 76f), 24f);
-        dir.menuButton = Btn("MenuBtn", end, "MAIN MENU", Palette.WallPanel, new Vector2(0.5f, 0.26f), new Vector2(175f, 0f), new Vector2(280f, 76f), 24f);
+        dir.restartButton = Btn("ReBtn", end, "PLAY AGAIN (NEW CODES)", Palette.PeterShirt, new Vector2(0.5f, 0.26f), new Vector2(-185f, 0f), new Vector2(330f, 76f), 22f);
+        dir.menuButton = Btn("MenuBtn", end, "MAIN MENU", Palette.WallPanel, new Vector2(0.5f, 0.26f), new Vector2(185f, 0f), new Vector2(280f, 76f), 24f);
         end.gameObject.SetActive(false);
+
+        BuildPuzzleModals(dir, cGo.transform);
+    }
+
+    private static void BuildPuzzleModals(CairoDirector dir, Transform canvasRoot)
+    {
+        // 1. Readable Note / Ancient Tablet Modal
+        var nBg = Panel("NoteModal", canvasRoot, Palette.WithAlpha(Palette.ShadowDark, 0.74f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var nCard = Panel("NCard", nBg, Palette.Hex("#F7EDD0"), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -210f), new Vector2(340f, 210f));
+        dir.noteTitleText = Txt("NT", nCard, "CLUE NOTE", 30f, Palette.ShadowDark, TextAlignmentOptions.Center, new Vector2(0.06f, 0.78f), new Vector2(0.94f, 0.94f), Vector2.zero, Vector2.zero);
+        dir.noteBodyText = Txt("NB", nCard, "", 24f, Palette.Hex("#262936"), TextAlignmentOptions.Center, new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.74f), Vector2.zero, Vector2.zero);
+        dir.noteBodyText.textWrappingMode = TextWrappingModes.Normal;
+        dir.noteCloseBtn = Btn("NoteClose", nCard, "CLOSE [ESC]", Palette.Trim, new Vector2(0.5f, 0.12f), Vector2.zero, new Vector2(220f, 54f), 22f);
+        nBg.gameObject.SetActive(false); dir.noteModal = nBg.gameObject;
+
+        // 2. Clickable 4-Digit Exchange Vault Keypad Modal
+        var vBg = Panel("VaultModal", canvasRoot, Palette.WithAlpha(Palette.ShadowDark, 0.80f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var vCard = Panel("VCard", vBg, Palette.Hex("#1A2232"), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-240f, -310f), new Vector2(240f, 310f));
+        Txt("VT", vCard, "EXCHANGE VAULT (EGP)", 24f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f), Vector2.zero, Vector2.zero);
+        var disp = Panel("Disp", vCard, Palette.ShadowDark, new Vector2(0.10f, 0.76f), new Vector2(0.90f, 0.87f), Vector2.zero, Vector2.zero);
+        dir.vaultDisplayText = Txt("DT", disp, "____", 44f, Palette.PropTealLight, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        dir.vaultFeedbackText = Txt("VF", vCard, "4-DIGIT CODE", 16f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.08f, 0.69f), new Vector2(0.92f, 0.75f), Vector2.zero, Vector2.zero);
+        dir.vaultDigitBtns = new Button[10];
+        for (int i = 1; i <= 9; i++)
+        {
+            int row = (i - 1) / 3; int col = (i - 1) % 3;
+            dir.vaultDigitBtns[i] = Btn($"VKey_{i}", vCard, i.ToString(), Palette.WallPanel, new Vector2(0.5f, 0.5f), new Vector2(-112f + col * 112f, 78f - row * 78f), new Vector2(96f, 64f), 28f);
+        }
+        dir.vaultClearBtn = Btn("VKey_CLR", vCard, "CLR", Palette.HazardOrange, new Vector2(0.5f, 0.5f), new Vector2(-112f, -156f), new Vector2(96f, 64f), 20f);
+        dir.vaultDigitBtns[0] = Btn("VKey_0", vCard, "0", Palette.WallPanel, new Vector2(0.5f, 0.5f), new Vector2(0f, -156f), new Vector2(96f, 64f), 28f);
+        dir.vaultEnterBtn = Btn("VKey_OK", vCard, "OK", Palette.PeterShirt, new Vector2(0.5f, 0.5f), new Vector2(112f, -156f), new Vector2(96f, 64f), 22f);
+        dir.vaultCloseBtn = Btn("VClose", vCard, "CLOSE [ESC]", Palette.Trim, new Vector2(0.5f, 0.5f), new Vector2(0f, -248f), new Vector2(220f, 52f), 20f);
+        vBg.gameObject.SetActive(false); dir.vaultModal = vBg.gameObject;
+
+        // 3. Ancient Sphinx 3-Rune Pedestal Modal!
+        var sBg = Panel("SphinxModal", canvasRoot, Palette.WithAlpha(Palette.ShadowDark, 0.80f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var sCard = Panel("SCard", sBg, Palette.Hex("#2C2135"), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -250f), new Vector2(340f, 250f));
+        Txt("ST", sCard, "SPHINX RUNE PEDESTAL", 28f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.06f, 0.85f), new Vector2(0.94f, 0.96f), Vector2.zero, Vector2.zero);
+        var sDisp = Panel("SDisp", sCard, Palette.ShadowDark, new Vector2(0.08f, 0.67f), new Vector2(0.92f, 0.81f), Vector2.zero, Vector2.zero);
+        dir.sphinxDisplayText = Txt("SD", sDisp, "___  •  ___  •  ___", 32f, Palette.PropTealLight, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        dir.sphinxFeedbackText = Txt("SF", sCard, "MATCH 3 TABLETS IN ORDER", 18f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.65f), Vector2.zero, Vector2.zero);
+
+        string[] runes = { "SUN", "CAMEL", "SCARAB", "EYE" };
+        dir.sphinxRuneBtns = new Button[4];
+        for (int i = 0; i < 4; i++)
+        {
+            float bx = (i % 2 == 0) ? -145f : 145f;
+            float by = (i < 2) ? -10f : -98f;
+            dir.sphinxRuneBtns[i] = Btn($"Rune_{runes[i]}", sCard, runes[i], Palette.LuggagePlum, new Vector2(0.5f, 0.5f), new Vector2(bx, by), new Vector2(256f, 68f), 24f);
+        }
+        dir.sphinxClearBtn = Btn("Rune_RST", sCard, "RESET", Palette.HazardOrange, new Vector2(0.5f, 0.12f), new Vector2(-120f, 0f), new Vector2(180f, 50f), 20f);
+        dir.sphinxCloseBtn = Btn("Rune_CLS", sCard, "CLOSE [ESC]", Palette.Trim, new Vector2(0.5f, 0.12f), new Vector2(120f, 0f), new Vector2(200f, 50f), 20f);
+        sBg.gameObject.SetActive(false); dir.sphinxModal = sBg.gameObject;
     }
 }
