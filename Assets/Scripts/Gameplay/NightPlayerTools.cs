@@ -20,7 +20,7 @@ namespace LostPassenger.FP
 
         [Header("Flashlight Battery")]
         public float maxBattery = 100f;
-        public float drainPerSec = 2.1f;
+        public float drainPerSec = 2.5f;
         public float BatteryNormalized => maxBattery > 0f ? Mathf.Clamp01(battery / maxBattery) : 1f;
         public void RechargeBattery(float amount) { battery = Mathf.Min(maxBattery, battery + amount); }
 

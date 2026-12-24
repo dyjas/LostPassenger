@@ -8,7 +8,7 @@ namespace LostPassenger.FP
     /// </summary>
     public class NightInteractable : MonoBehaviour
     {
-        public enum ZoneKind { WorkingOutlet, LockedBaggageDoor, CargoHatch }
+        public enum ZoneKind { WorkingOutlet, LockedBaggageDoor, CargoHatch, BreakerSwitch }
         public ZoneKind kind;
         public float radius = 3.2f;
         public GameObject doorToOpen;
@@ -36,6 +36,11 @@ namespace LostPassenger.FP
                 {
                     used = true;
                     dir.EscapeInCargoHold();
+                }
+                else if (kind == ZoneKind.BreakerSwitch && !dir.CamerasDisabled)
+                {
+                    used = true;
+                    dir.DisableAllCameras();
                 }
                 else if (kind == ZoneKind.LockedBaggageDoor && !dir.HasKeycard)
                 {

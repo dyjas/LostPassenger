@@ -52,6 +52,7 @@ namespace LostPassenger.FP
         public bool PhoneCharged { get; private set; }
         public bool HasKeycard { get; private set; }
         public bool BaggageUnlocked { get; private set; }
+        public bool CamerasDisabled { get; private set; }
         public int BagsCollected { get; private set; }
         public int GuardsBonked { get; private set; }
 
@@ -149,6 +150,34 @@ namespace LostPassenger.FP
             RefreshChecklist();
         }
 
+        public void DisableAllCameras()
+        {
+            if (CamerasDisabled) return;
+            CamerasDisabled = true;
+            AirportAudio.Instance?.PlayKeycard();
+            var cams = FindObjectsByType<SecurityCamera>();
+            foreach (var c in cams) c.DisableCamera();
+            ShowBanner("CAMERAS OFFLINE!", Palette.PropTealLight);
+            ShowChat("PETER #1 (DRIP)", "OH SICK! All CCTV cameras shut down! Stealth mode engaged!", Palette.PropTealLight);
+            RefreshChecklist();
+        }
+
+        public void TriggerCameraAlarm(Vector3 spotPos, float radius)
+        {
+            if (!IsRunning || ended) return;
+            AirportAudio.Instance?.PlayDoorLocked();
+            damageFlashAlpha = Mathf.Max(damageFlashAlpha, 0.42f);
+            ShowBanner("CAMERA ALARM!!", Palette.HazardRed);
+            ShowChat("CCTV", "INTRUDER DETECTED — DISPATCHING ALL NEARBY UNITS!", Palette.HazardRed);
+            var guards = FindObjectsByType<SecurityGuardAI>();
+            foreach (var g in guards)
+            {
+                if (g == null || g.IsDead) continue;
+                if (Vector3.Distance(g.transform.position, spotPos) <= radius)
+                    g.Investigate(spotPos);
+            }
+        }
+
         public void ShowBanner(string text, Color col)
         {
             if (bannerText == null) return;
@@ -216,14 +245,16 @@ namespace LostPassenger.FP
                 string c3 = HasKeycard ? "[X]" : "[ ]";
                 string c4 = BaggageUnlocked ? "[X]" : "[ ]";
                 string c5 = BagsCollected >= totalBags ? "[X]" : "[ ]";
+                string cCam = CamerasDisabled ? "[X]" : "[ ]";
                 checklistText.text =
-                    $"3:00 AM OBJECTIVES\n" +
+                    $"3:00 AM OBJECTIVES (8 ROOMS)\n" +
                     $"{c1} Grab Duty Free Bottle (Weapon)\n" +
                     $"{c2} Charger -> Charge Phone\n" +
-                    $"{c3} Get Red Keycard (Guard Chief)\n" +
+                    $"{c3} Get Red Keycard (Chief Guard)\n" +
                     $"{c4} Unlock Baggage Room\n" +
                     $"{c5} Grab Friends' Bags ({BagsCollected}/{totalBags})\n" +
-                    $"[ ] Jump in Cargo Hatch -> CAIRO!";
+                    $"{cCam} (Opt) Flip CCTV Breaker\n" +
+                    $"[ ] Cargo Hatch -> CAIRO!";
             }
             if (hotbarHintText != null)
             {

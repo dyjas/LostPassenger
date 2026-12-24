@@ -33,11 +33,12 @@ public static class BuildLevel2Night
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         SetupNightAtmosphere();
 
-        var world = new GameObject("FrankfurtAirport_6Rooms");
+        var world = new GameObject("FrankfurtAirport_8Rooms");
         BuildShellAndRooms(world.transform);
         BuildProps(world.transform);
         BuildDoors(world.transform);
         BuildPickups(world.transform);
+        BuildCameras(world.transform);
         BuildGuards(world.transform);
         BuildPeterBraincells(world.transform);
         BuildDustMotes(world.transform);
@@ -65,7 +66,7 @@ public static class BuildLevel2Night
             new EditorBuildSettingsScene(ScenePath, true)
         };
         AssetDatabase.SaveAssets();
-        return "Mass-swarmed 6-room INTERCONNECTED Level 2 Frankfurt Airport at " + ScenePath;
+        return "Mass-swarmed 8-room Level 2 Frankfurt Airport (7 guards + 4 CCTV cameras + breaker + expanded tarmac) at " + ScenePath;
     }
 
     private static Texture2D SavePng(string name, Texture2D tex)
@@ -358,56 +359,77 @@ public static class BuildLevel2Night
 
     private static void BuildShellAndRooms(Transform p)
     {
-        // Main tiled floor (56m wide: x=-28..28, z=-10..66)
-        Prim(PrimitiveType.Cube, "MainFloor", p, new Vector3(0f, -0.2f, 28f), new Vector3(56f, 0.4f, 76f), mFloorTile, true);
+        // Expanded tiled floor (84m wide: x=-42..42, z=-10..78 — 8 interconnected rooms + Cargo Apron!)
+        Prim(PrimitiveType.Cube, "MainFloor", p, new Vector3(0f, -0.2f, 34f), new Vector3(84f, 0.4f, 88f), mFloorTile, true);
         Prim(PrimitiveType.Cube, "CafeFloorOverlay", p, new Vector3(-20f, 0.01f, 8f), new Vector3(15.6f, 0.02f, 24f), mCafeFloor);
         Prim(PrimitiveType.Cube, "MaintFloorOverlay", p, new Vector3(-20f, 0.01f, 34f), new Vector3(15.6f, 0.02f, 26f), mMaintFloor);
-        var ceil = Prim(PrimitiveType.Cube, "Ceiling", p, new Vector3(0f, 7.6f, 22f), new Vector3(56f, 0.4f, 64f), mWall);
+        Prim(PrimitiveType.Cube, "LockerFloorOverlay", p, new Vector3(-35f, 0.01f, 35.5f), new Vector3(13.8f, 0.02f, 26.8f), mMaintFloor);
+        Prim(PrimitiveType.Cube, "ServerFloorOverlay", p, new Vector3(35f, 0.01f, 35.5f), new Vector3(13.8f, 0.02f, 26.8f), mTrim);
+        var ceil = Prim(PrimitiveType.Cube, "Ceiling", p, new Vector3(0f, 7.6f, 19.5f), new Vector3(84f, 0.4f, 60f), mWall);
         ceil.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
-        // Outer perimeter walls
-        Prim(PrimitiveType.Cube, "WallS", p, new Vector3(0f, 3.8f, -9.8f), new Vector3(56f, 7.6f, 0.6f), mWall, true);
-        Prim(PrimitiveType.Cube, "WallW", p, new Vector3(-27.8f, 3.8f, 28f), new Vector3(0.6f, 7.6f, 76f), mWall, true);
-        Prim(PrimitiveType.Cube, "WallE", p, new Vector3(27.8f, 3.8f, 28f), new Vector3(0.6f, 7.6f, 76f), mWall, true);
-        Prim(PrimitiveType.Cube, "WallN_Tarmac", p, new Vector3(0f, 3.8f, 65.8f), new Vector3(56f, 7.6f, 0.6f), mWall, true);
+        // Outer perimeter walls (84m x 88m)
+        Prim(PrimitiveType.Cube, "WallS", p, new Vector3(0f, 3.8f, -9.8f), new Vector3(84f, 7.6f, 0.6f), mWall, true);
+        Prim(PrimitiveType.Cube, "WallW", p, new Vector3(-41.8f, 3.8f, 34f), new Vector3(0.6f, 7.6f, 88f), mWall, true);
+        Prim(PrimitiveType.Cube, "WallE", p, new Vector3(41.8f, 3.8f, 34f), new Vector3(0.6f, 7.6f, 88f), mWall, true);
+        Prim(PrimitiveType.Cube, "WallN_Tarmac", p, new Vector3(0f, 3.8f, 77.8f), new Vector3(84f, 7.6f, 0.6f), mWall, true);
 
         // Room dividers WITH real doorways!
-        // West wing wall (x=-12): separates Concourse/Baggage from Café & Maintenance!
+        // Inner West wing wall (x=-12)
         BuildWallWithDoorway(p, "Div_Cafe", new Vector3(-12f, 0f, 8f), 26f, 4.4f, alongZ: true);
         BuildWallWithDoorway(p, "Div_Maint", new Vector3(-12f, 0f, 34f), 26f, 4.4f, alongZ: true);
         BuildWallWithDoorway(p, "Div_CafeMaint", new Vector3(-20f, 0f, 21f), 16f, 4.0f, alongZ: false);
 
-        // East wing wall (x=+12): separates Concourse/Baggage from Duty Free & Security Hub!
+        // Outer West partition (x=-27.8): solid south of z=22, doorway into NEW Room 7 STAFF LOCKER ROOM!
+        Prim(PrimitiveType.Cube, "Div_CafeOuterW", p, new Vector3(-27.8f, 3.8f, 6f), new Vector3(0.6f, 7.6f, 32f), mWall, true);
+        BuildWallWithDoorway(p, "Div_Locker", new Vector3(-27.8f, 0f, 35.5f), 27f, 4.4f, alongZ: true);
+        Prim(PrimitiveType.Cube, "Div_LockerS", p, new Vector3(-34.8f, 3.8f, 22f), new Vector3(14f, 7.6f, 0.6f), mWall, true);
+        Prim(PrimitiveType.Cube, "Div_LockerN", p, new Vector3(-34.8f, 3.8f, 49f), new Vector3(14f, 7.6f, 0.6f), mWall, true);
+
+        // Inner East wing wall (x=+12)
         BuildWallWithDoorway(p, "Div_Duty", new Vector3(12f, 0f, 8f), 26f, 4.4f, alongZ: true);
         BuildWallWithDoorway(p, "Div_Sec", new Vector3(12f, 0f, 34f), 26f, 4.4f, alongZ: true);
         BuildWallWithDoorway(p, "Div_DutySec", new Vector3(20f, 0f, 21f), 16f, 4.0f, alongZ: false);
 
-        // North dividers: Baggage Claim (z=22..50) & Tarmac/Cargo Bay (z=50..66)
+        // Outer East partition (x=+27.8): solid south of z=22, doorway into NEW Room 8 CCTV SERVER ROOM!
+        Prim(PrimitiveType.Cube, "Div_DutyOuterE", p, new Vector3(27.8f, 3.8f, 6f), new Vector3(0.6f, 7.6f, 32f), mWall, true);
+        BuildWallWithDoorway(p, "Div_Server", new Vector3(27.8f, 0f, 35.5f), 27f, 4.4f, alongZ: true);
+        Prim(PrimitiveType.Cube, "Div_ServerS", p, new Vector3(34.8f, 3.8f, 22f), new Vector3(14f, 7.6f, 0.6f), mWall, true);
+        Prim(PrimitiveType.Cube, "Div_ServerN", p, new Vector3(34.8f, 3.8f, 49f), new Vector3(14f, 7.6f, 0.6f), mWall, true);
+
+        // North dividers: Baggage Claim (z=22..49) & Tarmac/Cargo Bay (z=49..78)
         BuildWallWithDoorway(p, "Div_BaggageS", new Vector3(0f, 0f, 22f), 24f, 5.2f, alongZ: false);
         BuildWallWithDoorway(p, "Div_Tarmac", new Vector3(0f, 0f, 49f), 24f, 5.2f, alongZ: false);
+        Prim(PrimitiveType.Cube, "Div_TarmacW", p, new Vector3(-20f, 3.8f, 49f), new Vector3(16f, 7.6f, 0.6f), mWall, true);
+        Prim(PrimitiveType.Cube, "Div_TarmacE", p, new Vector3(20f, 3.8f, 49f), new Vector3(16f, 7.6f, 0.6f), mWall, true);
 
-        // Add dark architectural baseboards & glowing ceiling fluorescent fixtures!
-        Prim(PrimitiveType.Cube, "BaseS", p, new Vector3(0f, 0.35f, -9.45f), new Vector3(56f, 0.7f, 0.25f), mTrim);
-        Prim(PrimitiveType.Cube, "BaseW", p, new Vector3(-27.45f, 0.35f, 28f), new Vector3(0.25f, 0.7f, 76f), mTrim);
-        Prim(PrimitiveType.Cube, "BaseE", p, new Vector3(27.45f, 0.35f, 28f), new Vector3(0.25f, 0.7f, 76f), mTrim);
+        // Dark architectural baseboards & glowing ceiling fluorescent fixtures!
+        Prim(PrimitiveType.Cube, "BaseS", p, new Vector3(0f, 0.35f, -9.45f), new Vector3(84f, 0.7f, 0.25f), mTrim);
+        Prim(PrimitiveType.Cube, "BaseW", p, new Vector3(-41.45f, 0.35f, 34f), new Vector3(0.25f, 0.7f, 88f), mTrim);
+        Prim(PrimitiveType.Cube, "BaseE", p, new Vector3(41.45f, 0.35f, 34f), new Vector3(0.25f, 0.7f, 88f), mTrim);
         for (float fz = -2f; fz <= 42f; fz += 12f)
             Prim(PrimitiveType.Cube, $"Tube_{fz}", p, new Vector3(0f, 7.35f, fz), new Vector3(4.6f, 0.14f, 0.55f), mWhite);
 
-        // Room atmosphere lamps (warm Café, buzzing Maintenance, neon Duty Free, cool Security, golden Baggage!)
-        AddLamp(p, new Vector3(0f, 6.2f, 4f), Palette.Hex("#9EC0FF"), 28f, 6.5f);
-        AddLamp(p, new Vector3(-20f, 5.8f, 8f), Palette.Hex("#FFD4A3"), 22f, 5.8f);
-        AddLamp(p, new Vector3(-20f, 5.8f, 34f), Palette.Hex("#7CF0B0"), 22f, 5.0f, flicker: true);
-        AddLamp(p, new Vector3(20f, 5.8f, 8f), Palette.Hex("#D46BFF"), 22f, 6.0f);
-        AddLamp(p, new Vector3(20f, 5.8f, 34f), Palette.Hex("#4CC9FF"), 22f, 5.8f, flicker: true);
-        AddLamp(p, new Vector3(0f, 6.2f, 36f), Palette.Hex("#FFE07D"), 26f, 6.8f, flicker: true);
-        AddLamp(p, new Vector3(0f, 8f, 57f), Palette.Hex("#FFD233"), 32f, 7.5f);
+        // Room atmosphere lamps across ALL 8 rooms + expanded Tarmac!
+        AddLamp(p, new Vector3(0f, 6.2f, 4f), Palette.Hex("#9EC0FF"), 28f, 6.0f);
+        AddLamp(p, new Vector3(-20f, 5.8f, 8f), Palette.Hex("#FFD4A3"), 22f, 5.6f);
+        AddLamp(p, new Vector3(-20f, 5.8f, 34f), Palette.Hex("#7CF0B0"), 22f, 4.8f, flicker: true);
+        AddLamp(p, new Vector3(-35f, 5.8f, 35.5f), Palette.Hex("#FFE0A8"), 20f, 5.2f, flicker: true);
+        AddLamp(p, new Vector3(20f, 5.8f, 8f), Palette.Hex("#D46BFF"), 22f, 5.8f);
+        AddLamp(p, new Vector3(20f, 5.8f, 34f), Palette.Hex("#4CC9FF"), 22f, 5.6f, flicker: true);
+        AddLamp(p, new Vector3(35f, 5.8f, 35.5f), Palette.Hex("#2CF2FF"), 20f, 5.4f, flicker: true);
+        AddLamp(p, new Vector3(0f, 6.2f, 36f), Palette.Hex("#FFE07D"), 26f, 6.2f, flicker: true);
+        AddLamp(p, new Vector3(-12f, 9f, 59f), Palette.Hex("#FFD233"), 32f, 7.0f);
+        AddLamp(p, new Vector3(12f, 9f, 59f), Palette.Hex("#7DBAFF"), 32f, 6.8f);
 
         // Room Signage!
         AddSign("Sign_Baggage", p, new Vector3(0f, 5.5f, 21.5f), Vector3.zero, "BAGGAGE CLAIM\n[RED KEYCARD]", Color.white, mNeonRed, new Vector3(6.2f, 1.4f, 0.25f));
-        AddSign("Sign_Cafe", p, new Vector3(-11.4f, 5.3f, 8f), new Vector3(0f, 90f, 0f), "CLOSED CAFÉ\n(CHARGER & SNACKS)", Color.white, mWood, new Vector3(4.8f, 1.2f, 0.25f));
-        AddSign("Sign_Duty", p, new Vector3(11.4f, 5.3f, 8f), new Vector3(0f, -90f, 0f), "DUTY FREE\n(WEAPON BOTTLE)", Palette.AccentGold, mDuty, new Vector3(4.8f, 1.2f, 0.25f));
-        AddSign("Sign_Maint", p, new Vector3(-11.4f, 5.3f, 34f), new Vector3(0f, 90f, 0f), "MAINTENANCE\nSHORTCUT", Color.black, mNeonGold, new Vector3(4.8f, 1.2f, 0.25f));
-        AddSign("Sign_Sec", p, new Vector3(11.4f, 5.3f, 34f), new Vector3(0f, -90f, 0f), "SECURITY HUB\n(CHIEF GUARD)", Color.white, mNeonBlue, new Vector3(4.8f, 1.2f, 0.25f));
+        AddSign("Sign_Cafe", p, new Vector3(-11.4f, 5.3f, 8f), new Vector3(0f, -90f, 0f), "CLOSED CAFÉ\n(CHARGER & SNACKS)", Color.white, mWood, new Vector3(4.8f, 1.2f, 0.25f));
+        AddSign("Sign_Duty", p, new Vector3(11.4f, 5.3f, 8f), new Vector3(0f, 90f, 0f), "DUTY FREE\n(WEAPON BOTTLE)", Palette.AccentGold, mDuty, new Vector3(4.8f, 1.2f, 0.25f));
+        AddSign("Sign_Maint", p, new Vector3(-11.4f, 5.3f, 34f), new Vector3(0f, -90f, 0f), "MAINTENANCE\nSHORTCUT", Color.black, mNeonGold, new Vector3(4.8f, 1.2f, 0.25f));
+        AddSign("Sign_Locker", p, new Vector3(-27.2f, 5.3f, 35.5f), new Vector3(0f, -90f, 0f), "STAFF LOCKERS\n(+LOOT & BATTERY)", Color.black, mNeonGold, new Vector3(4.8f, 1.2f, 0.25f));
+        AddSign("Sign_Sec", p, new Vector3(11.4f, 5.3f, 34f), new Vector3(0f, 90f, 0f), "SECURITY HUB\n(CHIEF GUARD)", Color.white, mNeonBlue, new Vector3(4.8f, 1.2f, 0.25f));
+        AddSign("Sign_Server", p, new Vector3(27.2f, 5.3f, 35.5f), new Vector3(0f, 90f, 0f), "CCTV SERVER\n(KILL CAMERAS)", Color.white, mNeonRed, new Vector3(4.8f, 1.2f, 0.25f));
         AddSign("Sign_Tarmac", p, new Vector3(0f, 5.5f, 48.5f), Vector3.zero, "CARGO BAY -> CAIRO", Palette.ShadowDark, mNeonGold, new Vector3(6.2f, 1.2f, 0.25f));
 
         // Working Phone Outlet inside CLOSED CAFÉ!
@@ -415,15 +437,20 @@ public static class BuildLevel2Night
         AddSign("OutletSign", p, new Vector3(-26.6f, 3.0f, 8f), new Vector3(0f, -90f, 0f), "WORKING\nOUTLET", Color.black, mNeonGreen, new Vector3(2.8f, 1.1f, 0.2f));
         outlet.AddComponent<NightInteractable>().kind = NightInteractable.ZoneKind.WorkingOutlet;
 
-        // Parked Cairo Express Jet on the Tarmac (z=58)!
+        // CCTV Breaker Switch inside NEW Room 8: CCTV SERVER ROOM!
+        var breaker = Prim(PrimitiveType.Cube, "CCTVBreaker", p, new Vector3(40.8f, 1.3f, 35.5f), new Vector3(0.6f, 1.4f, 1.3f), mNeonRed);
+        AddSign("BreakerSign", p, new Vector3(40.6f, 3.1f, 35.5f), new Vector3(0f, 90f, 0f), "CCTV\nBREAKER", Color.white, mNeonRed, new Vector3(2.8f, 1.1f, 0.2f));
+        var bz = breaker.AddComponent<NightInteractable>(); bz.kind = NightInteractable.ZoneKind.BreakerSwitch; bz.radius = 3.6f;
+
+        // Parked Cairo Express Jet on the EXPANDED Tarmac (z=70)!
         var jet = new GameObject("CairoJet").transform;
-        jet.SetParent(p, false); jet.position = new Vector3(0f, 2.2f, 60.5f);
-        Prim(PrimitiveType.Capsule, "Fuselage", jet, Vector3.zero, new Vector3(4.4f, 13f, 4.4f), mJetWhite, col: true).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-        Prim(PrimitiveType.Cube, "WingL", jet, new Vector3(-16f, -0.5f, 0f), new Vector3(14f, 0.4f, 4f), mJetBlue);
-        Prim(PrimitiveType.Cube, "WingR", jet, new Vector3(16f, -0.5f, 0f), new Vector3(14f, 0.4f, 4f), mJetBlue);
-        var hatch = Prim(PrimitiveType.Cube, "CargoHatchPad", p, new Vector3(0f, 1.4f, 57.5f), new Vector3(5.6f, 2.8f, 2.4f), mNeonGold);
+        jet.SetParent(p, false); jet.position = new Vector3(0f, 2.3f, 70.5f);
+        Prim(PrimitiveType.Capsule, "Fuselage", jet, Vector3.zero, new Vector3(4.8f, 14.5f, 4.8f), mJetWhite, col: true).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        Prim(PrimitiveType.Cube, "WingL", jet, new Vector3(-18f, -0.5f, 0f), new Vector3(16f, 0.4f, 4.5f), mJetBlue);
+        Prim(PrimitiveType.Cube, "WingR", jet, new Vector3(18f, -0.5f, 0f), new Vector3(16f, 0.4f, 4.5f), mJetBlue);
+        var hatch = Prim(PrimitiveType.Cube, "CargoHatchPad", p, new Vector3(0f, 1.4f, 67.2f), new Vector3(5.8f, 2.8f, 2.6f), mNeonGold);
         Prim(PrimitiveType.Cube, "Hole", hatch.transform, new Vector3(0f, -0.05f, -0.45f), new Vector3(0.75f, 0.72f, 0.3f), mShadow);
-        var hz = hatch.AddComponent<NightInteractable>(); hz.kind = NightInteractable.ZoneKind.CargoHatch; hz.radius = 4.6f;
+        var hz = hatch.AddComponent<NightInteractable>(); hz.kind = NightInteractable.ZoneKind.CargoHatch; hz.radius = 4.8f;
     }
 
     private static void BuildDoor(Transform p, string label, Vector3 pos, float rotY, float width, bool locked, bool keycard, bool bagUnlock = false)
@@ -454,7 +481,9 @@ public static class BuildLevel2Night
         BuildDoor(p, "MAINTENANCE", new Vector3(-20f, 0f, 21f), 0f, 3.9f, locked: false, keycard: false);
         BuildDoor(p, "SECURITY HUB", new Vector3(20f, 0f, 21f), 0f, 3.9f, locked: false, keycard: false);
         BuildDoor(p, "MAINT SHORTCUT", new Vector3(-12f, 0f, 34f), 90f, 4.3f, locked: false, keycard: false);
+        BuildDoor(p, "STAFF LOCKERS", new Vector3(-27.8f, 0f, 35.5f), 90f, 4.3f, locked: false, keycard: false);
         BuildDoor(p, "SECURITY DOOR", new Vector3(12f, 0f, 34f), 90f, 4.3f, locked: false, keycard: false);
+        BuildDoor(p, "SERVER ROOM", new Vector3(27.8f, 0f, 35.5f), 90f, 4.3f, locked: false, keycard: false);
         BuildDoor(p, "BAGGAGE CLAIM", new Vector3(0f, 0f, 22f), 0f, 5.1f, locked: true, keycard: true, bagUnlock: true);
         BuildDoor(p, "TARMAC GATE", new Vector3(0f, 0f, 49f), 0f, 5.1f, locked: false, keycard: false);
     }
@@ -497,6 +526,28 @@ public static class BuildLevel2Night
 
         // Baggage Claim Carousel
         Prim(PrimitiveType.Cube, "Carousel", p, new Vector3(0f, 0.55f, 36f), new Vector3(11f, 1.1f, 4.2f), mMetal, true);
+
+        // NEW Room 7: Staff Locker Room banks (cover for sneaking around Guard_Locker!)
+        for (int i = 0; i < 3; i++)
+        {
+            float lz = 26.5f + i * 9f;
+            Prim(PrimitiveType.Cube, $"LockerBank_{i}", p, new Vector3(-37.5f, 1.25f, lz), new Vector3(1.6f, 2.5f, 4.5f), mMetal, true);
+        }
+
+        // NEW Room 8: CCTV Server Room glowing racks flanking a clear center aisle to the CCTV Breaker!
+        float[] rackZs = { 27.2f, 43.8f };
+        for (int i = 0; i < rackZs.Length; i++)
+        {
+            float rz = rackZs[i];
+            Prim(PrimitiveType.Cube, $"ServerRack_{i}", p, new Vector3(34.5f, 1.5f, rz), new Vector3(5.6f, 3.0f, 1.6f), mTrim, true);
+            Prim(PrimitiveType.Cube, $"ServerLED_{i}", p, new Vector3(34.5f, 1.8f, rz + (i == 0 ? 0.84f : -0.84f)), new Vector3(4.8f, 1.8f, 0.08f), mNeonBlue);
+        }
+
+        // Expanded Night Tarmac Cargo Crates (stealth cover against Guard_Tarmac & Cam_Tarmac!)
+        Prim(PrimitiveType.Cube, "TarmacCrate1", p, new Vector3(-6.5f, 0.9f, 55.5f), new Vector3(3.2f, 1.8f, 2.6f), mWood, true);
+        Prim(PrimitiveType.Cube, "TarmacCrate2", p, new Vector3(7.2f, 1.1f, 58.2f), new Vector3(3.6f, 2.2f, 2.8f), mWood, true);
+        Prim(PrimitiveType.Cube, "TarmacCrate3", p, new Vector3(-11.5f, 1.0f, 62.5f), new Vector3(3.0f, 2.0f, 3.0f), mWood, true);
+        BuildCart(p, new Vector3(11.5f, 0f, 63.0f), 42f);
     }
 
     private static void BuildVending(Transform p, Vector3 pos, float rotY)
@@ -550,6 +601,12 @@ public static class BuildLevel2Night
         var bat2 = Prim(PrimitiveType.Cylinder, "Battery_Maint", p, new Vector3(-16.5f, 1.1f, 41f), new Vector3(0.28f, 0.35f, 0.28f), mNeonBlue);
         bat2.AddComponent<NightPickup>().kind = NightKeyItem.Battery;
         AddFloatingTag(bat2.transform, "+BATTERY", Palette.PropTealLight);
+        var bat3 = Prim(PrimitiveType.Cylinder, "Battery_Locker", p, new Vector3(-34.2f, 1.1f, 44f), new Vector3(0.28f, 0.35f, 0.28f), mNeonBlue);
+        bat3.AddComponent<NightPickup>().kind = NightKeyItem.Battery;
+        AddFloatingTag(bat3.transform, "+BATTERY", Palette.PropTealLight);
+        var bat4 = Prim(PrimitiveType.Cylinder, "Battery_Server", p, new Vector3(37.5f, 1.1f, 26.5f), new Vector3(0.28f, 0.35f, 0.28f), mNeonBlue);
+        bat4.AddComponent<NightPickup>().kind = NightKeyItem.Battery;
+        AddFloatingTag(bat4.transform, "+BATTERY", Palette.PropTealLight);
 
         // Airport Sandwiches (+35 HP heals!)
         var s1 = Prim(PrimitiveType.Cube, "Snack_Cafe", p, new Vector3(-19.5f, 1.2f, 2f), new Vector3(0.6f, 0.35f, 0.6f), mSnack);
@@ -558,6 +615,9 @@ public static class BuildLevel2Night
         var s2 = Prim(PrimitiveType.Cube, "Snack_Sec", p, new Vector3(18f, 1.1f, 27f), new Vector3(0.6f, 0.35f, 0.6f), mSnack);
         s2.AddComponent<NightPickup>().kind = NightKeyItem.EnergySnack;
         AddFloatingTag(s2.transform, "+35 HP", Palette.LightText);
+        var s3 = Prim(PrimitiveType.Cube, "Snack_Locker", p, new Vector3(-34.2f, 1.1f, 27f), new Vector3(0.6f, 0.35f, 0.6f), mSnack);
+        s3.AddComponent<NightPickup>().kind = NightKeyItem.EnergySnack;
+        AddFloatingTag(s3.transform, "+35 HP", Palette.LightText);
 
         // 3 Friends' Suitcases INSIDE Locked Baggage Claim!
         (Vector3 pos, string name, Material m)[] bags =
@@ -575,12 +635,52 @@ public static class BuildLevel2Night
         }
     }
 
+    private static void BuildCameras(Transform p)
+    {
+        BuildCameraUnit(p, "Cam_Concourse", new Vector3(0f, 5.2f, 20.6f), 180f, 40f, 13.5f);
+        BuildCameraUnit(p, "Cam_Baggage", new Vector3(-10.8f, 5.2f, 36f), 90f, 34f, 12.5f);
+        BuildCameraUnit(p, "Cam_Security", new Vector3(13.2f, 5.2f, 26f), 45f, 32f, 11.5f);
+        BuildCameraUnit(p, "Cam_Tarmac", new Vector3(-9.5f, 6.2f, 52.0f), 15f, 44f, 15.0f);
+    }
+
+    private static void BuildCameraUnit(Transform p, string name, Vector3 pos, float baseYaw, float sweepAngle, float range)
+    {
+        var mount = new GameObject(name).transform;
+        mount.SetParent(p, false); mount.position = pos; mount.rotation = Quaternion.Euler(0f, baseYaw, 0f);
+        Prim(PrimitiveType.Cube, "Bracket", mount, new Vector3(0f, 0.15f, -0.15f), new Vector3(0.28f, 0.35f, 0.28f), mTrim);
+
+        var pivot = new GameObject("Pivot").transform;
+        pivot.SetParent(mount, false); pivot.localPosition = Vector3.zero;
+        Prim(PrimitiveType.Cube, "Body", pivot, new Vector3(0f, 0f, 0.22f), new Vector3(0.32f, 0.24f, 0.52f), mMetal);
+        var led = Prim(PrimitiveType.Sphere, "LED", pivot, new Vector3(0f, 0.08f, 0.48f), new Vector3(0.11f, 0.11f, 0.11f), mNeonRed).GetComponent<Renderer>();
+
+        var lightGo = new GameObject("CamSpot");
+        lightGo.transform.SetParent(pivot, false); lightGo.transform.localPosition = new Vector3(0f, 0f, 0.52f);
+        var spot = lightGo.AddComponent<Light>();
+        spot.type = LightType.Spot; spot.range = range + 2f; spot.spotAngle = 46f; spot.intensity = 18f; spot.color = Palette.HazardRed;
+
+        var coneGo = new GameObject("VolumetricCone");
+        coneGo.transform.SetParent(lightGo.transform, false);
+        coneGo.AddComponent<MeshFilter>().sharedMesh = BuildConeMesh(0.08f, 2.0f, 7.2f, 18);
+        var mr = coneGo.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = MakeVolumetricBeamMat("GuardRed", new Color(1f, 0.22f, 0.20f, 0.075f));
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+
+        var sc = mount.gameObject.AddComponent<SecurityCamera>();
+        sc.pivot = pivot; sc.coneLight = spot; sc.volumetricCone = coneGo;
+        sc.indicatorRenderer = led; sc.offlineMat = mNeonGreen;
+        sc.sweepAngle = sweepAngle; sc.detectRange = range;
+    }
+
     private static void BuildGuards(Transform p)
     {
         BuildGuard(p, "Guard_Concourse", new[] { new Vector3(-6f, 0f, 14f), new Vector3(6f, 0f, 14f), new Vector3(6f, 0f, 19f), new Vector3(-6f, 0f, 19f) }, false);
+        BuildGuard(p, "Guard_CafeDoor", new[] { new Vector3(-8.5f, 0f, 4f), new Vector3(8.5f, 0f, 4f) }, false);
         BuildGuard(p, "Guard_Maint", new[] { new Vector3(-16f, 0f, 26f), new Vector3(-24f, 0f, 26f), new Vector3(-24f, 0f, 40f), new Vector3(-16f, 0f, 40f) }, false);
+        BuildGuard(p, "Guard_Locker", new[] { new Vector3(-31.5f, 0f, 26f), new Vector3(-31.5f, 0f, 43f), new Vector3(-34.8f, 0f, 43f), new Vector3(-34.8f, 0f, 26f) }, false);
         BuildGuard(p, "Guard_Chief_Keycard", new[] { new Vector3(16f, 0f, 28f), new Vector3(16f, 0f, 40f), new Vector3(24f, 0f, 40f), new Vector3(24f, 0f, 28f) }, true);
         BuildGuard(p, "Guard_Baggage", new[] { new Vector3(-8f, 0f, 42f), new Vector3(8f, 0f, 42f) }, false);
+        BuildGuard(p, "Guard_Tarmac", new[] { new Vector3(-13f, 0f, 54f), new Vector3(13f, 0f, 54f), new Vector3(13f, 0f, 62f), new Vector3(-13f, 0f, 62f) }, false);
     }
 
     private static void BuildGuard(Transform p, string name, Vector3[] pts, bool chief)
@@ -622,7 +722,7 @@ public static class BuildLevel2Night
         for (int i = 0; i < pts.Length; i++) { var wp = new GameObject($"{name}_WP_{i}").transform; wp.SetParent(p, false); wp.position = pts[i]; wpObjs[i] = wp; }
         var ai = g.AddComponent<SecurityGuardAI>();
         ai.waypoints = wpObjs; ai.flashlight = spot; ai.dropsKeycardOnKo = chief; ai.isChief = chief;
-        ai.maxHp = chief ? 110f : 65f; ai.damage = chief ? 22f : 16f; ai.chaseSpeed = chief ? 6.0f : 5.4f;
+        ai.maxHp = chief ? 130f : 70f; ai.damage = chief ? 26f : 18f; ai.chaseSpeed = chief ? 6.3f : 5.7f; ai.spotDistance = chief ? 16f : 15f;
     }
 
     private static void BuildPeterBraincells(Transform p)
@@ -744,7 +844,7 @@ public static class BuildLevel2Night
         var ps = g.AddComponent<ParticleSystem>();
         var main = ps.main; main.loop = true; main.maxParticles = 140; main.startLifetime = 8f; main.startSpeed = 0.25f; main.startSize = 0.08f;
         main.startColor = new Color(0.85f, 0.92f, 1f, 0.45f);
-        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(50f, 6f, 62f);
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(78f, 6f, 76f);
         var psr = g.GetComponent<ParticleSystemRenderer>();
         var dustMat = Toon("DustMote", new Color(0.75f, 0.88f, 1f), false, emission: new Color(0.35f, 0.50f, 0.75f));
         psr.sharedMaterial = dustMat;
@@ -810,7 +910,7 @@ public static class BuildLevel2Night
         var title = Panel("TitlePanel", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.85f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         dir.titlePanel = title.gameObject;
         Txt("T", title, "LEVEL 2: 3:00 AM AT FRANKFURT", 68f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.08f, 0.60f), new Vector2(0.92f, 0.78f), Vector2.zero, Vector2.zero);
-        Txt("S", title, "6 INTERCONNECTED ROOMS  •  SLIDING DOORS  •  CROUCH STEALTH  •  DISTRACTIONS\nDuty Free -> Maintenance -> Café -> Security Hub -> Baggage Claim -> Cargo Hatch!", 22f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.08f, 0.44f), new Vector2(0.92f, 0.60f), Vector2.zero, Vector2.zero);
+        Txt("S", title, "8 INTERCONNECTED ROOMS  •  7 GUARDS  •  4 CCTV CAMERAS  •  STEALTH & BREAKER\nDuty Free -> Maintenance -> Lockers -> Café -> Security -> Server Room -> Baggage -> Tarmac!", 21f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.06f, 0.44f), new Vector2(0.94f, 0.60f), Vector2.zero, Vector2.zero);
         dir.playButton = Btn("StartNightBtn", title, "WAKE UP (3:00 AM)", Palette.PeterShirt, new Vector2(0.5f, 0.28f), Vector2.zero, new Vector2(390f, 84f), 30f);
 
         var hud = new GameObject("HUDPanel", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -824,7 +924,7 @@ public static class BuildLevel2Night
         wpRoot.gameObject.SetActive(false);
         var wp = playerGo.AddComponent<WorldPromptUI>(); wp.playerCamera = cam; wp.promptRoot = wpRoot.gameObject; wp.promptText = wpTxt;
 
-        var chk = Panel("ChecklistBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.9f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -245f), new Vector2(440f, -24f));
+        var chk = Panel("ChecklistBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.9f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -278f), new Vector2(455f, -24f));
         dir.checklistText = Txt("ChkTxt", chk, "3:00 AM OBJECTIVES", 17f, Palette.AccentGold, TextAlignmentOptions.TopLeft, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), Vector2.zero, Vector2.zero);
         dir.checklistText.textWrappingMode = TextWrappingModes.Normal;
 
