@@ -14,10 +14,17 @@ namespace LostPassenger.FP
         public Light playerFlashlight;
         public Transform weaponPivot;
         public Material canMaterial;
-        public float bonkRange = 3.8f;
+        public float bonkRange = 3.85f;
         public float bonkDamage = 34f;
         public float swingCooldown = 0.42f;
 
+        [Header("Flashlight Battery")]
+        public float maxBattery = 100f;
+        public float drainPerSec = 2.1f;
+        public float BatteryNormalized => maxBattery > 0f ? Mathf.Clamp01(battery / maxBattery) : 1f;
+        public void RechargeBattery(float amount) { battery = Mathf.Min(maxBattery, battery + amount); }
+
+        private float battery = 100f;
         private InputAction attackAction;
         private InputAction tossAction;
         private InputAction flashlightAction;
@@ -43,10 +50,35 @@ namespace LostPassenger.FP
             var dir = NightAirportDirector.Instance;
             if (dir == null || !dir.IsRunning) return;
 
+            if (playerFlashlight != null && playerFlashlight.enabled)
+            {
+                battery = Mathf.Max(0f, battery - drainPerSec * Time.deltaTime);
+                if (battery <= 0.1f)
+                {
+                    playerFlashlight.enabled = false;
+                    dir.ShowBanner("FLASHLIGHT DEAD!", Core.Palette.HazardRed);
+                }
+                else if (battery < 16f)
+                {
+                    playerFlashlight.intensity = 10f + Mathf.Sin(Time.time * 28f) * 6f;
+                }
+                else
+                {
+                    playerFlashlight.intensity = 18f;
+                }
+            }
+
             if (flashlightAction.WasPressedThisFrame() && playerFlashlight != null)
             {
-                playerFlashlight.enabled = !playerFlashlight.enabled;
-                AirportAudio.Instance?.PlayFlashlight();
+                if (!playerFlashlight.enabled && battery <= 0.5f)
+                {
+                    dir.ShowBanner("NEED BATTERY!", Core.Palette.HazardRed);
+                }
+                else
+                {
+                    playerFlashlight.enabled = !playerFlashlight.enabled;
+                    AirportAudio.Instance?.PlayFlashlight();
+                }
             }
 
             if (cdTimer > 0f) cdTimer -= Time.deltaTime;
@@ -95,7 +127,8 @@ namespace LostPassenger.FP
                     float ang = Vector3.Angle(playerCamera.transform.forward, toG.normalized);
                     if (d <= bonkRange && ang <= 65f)
                     {
-                        g.TakeBonk(bonkDamage, transform.position);
+                        bool backstab = Vector3.Dot(g.transform.forward, (g.transform.position - transform.position).normalized) > 0.35f;
+                        g.TakeBonk(backstab ? bonkDamage * 2f : bonkDamage, transform.position, backstab);
                     }
                 }
             }

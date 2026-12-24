@@ -22,14 +22,23 @@ namespace LostPassenger.FP
         public float lookSensitivity = 0.14f;
         public float maxPitch = 78f;
 
+        [Header("Stamina")]
+        public float maxStamina = 100f;
+        public float staminaDrainPerSec = 28f;
+        public float staminaRegenPerSec = 22f;
+
         [Header("Headbob")]
         public float bobSpeed = 10f;
         public float bobAmount = 0.055f;
 
         public bool ControlsActive { get; set; }
         public bool IsCrouching { get; private set; }
+        public bool IsSprinting { get; private set; }
+        public float StaminaNormalized => maxStamina > 0f ? Mathf.Clamp01(stamina / maxStamina) : 1f;
 
         private CharacterController cc;
+        private float stamina = 100f;
+        private float exhaustedTimer;
         private InputAction moveAction;
         private InputAction lookAction;
         private InputAction jumpAction;
@@ -130,10 +139,25 @@ namespace LostPassenger.FP
                     playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
 
-            // Movement + Crouch stealth!
+            // Movement + Crouch stealth + Stamina!
             Vector2 move = moveAction != null ? Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f) : Vector2.zero;
             IsCrouching = crouchAction != null && crouchAction.IsPressed();
-            bool sprinting = !IsCrouching && sprintAction != null && sprintAction.IsPressed() && move.y > 0.1f;
+            if (exhaustedTimer > 0f) exhaustedTimer -= Time.deltaTime;
+            bool wantsSprint = !IsCrouching && sprintAction != null && sprintAction.IsPressed() && move.y > 0.1f;
+            bool sprinting = wantsSprint && stamina > 1f && exhaustedTimer <= 0f;
+            IsSprinting = sprinting;
+
+            if (sprinting)
+            {
+                stamina = Mathf.Max(0f, stamina - staminaDrainPerSec * Time.deltaTime);
+                if (stamina <= 0.1f) exhaustedTimer = 1.6f;
+            }
+            else
+            {
+                float regenMult = IsCrouching ? 1.35f : 1f;
+                stamina = Mathf.Min(maxStamina, stamina + staminaRegenPerSec * regenMult * Time.deltaTime);
+            }
+
             float speed = IsCrouching ? crouchSpeed : (sprinting ? sprintSpeed : walkSpeed);
             Vector3 horiz = (transform.forward * move.y + transform.right * move.x) * speed;
 

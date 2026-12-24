@@ -48,6 +48,7 @@ public static class BuildLevel2Night
         sys.AddComponent<AirportAudio>();
         var dir = sys.AddComponent<NightAirportDirector>();
         dir.player = fp;
+        dir.tools = tools;
         dir.weaponViewmodel = bottleVM;
         dir.keycardViewmodel = keycardVM;
         BuildNightUI(dir, cam, playerGo);
@@ -59,6 +60,7 @@ public static class BuildLevel2Night
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[]
         {
+            new EditorBuildSettingsScene("Assets/Scenes/MainMenu.unity", true),
             new EditorBuildSettingsScene("Assets/Scenes/Level1_FrankfurtFP.unity", true),
             new EditorBuildSettingsScene(ScenePath, true)
         };
@@ -321,7 +323,7 @@ public static class BuildLevel2Night
         // Parked Cairo Express Jet on the Tarmac (z=58)!
         var jet = new GameObject("CairoJet").transform;
         jet.SetParent(p, false); jet.position = new Vector3(0f, 2.2f, 60.5f);
-        Prim(PrimitiveType.Capsule, "Fuselage", jet, Vector3.zero, new Vector3(4.4f, 13f, 4.4f), mJetWhite).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        Prim(PrimitiveType.Capsule, "Fuselage", jet, Vector3.zero, new Vector3(4.4f, 13f, 4.4f), mJetWhite, col: true).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
         Prim(PrimitiveType.Cube, "WingL", jet, new Vector3(-16f, -0.5f, 0f), new Vector3(14f, 0.4f, 4f), mJetBlue);
         Prim(PrimitiveType.Cube, "WingR", jet, new Vector3(16f, -0.5f, 0f), new Vector3(14f, 0.4f, 4f), mJetBlue);
         var hatch = Prim(PrimitiveType.Cube, "CargoHatchPad", p, new Vector3(0f, 1.4f, 57.5f), new Vector3(5.6f, 2.8f, 2.4f), mNeonGold);
@@ -333,7 +335,8 @@ public static class BuildLevel2Night
     {
         var root = new GameObject($"Door_{label}").transform;
         root.SetParent(p, false); root.position = pos; root.rotation = Quaternion.Euler(0f, rotY, 0f);
-        var leaf = Prim(PrimitiveType.Cube, "Leaf", root, new Vector3(0f, 2.35f, 0f), new Vector3(width, 4.7f, 0.36f), mShutter, true);
+        // Full-height solid door leaf (zero jumping/clipping through doors!)
+        var leaf = Prim(PrimitiveType.Cube, "Leaf", root, new Vector3(0f, 2.45f, 0f), new Vector3(width, 4.9f, 0.42f), mShutter, true);
         var indA = Prim(PrimitiveType.Cube, "IndA", root, new Vector3(width * 0.58f, 1.7f, -0.35f), new Vector3(0.32f, 0.48f, 0.14f), locked ? mNeonRed : mNeonGreen).GetComponent<Renderer>();
         var indB = Prim(PrimitiveType.Cube, "IndB", root, new Vector3(width * 0.58f, 1.7f, 0.35f), new Vector3(0.32f, 0.48f, 0.14f), locked ? mNeonRed : mNeonGreen).GetComponent<Renderer>();
 
@@ -422,19 +425,44 @@ public static class BuildLevel2Night
         Prim(PrimitiveType.Cube, "Handle", g, new Vector3(0f, 0.85f, -0.82f), new Vector3(1.05f, 1.1f, 0.1f), mMetal);
     }
 
+    private static void AddFloatingTag(Transform target, string txt, Color col)
+    {
+        var tg = new GameObject("WorldTag", typeof(TextMeshPro));
+        tg.transform.SetParent(target, false);
+        tg.transform.localPosition = new Vector3(0f, 1.35f, 0f);
+        var tm = tg.GetComponent<TextMeshPro>();
+        tm.text = txt; tm.font = tmpFont; tm.fontStyle = FontStyles.Bold;
+        tm.alignment = TextAlignmentOptions.Center; tm.color = col;
+        tm.fontSize = 3.2f;
+    }
+
     private static void BuildPickups(Transform p)
     {
         // Duty Free Bottle (Weapon — inside DUTY FREE!)
         var b = Prim(PrimitiveType.Cylinder, "Pickup_WeaponBottle", p, new Vector3(20f, 1.1f, 7f), new Vector3(0.45f, 0.65f, 0.45f), mBottle);
         var bp = b.AddComponent<NightPickup>(); bp.kind = NightKeyItem.WeaponBottle; bp.label = "DUTY FREE BOTTLE";
+        AddFloatingTag(b.transform, "WEAPON BOTTLE", Palette.PropTealLight);
 
         // Charger Cable (inside MAINTENANCE HALL!)
         var c = Prim(PrimitiveType.Cube, "Pickup_Charger", p, new Vector3(-20f, 1.1f, 34f), new Vector3(0.65f, 0.25f, 0.65f), mNeonGreen);
         var cp = c.AddComponent<NightPickup>(); cp.kind = NightKeyItem.ChargerCable; cp.label = "CHARGER CABLE";
+        AddFloatingTag(c.transform, "CHARGER CABLE", Palette.AccentGold);
+
+        // Battery Pickups (+65% flashlight battery!)
+        var bat1 = Prim(PrimitiveType.Cylinder, "Battery_Cafe", p, new Vector3(-23.5f, 1.1f, 14f), new Vector3(0.28f, 0.35f, 0.28f), mNeonBlue);
+        bat1.AddComponent<NightPickup>().kind = NightKeyItem.Battery;
+        AddFloatingTag(bat1.transform, "+BATTERY", Palette.PropTealLight);
+        var bat2 = Prim(PrimitiveType.Cylinder, "Battery_Maint", p, new Vector3(-16.5f, 1.1f, 41f), new Vector3(0.28f, 0.35f, 0.28f), mNeonBlue);
+        bat2.AddComponent<NightPickup>().kind = NightKeyItem.Battery;
+        AddFloatingTag(bat2.transform, "+BATTERY", Palette.PropTealLight);
 
         // Airport Sandwiches (+35 HP heals!)
-        Prim(PrimitiveType.Cube, "Snack_Cafe", p, new Vector3(-19.5f, 1.2f, 2f), new Vector3(0.6f, 0.35f, 0.6f), mSnack).AddComponent<NightPickup>().kind = NightKeyItem.EnergySnack;
-        Prim(PrimitiveType.Cube, "Snack_Sec", p, new Vector3(18f, 1.1f, 27f), new Vector3(0.6f, 0.35f, 0.6f), mSnack).AddComponent<NightPickup>().kind = NightKeyItem.EnergySnack;
+        var s1 = Prim(PrimitiveType.Cube, "Snack_Cafe", p, new Vector3(-19.5f, 1.2f, 2f), new Vector3(0.6f, 0.35f, 0.6f), mSnack);
+        s1.AddComponent<NightPickup>().kind = NightKeyItem.EnergySnack;
+        AddFloatingTag(s1.transform, "+35 HP", Palette.LightText);
+        var s2 = Prim(PrimitiveType.Cube, "Snack_Sec", p, new Vector3(18f, 1.1f, 27f), new Vector3(0.6f, 0.35f, 0.6f), mSnack);
+        s2.AddComponent<NightPickup>().kind = NightKeyItem.EnergySnack;
+        AddFloatingTag(s2.transform, "+35 HP", Palette.LightText);
 
         // 3 Friends' Suitcases INSIDE Locked Baggage Claim!
         (Vector3 pos, string name, Material m)[] bags =
@@ -448,12 +476,14 @@ public static class BuildLevel2Night
             var g = Prim(PrimitiveType.Cube, $"Bag_{bg.name}", p, bg.pos, new Vector3(1.05f, 0.72f, 0.48f), bg.m);
             Prim(PrimitiveType.Cube, "Stripe", g.transform, Vector3.zero, new Vector3(1.04f, 0.22f, 1.04f), mNeonGold);
             var np = g.AddComponent<NightPickup>(); np.kind = NightKeyItem.LostBag; np.label = bg.name;
+            AddFloatingTag(g.transform, bg.name, Palette.AccentGold);
         }
     }
 
     private static void BuildGuards(Transform p)
     {
         BuildGuard(p, "Guard_Concourse", new[] { new Vector3(-6f, 0f, 14f), new Vector3(6f, 0f, 14f), new Vector3(6f, 0f, 19f), new Vector3(-6f, 0f, 19f) }, false);
+        BuildGuard(p, "Guard_Maint", new[] { new Vector3(-16f, 0f, 26f), new Vector3(-24f, 0f, 26f), new Vector3(-24f, 0f, 40f), new Vector3(-16f, 0f, 40f) }, false);
         BuildGuard(p, "Guard_Chief_Keycard", new[] { new Vector3(16f, 0f, 28f), new Vector3(16f, 0f, 40f), new Vector3(24f, 0f, 40f), new Vector3(24f, 0f, 28f) }, true);
         BuildGuard(p, "Guard_Baggage", new[] { new Vector3(-8f, 0f, 42f), new Vector3(8f, 0f, 42f) }, false);
     }
@@ -461,19 +491,34 @@ public static class BuildLevel2Night
     private static void BuildGuard(Transform p, string name, Vector3[] pts, bool chief)
     {
         var g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = pts[0];
-        Prim(PrimitiveType.Capsule, "Body", g.transform, new Vector3(0f, 0.95f, 0f), new Vector3(0.75f, 0.85f, 0.65f), chief ? mRed : mGuardCoat);
-        Prim(PrimitiveType.Sphere, "Head", g.transform, new Vector3(0f, 1.75f, 0f), new Vector3(0.54f, 0.54f, 0.54f), mGuardSkin);
-        Prim(PrimitiveType.Cylinder, "Hat", g.transform, new Vector3(0f, 2.02f, 0f), new Vector3(0.62f, 0.14f, 0.62f), chief ? mNeonRed : mGuardHat);
-        Prim(PrimitiveType.Cube, "Visor", g.transform, new Vector3(0f, 1.96f, 0.25f), new Vector3(0.45f, 0.06f, 0.28f), mShadow);
-        if (chief) Prim(PrimitiveType.Cube, "KeyGlow", g.transform, new Vector3(0.42f, 1.0f, 0.35f), new Vector3(0.28f, 0.18f, 0.06f), mNeonRed);
+        var cc = g.AddComponent<CharacterController>();
+        cc.height = 1.95f; cc.radius = 0.44f; cc.center = new Vector3(0f, 0.98f, 0f); cc.slopeLimit = 35f; cc.stepOffset = 0.25f;
 
-        var spotGo = new GameObject("Flashlight"); spotGo.transform.SetParent(g.transform, false); spotGo.transform.localPosition = new Vector3(0.25f, 1.25f, 0.4f);
-        var spot = spotGo.AddComponent<Light>(); spot.type = LightType.Spot; spot.range = 15f; spot.spotAngle = 52f; spot.intensity = 10f; spot.color = Palette.AccentGold;
+        var coat = chief ? mRed : mGuardCoat;
+        // Articulated-style detailed Security Guard silhouette!
+        Prim(PrimitiveType.Cylinder, "LegL", g.transform, new Vector3(-0.18f, 0.36f, 0f), new Vector3(0.21f, 0.36f, 0.21f), mGuardHat);
+        Prim(PrimitiveType.Cylinder, "LegR", g.transform, new Vector3(0.18f, 0.36f, 0f), new Vector3(0.21f, 0.36f, 0.21f), mGuardHat);
+        Prim(PrimitiveType.Cube, "ShoeL", g.transform, new Vector3(-0.18f, 0.08f, 0.08f), new Vector3(0.22f, 0.12f, 0.34f), mShadow);
+        Prim(PrimitiveType.Cube, "ShoeR", g.transform, new Vector3(0.18f, 0.08f, 0.08f), new Vector3(0.22f, 0.12f, 0.34f), mShadow);
+        Prim(PrimitiveType.Cube, "Belt", g.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.70f, 0.10f, 0.44f), mShadow);
+        Prim(PrimitiveType.Cube, "Torso", g.transform, new Vector3(0f, 1.12f, 0f), new Vector3(0.68f, 0.76f, 0.42f), coat);
+        Prim(PrimitiveType.Cube, "Badge", g.transform, new Vector3(-0.18f, 1.28f, 0.225f), new Vector3(0.14f, 0.14f, 0.04f), mNeonGold);
+        Prim(PrimitiveType.Cylinder, "ArmL", g.transform, new Vector3(-0.46f, 1.08f, 0f), new Vector3(0.16f, 0.30f, 0.16f), coat);
+        Prim(PrimitiveType.Cylinder, "ArmR", g.transform, new Vector3(0.46f, 1.14f, 0.18f), new Vector3(0.16f, 0.28f, 0.16f), coat).transform.localRotation = Quaternion.Euler(-75f, 0f, 0f);
+        Prim(PrimitiveType.Cylinder, "Torch", g.transform, new Vector3(0.46f, 1.16f, 0.46f), new Vector3(0.08f, 0.18f, 0.08f), mMetal).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        Prim(PrimitiveType.Sphere, "Head", g.transform, new Vector3(0f, 1.76f, 0f), new Vector3(0.50f, 0.50f, 0.50f), mGuardSkin);
+        Prim(PrimitiveType.Cylinder, "Hat", g.transform, new Vector3(0f, 2.02f, 0f), new Vector3(0.58f, 0.14f, 0.58f), chief ? mNeonRed : mGuardHat);
+        Prim(PrimitiveType.Cube, "Visor", g.transform, new Vector3(0f, 1.95f, 0.24f), new Vector3(0.44f, 0.06f, 0.28f), mShadow);
+        if (chief) Prim(PrimitiveType.Cube, "KeyGlow", g.transform, new Vector3(0.32f, 0.72f, 0.24f), new Vector3(0.24f, 0.18f, 0.06f), mNeonRed);
+
+        var spotGo = new GameObject("Flashlight"); spotGo.transform.SetParent(g.transform, false); spotGo.transform.localPosition = new Vector3(0.46f, 1.16f, 0.62f);
+        var spot = spotGo.AddComponent<Light>(); spot.type = LightType.Spot; spot.range = 16f; spot.spotAngle = 54f; spot.intensity = 12f; spot.color = Palette.AccentGold;
 
         var wpObjs = new Transform[pts.Length];
         for (int i = 0; i < pts.Length; i++) { var wp = new GameObject($"{name}_WP_{i}").transform; wp.SetParent(p, false); wp.position = pts[i]; wpObjs[i] = wp; }
         var ai = g.AddComponent<SecurityGuardAI>();
-        ai.waypoints = wpObjs; ai.flashlight = spot; ai.dropsKeycardOnKo = chief; ai.maxHp = chief ? 90f : 55f;
+        ai.waypoints = wpObjs; ai.flashlight = spot; ai.dropsKeycardOnKo = chief; ai.isChief = chief;
+        ai.maxHp = chief ? 110f : 65f; ai.damage = chief ? 22f : 16f; ai.chaseSpeed = chief ? 6.0f : 5.4f;
     }
 
     private static void BuildPeterBraincells(Transform p)
@@ -679,16 +724,34 @@ public static class BuildLevel2Night
         dir.checklistText = Txt("ChkTxt", chk, "3:00 AM OBJECTIVES", 17f, Palette.AccentGold, TextAlignmentOptions.TopLeft, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), Vector2.zero, Vector2.zero);
         dir.checklistText.textWrappingMode = TextWrappingModes.Normal;
 
-        var hpBox = Panel("HpBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.9f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(360f, 98f));
-        dir.hpText = Txt("HpTxt", hpBox, "HP 100/100", 19f, Palette.LightText, TextAlignmentOptions.Left, new Vector2(0.05f, 0.54f), new Vector2(0.95f, 0.95f), Vector2.zero, Vector2.zero);
-        var hpBg = Panel("HpBg", hpBox, Palette.ShadowDark, new Vector2(0.05f, 0.14f), new Vector2(0.95f, 0.48f), Vector2.zero, Vector2.zero);
+        var hpBox = Panel("HpBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.92f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(380f, 146f));
+        dir.hpText = Txt("HpTxt", hpBox, "HP 100/100", 17f, Palette.LightText, TextAlignmentOptions.Left, new Vector2(0.05f, 0.72f), new Vector2(0.95f, 0.96f), Vector2.zero, Vector2.zero);
+        var hpBg = Panel("HpBg", hpBox, Palette.ShadowDark, new Vector2(0.05f, 0.50f), new Vector2(0.95f, 0.72f), Vector2.zero, Vector2.zero);
         var hpF = Panel("HpFill", hpBg, Palette.PeterShirt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
         hpF.type = Image.Type.Filled; hpF.fillMethod = Image.FillMethod.Horizontal; hpF.fillAmount = 1f; dir.hpFill = hpF;
 
-        var hintBg = Panel("HintBg", hud, Palette.WithAlpha(Palette.ShadowDark, 0.85f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-440f, 24f), new Vector2(440f, 68f));
-        dir.hotbarHintText = Txt("HintTxt", hintBg, "E: DOORS  •  RMB: TOSS CAN  •  CTRL/C: CROUCH  •  F: LIGHT", 16f, Palette.PropTealLight, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        Txt("StamLbl", hpBox, "STAMINA", 12f, Palette.AccentGold, TextAlignmentOptions.Left, new Vector2(0.05f, 0.31f), new Vector2(0.45f, 0.48f), Vector2.zero, Vector2.zero);
+        var stBg = Panel("StamBg", hpBox, Palette.ShadowDark, new Vector2(0.05f, 0.16f), new Vector2(0.48f, 0.31f), Vector2.zero, Vector2.zero);
+        var stF = Panel("StamFill", stBg, Palette.AccentGold, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
+        stF.type = Image.Type.Filled; stF.fillMethod = Image.FillMethod.Horizontal; stF.fillAmount = 1f; dir.staminaFill = stF;
 
-        var chat = Panel("ChatBubble", hud, Palette.WithAlpha(Palette.PanelDark, 0.94f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 114f), new Vector2(460f, 214f));
+        Txt("BatLbl", hpBox, "FLASHLIGHT", 12f, Palette.PropTealLight, TextAlignmentOptions.Left, new Vector2(0.52f, 0.31f), new Vector2(0.95f, 0.48f), Vector2.zero, Vector2.zero);
+        var btBg = Panel("BatBg", hpBox, Palette.ShadowDark, new Vector2(0.52f, 0.16f), new Vector2(0.95f, 0.31f), Vector2.zero, Vector2.zero);
+        var btF = Panel("BatFill", btBg, Palette.PropTealLight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
+        btF.type = Image.Type.Filled; btF.fillMethod = Image.FillMethod.Horizontal; btF.fillAmount = 1f; dir.batteryFill = btF;
+
+        // Top-center action alert banner (SPOTTED! / BACKSTAB CRIT! / BONK!)
+        var banTxt = Txt("BannerTxt", hud, "", 38f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.30f, 0.80f), new Vector2(0.70f, 0.90f), Vector2.zero, Vector2.zero);
+        banTxt.gameObject.SetActive(false); dir.bannerText = banTxt;
+
+        // Full-screen damage red flash overlay
+        var dmgImg = Panel("DamageFlash", hud, new Color(0.9f, 0.15f, 0.15f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
+        dmgImg.raycastTarget = false; dir.damageFlash = dmgImg;
+
+        var hintBg = Panel("HintBg", hud, Palette.WithAlpha(Palette.ShadowDark, 0.85f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-460f, 24f), new Vector2(460f, 68f));
+        dir.hotbarHintText = Txt("HintTxt", hintBg, "E: DOORS  •  RMB: TOSS CAN  •  CTRL/C: CROUCH  •  F: LIGHT  •  M: MENU", 15f, Palette.PropTealLight, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        var chat = Panel("ChatBubble", hud, Palette.WithAlpha(Palette.PanelDark, 0.94f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 162f), new Vector2(460f, 262f));
         dir.chatAccent = Panel("Accent", chat, Palette.PropTealLight, new Vector2(0f, 0.90f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
         dir.chatSenderText = Txt("Snd", chat, "PETER", 16f, Palette.AccentGold, TextAlignmentOptions.Left, new Vector2(0.05f, 0.56f), new Vector2(0.95f, 0.86f), Vector2.zero, Vector2.zero);
         dir.chatMessageText = Txt("Msg", chat, "", 17f, Palette.LightText, TextAlignmentOptions.Left, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.58f), Vector2.zero, Vector2.zero);

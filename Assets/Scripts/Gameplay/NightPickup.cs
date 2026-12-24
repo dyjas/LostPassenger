@@ -8,12 +8,13 @@ namespace LostPassenger.FP
         ChargerCable,
         RedKeycard,
         LostBag,
+        Battery,
         EnergySnack
     }
 
     /// <summary>
     /// Resident Evil-style glowing pickup item inside dark Frankfurt Airport at 3:00 AM.
-    /// Walk near it (or press E) to grab!
+    /// Includes a solid Physics.Raycast check so items CANNOT be grabbed through walls/locked doors!
     /// </summary>
     public class NightPickup : MonoBehaviour
     {
@@ -38,8 +39,17 @@ namespace LostPassenger.FP
             var dir = NightAirportDirector.Instance;
             if (dir == null || !dir.IsRunning || dir.player == null) return;
 
-            if (Vector3.Distance(dir.player.transform.position, transform.position) <= grabRadius)
+            float dist = Vector3.Distance(dir.player.transform.position, transform.position);
+            if (dist <= grabRadius)
             {
+                // Anti-noclip check: no grabbing bags or keycards through walls or locked doors!
+                Vector3 from = dir.player.transform.position + Vector3.up * 1.1f;
+                Vector3 to = transform.position;
+                if (Physics.Raycast(from, (to - from).normalized, out RaycastHit hit, dist - 0.1f))
+                {
+                    if (hit.collider.gameObject != gameObject && hit.collider.GetComponentInParent<FPPlayerController>() == null)
+                        return;
+                }
                 taken = true;
                 AirportAudio.Instance?.PlayPickup();
                 dir.OnPickupCollected(kind, label);

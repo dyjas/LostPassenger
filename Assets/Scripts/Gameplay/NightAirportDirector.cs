@@ -17,6 +17,7 @@ namespace LostPassenger.FP
         public static NightAirportDirector Instance { get; private set; }
 
         public FPPlayerController player;
+        public NightPlayerTools tools;
         public float maxHp = 100f;
         public int totalBags = 3;
 
@@ -29,6 +30,10 @@ namespace LostPassenger.FP
         public Button backToL1Button;
         public Image hpFill;
         public TextMeshProUGUI hpText;
+        public Image staminaFill;
+        public Image batteryFill;
+        public Image damageFlash;
+        public TextMeshProUGUI bannerText;
         public TextMeshProUGUI checklistText;
         public TextMeshProUGUI hotbarHintText;
         public GameObject chatBubble;
@@ -52,6 +57,8 @@ namespace LostPassenger.FP
 
         private float hp;
         private float chatTimer;
+        private float bannerTimer;
+        private float damageFlashAlpha;
         private float hintCooldown;
         private bool ended;
         private InputAction restartKey;
@@ -121,7 +128,13 @@ namespace LostPassenger.FP
                     break;
                 case NightKeyItem.EnergySnack:
                     hp = Mathf.Min(maxHp, hp + 35f);
+                    ShowBanner("+35 HP SANDWICH", Palette.PropTealLight);
                     ShowChat("PETER #1 (DRIP)", "+35 HP! airport sandwich saved my life", Palette.PropTealLight);
+                    break;
+                case NightKeyItem.Battery:
+                    tools?.RechargeBattery(65f);
+                    ShowBanner("+65% BATTERY", Palette.AccentGold);
+                    ShowChat("PETER #2 (KEFFIYEH)", "battery secured! flashlight back online", Palette.AccentGold);
                     break;
             }
             RefreshChecklist();
@@ -130,8 +143,19 @@ namespace LostPassenger.FP
         public void ChargePhone()
         {
             PhoneCharged = true;
-            ShowChat("YOU (IN CAIRO)", "FINALLY! Flight's cargo hatch is open at Gate B42 — NO TICKET NEEDED!", Palette.PropTealLight);
+            tools?.RechargeBattery(100f);
+            ShowBanner("PHONE & LIGHT 100%!", Palette.PropTealLight);
+            ShowChat("YOU (IN CAIRO)", "FINALLY! Cargo hatch is open at Gate B42 — NO TICKET NEEDED!", Palette.PropTealLight);
             RefreshChecklist();
+        }
+
+        public void ShowBanner(string text, Color col)
+        {
+            if (bannerText == null) return;
+            bannerText.text = text;
+            bannerText.color = col;
+            bannerText.gameObject.SetActive(true);
+            bannerTimer = 2.1f;
         }
 
         public void UnlockBaggageDoor(GameObject door)
@@ -142,10 +166,11 @@ namespace LostPassenger.FP
             RefreshChecklist();
         }
 
-        public void OnGuardDefeated(SecurityGuardAI guard)
+        public void OnGuardDefeated(SecurityGuardAI guard, bool backstab = false)
         {
             GuardsBonked++;
-            ShowChat("PETER #3 (TANK)", "BONK!! night security SLEEPING!!", Palette.AccentGold);
+            ShowBanner(backstab ? "STEALTH KO!" : "GUARD KO'd!", Palette.AccentGold);
+            ShowChat("PETER #3 (TANK)", backstab ? "CLEAN SNEAK BONK!! zzz" : "BONK!! night security SLEEPING!!", Palette.AccentGold);
             if (guard.dropsKeycardOnKo && !HasKeycard)
             {
                 OnPickupCollected(NightKeyItem.RedKeycard, "RED KEYCARD");
@@ -157,6 +182,8 @@ namespace LostPassenger.FP
         {
             if (!IsRunning || ended) return;
             hp = Mathf.Max(0f, hp - dmg);
+            damageFlashAlpha = 0.55f;
+            ShowBanner($"-{Mathf.RoundToInt(dmg)} HP", Palette.HazardRed);
             ShowChat("GUARD", "STOP!! DO NOT RUN INTO THE CARGO BAY!!", Palette.HazardRed);
             if (hp <= 0f) Finish(false);
         }
@@ -247,6 +274,18 @@ namespace LostPassenger.FP
             }
             if (hpFill != null) hpFill.fillAmount = Mathf.Clamp01(hp / Mathf.Max(1f, maxHp));
             if (hpText != null) hpText.text = $"HP {Mathf.CeilToInt(hp)}/{Mathf.CeilToInt(maxHp)}";
+            if (staminaFill != null && player != null) staminaFill.fillAmount = player.StaminaNormalized;
+            if (batteryFill != null && tools != null) batteryFill.fillAmount = tools.BatteryNormalized;
+            if (bannerTimer > 0f)
+            {
+                bannerTimer -= Time.deltaTime;
+                if (bannerTimer <= 0f && bannerText != null) bannerText.gameObject.SetActive(false);
+            }
+            if (damageFlash != null)
+            {
+                damageFlashAlpha = Mathf.MoveTowards(damageFlashAlpha, 0f, Time.deltaTime * 1.6f);
+                damageFlash.color = Palette.WithAlpha(Palette.HazardRed, damageFlashAlpha);
+            }
         }
     }
 }
