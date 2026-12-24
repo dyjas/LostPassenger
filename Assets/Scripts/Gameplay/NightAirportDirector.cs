@@ -199,8 +199,8 @@ namespace LostPassenger.FP
             if (hotbarHintText != null)
             {
                 hotbarHintText.text = HasWeapon
-                    ? "LMB: SWING BOTTLE (BONK GUARDS!)  •  F: FLASHLIGHT  •  SHIFT: SPRINT"
-                    : "FIND THE DUTY FREE BOTTLE TO FIGHT BACK!  •  F: FLASHLIGHT";
+                    ? "LMB: BONK  •  RMB: TOSS CAN  •  E: DOORS  •  CTRL/C: CROUCH  •  F: LIGHT"
+                    : "E: DOORS  •  RMB: TOSS CAN  •  CTRL/C: CROUCH  •  F: LIGHT  •  FIND BOTTLE!";
             }
         }
 

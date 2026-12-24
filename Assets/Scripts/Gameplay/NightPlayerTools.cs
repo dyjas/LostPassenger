@@ -13,26 +13,30 @@ namespace LostPassenger.FP
         public Camera playerCamera;
         public Light playerFlashlight;
         public Transform weaponPivot;
+        public Material canMaterial;
         public float bonkRange = 3.8f;
         public float bonkDamage = 34f;
         public float swingCooldown = 0.42f;
 
         private InputAction attackAction;
+        private InputAction tossAction;
         private InputAction flashlightAction;
         private float cdTimer;
+        private float tossCdTimer;
         private float swingAnim;
         private Quaternion baseWeaponRot;
 
         private void Awake()
         {
             attackAction = new InputAction("NightBonk", InputActionType.Button, "<Mouse>/leftButton");
+            tossAction = new InputAction("NightTossCan", InputActionType.Button, "<Mouse>/rightButton");
             flashlightAction = new InputAction("NightLight", InputActionType.Button, "<Keyboard>/f");
             if (weaponPivot != null) baseWeaponRot = weaponPivot.localRotation;
         }
 
-        private void OnEnable() { attackAction?.Enable(); flashlightAction?.Enable(); }
-        private void OnDisable() { attackAction?.Disable(); flashlightAction?.Disable(); }
-        private void OnDestroy() { attackAction?.Dispose(); flashlightAction?.Dispose(); }
+        private void OnEnable() { attackAction?.Enable(); tossAction?.Enable(); flashlightAction?.Enable(); }
+        private void OnDisable() { attackAction?.Disable(); tossAction?.Disable(); flashlightAction?.Disable(); }
+        private void OnDestroy() { attackAction?.Dispose(); tossAction?.Dispose(); flashlightAction?.Dispose(); }
 
         private void Update()
         {
@@ -43,6 +47,20 @@ namespace LostPassenger.FP
                 playerFlashlight.enabled = !playerFlashlight.enabled;
 
             if (cdTimer > 0f) cdTimer -= Time.deltaTime;
+            if (tossCdTimer > 0f) tossCdTimer -= Time.deltaTime;
+
+            if (tossAction.WasPressedThisFrame() && tossCdTimer <= 0f && playerCamera != null)
+            {
+                tossCdTimer = 1.6f;
+                var can = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                can.name = "DistractionCan";
+                Destroy(can.GetComponent<Collider>());
+                can.transform.position = playerCamera.transform.position + playerCamera.transform.forward * 0.8f;
+                can.transform.localScale = new Vector3(0.22f, 0.28f, 0.22f);
+                if (canMaterial != null) can.GetComponent<Renderer>().sharedMaterial = canMaterial;
+                var dc = can.AddComponent<DistractionCan>();
+                dc.velocity = playerCamera.transform.forward * 14f + Vector3.up * 4.5f;
+            }
             if (swingAnim > 0f)
             {
                 swingAnim -= Time.deltaTime;

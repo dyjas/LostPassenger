@@ -25,9 +25,18 @@ namespace LostPassenger.FP
         private float hp;
         private float attackCooldown;
         private float hitFlashTimer;
+        private float investigateTimer;
+        private Vector3 investigatePos;
         private Vector3 knockVel;
         private Renderer[] renderers;
         private Color[] baseColors;
+
+        public void Investigate(Vector3 noisePos)
+        {
+            if (IsDead) return;
+            investigatePos = new Vector3(noisePos.x, 0.02f, noisePos.z);
+            investigateTimer = 5.5f;
+        }
 
         private void Awake()
         {
@@ -89,10 +98,14 @@ namespace LostPassenger.FP
             toPlayer.y = 0f;
             float dist = toPlayer.magnitude;
             float angle = Vector3.Angle(transform.forward, toPlayer.normalized);
-            bool seesPlayer = dist < spotDistance && (angle < 58f || dist < 4.5f);
+            bool crouching = dir.player.IsCrouching;
+            float detectRange = crouching ? spotDistance * 0.50f : spotDistance;
+            float nearRange = crouching ? 2.4f : 4.5f;
+            bool seesPlayer = dist < detectRange && (angle < 58f || dist < nearRange);
 
             if (seesPlayer)
             {
+                investigateTimer = 0f;
                 if (flashlight != null) flashlight.color = Core.Palette.HazardRed;
                 Vector3 step = toPlayer.normalized * (chaseSpeed * Time.deltaTime);
                 transform.position += step;
@@ -101,6 +114,22 @@ namespace LostPassenger.FP
                 {
                     attackCooldown = 1.0f;
                     dir.DamagePeter(damage);
+                }
+            }
+            else if (investigateTimer > 0f)
+            {
+                investigateTimer -= Time.deltaTime;
+                if (flashlight != null) flashlight.color = Core.Palette.PropTealLight;
+                Vector3 toNoise = investigatePos - transform.position;
+                toNoise.y = 0f;
+                if (toNoise.magnitude > 1.4f)
+                {
+                    transform.position += toNoise.normalized * (patrolSpeed * 1.25f * Time.deltaTime);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toNoise.normalized), Time.deltaTime * 6f);
+                }
+                else
+                {
+                    transform.Rotate(Vector3.up, Mathf.Sin(Time.time * 2.5f) * 60f * Time.deltaTime);
                 }
             }
             else

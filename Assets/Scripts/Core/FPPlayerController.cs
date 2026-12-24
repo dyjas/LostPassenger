@@ -16,6 +16,7 @@ namespace LostPassenger.FP
         [Header("Feel")]
         public float walkSpeed = 6.2f;
         public float sprintSpeed = 9.4f;
+        public float crouchSpeed = 3.2f;
         public float jumpVelocity = 7.4f;
         public float gravity = 20f;
         public float lookSensitivity = 0.14f;
@@ -26,12 +27,14 @@ namespace LostPassenger.FP
         public float bobAmount = 0.055f;
 
         public bool ControlsActive { get; set; }
+        public bool IsCrouching { get; private set; }
 
         private CharacterController cc;
         private InputAction moveAction;
         private InputAction lookAction;
         private InputAction jumpAction;
         private InputAction sprintAction;
+        private InputAction crouchAction;
         private InputAction escapeAction;
 
         private float pitch;
@@ -39,6 +42,7 @@ namespace LostPassenger.FP
         private float coyoteTimer;
         private float bobPhase;
         private float baseCamY;
+        private float currentCamY;
         private float baseFov = 68f;
         private Vector3 baseVmPos;
 
@@ -48,6 +52,7 @@ namespace LostPassenger.FP
             if (playerCamera != null)
             {
                 baseCamY = playerCamera.transform.localPosition.y;
+                currentCamY = baseCamY;
                 baseFov = playerCamera.fieldOfView;
             }
             if (viewmodelPivot != null) baseVmPos = viewmodelPivot.localPosition;
@@ -67,6 +72,8 @@ namespace LostPassenger.FP
             lookAction = new InputAction("FPLook", InputActionType.Value, "<Pointer>/delta");
             jumpAction = new InputAction("FPJump", InputActionType.Button, "<Keyboard>/space");
             sprintAction = new InputAction("FPSprint", InputActionType.Button, "<Keyboard>/leftShift");
+            crouchAction = new InputAction("FPCrouch", InputActionType.Button, "<Keyboard>/c");
+            crouchAction.AddBinding("<Keyboard>/leftCtrl");
             escapeAction = new InputAction("FPEscape", InputActionType.Button, "<Keyboard>/escape");
         }
 
@@ -76,6 +83,7 @@ namespace LostPassenger.FP
             lookAction?.Enable();
             jumpAction?.Enable();
             sprintAction?.Enable();
+            crouchAction?.Enable();
             escapeAction?.Enable();
         }
 
@@ -85,6 +93,7 @@ namespace LostPassenger.FP
             lookAction?.Disable();
             jumpAction?.Disable();
             sprintAction?.Disable();
+            crouchAction?.Disable();
             escapeAction?.Disable();
         }
 
@@ -94,6 +103,7 @@ namespace LostPassenger.FP
             lookAction?.Dispose();
             jumpAction?.Dispose();
             sprintAction?.Dispose();
+            crouchAction?.Dispose();
             escapeAction?.Dispose();
         }
 
@@ -120,10 +130,11 @@ namespace LostPassenger.FP
                     playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
 
-            // Movement
+            // Movement + Crouch stealth!
             Vector2 move = moveAction != null ? Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f) : Vector2.zero;
-            bool sprinting = sprintAction != null && sprintAction.IsPressed() && move.y > 0.1f;
-            float speed = sprinting ? sprintSpeed : walkSpeed;
+            IsCrouching = crouchAction != null && crouchAction.IsPressed();
+            bool sprinting = !IsCrouching && sprintAction != null && sprintAction.IsPressed() && move.y > 0.1f;
+            float speed = IsCrouching ? crouchSpeed : (sprinting ? sprintSpeed : walkSpeed);
             Vector3 horiz = (transform.forward * move.y + transform.right * move.x) * speed;
 
             if (cc.isGrounded)
@@ -156,10 +167,12 @@ namespace LostPassenger.FP
 
             if (playerCamera != null)
             {
+                float targetEyeY = IsCrouching ? baseCamY * 0.58f : baseCamY;
+                currentCamY = Mathf.Lerp(currentCamY, targetEyeY, Time.deltaTime * 11f);
                 Vector3 lp = playerCamera.transform.localPosition;
-                lp.y = Mathf.Lerp(lp.y, baseCamY + bobY, Time.deltaTime * 12f);
+                lp.y = currentCamY + bobY * (IsCrouching ? 0.45f : 1f);
                 playerCamera.transform.localPosition = lp;
-                float targetFov = baseFov + (sprinting ? 7f : 0f);
+                float targetFov = baseFov + (sprinting ? 7f : (IsCrouching ? -4f : 0f));
                 playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, Time.deltaTime * 8f);
             }
 
