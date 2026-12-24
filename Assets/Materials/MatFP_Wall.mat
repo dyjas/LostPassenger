@@ -25,7 +25,7 @@ Material:
     m_TexEnvs:
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: c40d419f8c66c4c3fba1460857c606ea, type: 3}
-        m_Scale: {x: 12, y: 2}
+        m_Scale: {x: 20, y: 2}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:

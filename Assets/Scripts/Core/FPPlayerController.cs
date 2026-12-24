@@ -34,11 +34,21 @@ namespace LostPassenger.FP
         public bool ControlsActive { get; set; }
         public bool IsCrouching { get; private set; }
         public bool IsSprinting { get; private set; }
+        public bool IsSlowed => slowTimer > 0f;
+        public bool HasSpeedBoost => boostTimer > 0f;
+        public bool IsStunned => stunTimer > 0f;
         public float StaminaNormalized => maxStamina > 0f ? Mathf.Clamp01(stamina / maxStamina) : 1f;
 
         private CharacterController cc;
         private float stamina = 100f;
         private float exhaustedTimer;
+        private float slowTimer;
+        private float slowMultiplier = 1f;
+        private float boostTimer;
+        private float boostMultiplier = 1f;
+        private float stunTimer;
+        private Vector3 externalVel;
+        private Vector3 frameConveyorVel;
         private InputAction moveAction;
         private InputAction lookAction;
         private InputAction jumpAction;
@@ -122,6 +132,51 @@ namespace LostPassenger.FP
             Cursor.visible = !locked;
         }
 
+        public void ApplyExternalSlow(float mult, float duration)
+        {
+            slowMultiplier = Mathf.Clamp(mult, 0.2f, 1f);
+            slowTimer = Mathf.Max(slowTimer, duration);
+        }
+
+        public void ApplySpeedBoost(float mult, float duration)
+        {
+            boostMultiplier = Mathf.Max(1f, mult);
+            boostTimer = Mathf.Max(boostTimer, duration);
+        }
+
+        public void RefillStamina()
+        {
+            stamina = maxStamina;
+            exhaustedTimer = 0f;
+        }
+
+        public void AddFrameConveyor(Vector3 vel)
+        {
+            frameConveyorVel = vel;
+        }
+
+        public void ApplyKnockback(Vector3 impulse, float stunDuration = 0.45f)
+        {
+            externalVel = new Vector3(impulse.x, 0f, impulse.z);
+            if (impulse.y > 0.05f) verticalVel = Mathf.Max(verticalVel, impulse.y);
+            stunTimer = Mathf.Max(stunTimer, stunDuration);
+        }
+
+        public void ApplyStun(float duration)
+        {
+            stunTimer = Mathf.Max(stunTimer, duration);
+        }
+
+        public void TeleportTo(Vector3 worldPos)
+        {
+            externalVel = Vector3.zero;
+            frameConveyorVel = Vector3.zero;
+            verticalVel = -1f;
+            if (cc != null) cc.enabled = false;
+            transform.position = worldPos;
+            if (cc != null) cc.enabled = true;
+        }
+
         private void Update()
         {
             if (escapeAction != null && escapeAction.WasPressedThisFrame())
@@ -139,17 +194,24 @@ namespace LostPassenger.FP
                     playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
             }
 
-            // Movement + Crouch stealth + Stamina!
-            Vector2 move = moveAction != null ? Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f) : Vector2.zero;
+            // External hazard timers
+            if (slowTimer > 0f) slowTimer -= Time.deltaTime;
+            if (boostTimer > 0f) boostTimer -= Time.deltaTime;
+            if (stunTimer > 0f) stunTimer -= Time.deltaTime;
+
+            // Movement + Crouch stealth + Stamina + Hazards!
+            Vector2 move = (moveAction != null && stunTimer <= 0f) ? Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f) : Vector2.zero;
             IsCrouching = crouchAction != null && crouchAction.IsPressed();
             if (exhaustedTimer > 0f) exhaustedTimer -= Time.deltaTime;
-            bool wantsSprint = !IsCrouching && sprintAction != null && sprintAction.IsPressed() && move.y > 0.1f;
+            bool blockedBySlow = slowTimer > 0f;
+            bool wantsSprint = !IsCrouching && !blockedBySlow && sprintAction != null && sprintAction.IsPressed() && move.y > 0.1f;
             bool sprinting = wantsSprint && stamina > 1f && exhaustedTimer <= 0f;
             IsSprinting = sprinting;
 
             if (sprinting)
             {
-                stamina = Mathf.Max(0f, stamina - staminaDrainPerSec * Time.deltaTime);
+                float drain = boostTimer > 0f ? staminaDrainPerSec * 0.25f : staminaDrainPerSec;
+                stamina = Mathf.Max(0f, stamina - drain * Time.deltaTime);
                 if (stamina <= 0.1f) exhaustedTimer = 1.6f;
             }
             else
@@ -159,7 +221,11 @@ namespace LostPassenger.FP
             }
 
             float speed = IsCrouching ? crouchSpeed : (sprinting ? sprintSpeed : walkSpeed);
-            Vector3 horiz = (transform.forward * move.y + transform.right * move.x) * speed;
+            if (slowTimer > 0f) speed *= slowMultiplier;
+            if (boostTimer > 0f) speed *= boostMultiplier;
+            Vector3 horiz = (transform.forward * move.y + transform.right * move.x) * speed + frameConveyorVel + externalVel;
+            externalVel = Vector3.Lerp(externalVel, Vector3.zero, Time.deltaTime * 7.5f);
+            frameConveyorVel = Vector3.zero;
 
             if (cc.isGrounded)
             {
@@ -171,9 +237,9 @@ namespace LostPassenger.FP
                 coyoteTimer -= Time.deltaTime;
             }
 
-            if (jumpAction != null && jumpAction.WasPressedThisFrame() && coyoteTimer > 0f)
+            if (stunTimer <= 0f && jumpAction != null && jumpAction.WasPressedThisFrame() && coyoteTimer > 0f)
             {
-                verticalVel = jumpVelocity;
+                verticalVel = blockedBySlow ? jumpVelocity * 0.72f : jumpVelocity;
                 coyoteTimer = 0f;
             }
 
@@ -196,7 +262,7 @@ namespace LostPassenger.FP
                 Vector3 lp = playerCamera.transform.localPosition;
                 lp.y = currentCamY + bobY * (IsCrouching ? 0.45f : 1f);
                 playerCamera.transform.localPosition = lp;
-                float targetFov = baseFov + (sprinting ? 7f : (IsCrouching ? -4f : 0f));
+                float targetFov = baseFov + (boostTimer > 0f ? 11f : (sprinting ? 7f : (IsCrouching ? -4f : (slowTimer > 0f ? -4f : 0f))));
                 playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, Time.deltaTime * 8f);
             }
 

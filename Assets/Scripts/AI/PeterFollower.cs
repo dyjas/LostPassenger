@@ -80,13 +80,15 @@ namespace LostPassenger.FP
                 mischiefTimer -= Time.deltaTime;
                 if (mischiefTimer <= 0f)
                 {
-                    mischiefTimer = Random.Range(11f, 16f);
-                    if (Random.value < 0.55f && toiletTarget != null)
+                    mischiefTimer = Random.Range(12f, 17f);
+                    bool nearToilet = toiletTarget != null && Vector3.Distance(transform.position, toiletTarget.position) < 28f;
+                    bool nearDuty = dutyFreeTarget != null && Vector3.Distance(transform.position, dutyFreeTarget.position) < 28f;
+                    if (nearToilet && (!nearDuty || Random.value < 0.55f))
                     {
                         State = PeterState.SneakingToToilet;
                         dir.ShowChat("PETER", "brb bro I REALLY gotta pee...", Core.Palette.HazardOrange);
                     }
-                    else if (dutyFreeTarget != null)
+                    else if (nearDuty)
                     {
                         State = PeterState.SneakingToDutyFree;
                         dir.ShowChat("PETER", "ooo duty free! 2 bottles per passport!", Core.Palette.AccentGold);
@@ -100,9 +102,9 @@ namespace LostPassenger.FP
             switch (State)
             {
                 case PeterState.Following:
-                    targetPos = player.position - player.forward * 2.2f;
+                    targetPos = player.position - player.forward * 2.4f;
                     float dist = Vector3.Distance(Flat(transform.position), Flat(targetPos));
-                    speed = dist > 2.2f ? 5.6f : (dist > 0.9f ? 3.4f : 0f);
+                    speed = dist > 9f ? 7.8f : (dist > 4.5f ? 6.6f : (dist > 1.8f ? 5.2f : (dist > 0.9f ? 3.2f : 0f)));
                     break;
 
                 case PeterState.SneakingToToilet:

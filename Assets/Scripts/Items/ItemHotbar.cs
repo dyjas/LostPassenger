@@ -133,13 +133,15 @@ namespace LostPassenger.FP
                     if (peter != null)
                     {
                         float d = Vector3.Distance(transform.position, peter.transform.position);
-                        if (d < 22f)
+                        if (d < 28f)
                         {
                             peter.CallBack();
+                            AirportAudio.Instance?.PlayPickup();
                             dir.ShowChat("YOU", "PETER!! GET BACK TO GATE B42!", Palette.PropTealLight);
                         }
                         else
                         {
+                            AirportAudio.Instance?.PlayDoorLocked();
                             dir.ShowChat("PETER", "which gate to go to?? (too far — find him!)", Palette.HazardRed);
                         }
                     }
@@ -171,6 +173,7 @@ namespace LostPassenger.FP
             if (pitaMaterial != null) pita.GetComponent<Renderer>().sharedMaterial = pitaMaterial;
             var tp = pita.AddComponent<ThrownPita>();
             tp.velocity = playerCamera.transform.forward * 13.5f + Vector3.up * 4.2f;
+            AirportAudio.Instance?.PlayCanClink();
         }
     }
 }
