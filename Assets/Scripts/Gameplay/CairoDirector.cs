@@ -21,6 +21,7 @@ namespace LostPassenger.FP
         public Camera playerCamera;
         public int startDollars = 40;
         public int totalStops = 4;
+        public int totalMemories = 5;
 
         [Header("UI")]
         public GameObject titlePanel;
@@ -30,6 +31,7 @@ namespace LostPassenger.FP
         public Button restartButton;
         public Button menuButton;
         public TextMeshProUGUI walletText;
+        public TextMeshProUGUI zoneText;
         public TextMeshProUGUI checklistText;
         public TextMeshProUGUI bannerText;
         public Image paranoiaVignette;
@@ -54,6 +56,7 @@ namespace LostPassenger.FP
         public bool ParanoiaActive { get; private set; }
         public int Dollars { get; private set; }
         public int StopsDone { get; private set; }
+        public int MemoriesFound { get; private set; }
         public int ScamsDodged { get; private set; }
         public bool CigDone { get; private set; }
         public bool PerfumeDone { get; private set; }
@@ -113,7 +116,16 @@ namespace LostPassenger.FP
             if (hudPanel != null) hudPanel.SetActive(true);
             if (endPanel != null) endPanel.SetActive(false);
             if (player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
-            ShowChat("CASPER", "WELCOME TO CAIRO!! Peter brought our bags — and only $40 USD (no EGP lol).", Palette.AccentGold);
+            ShowChat("CASPER", "Wake up in Giza Hotel Room 304! Leave the hotel, explore the streets & meet the boys near the Pyramids!", Palette.AccentGold);
+            RefreshHUD();
+        }
+
+        public void CollectMemory(string name, string line, int bonus)
+        {
+            MemoriesFound++;
+            Dollars += bonus;
+            ShowBanner($"CLUE {MemoriesFound}/{totalMemories}! +${bonus} USD", Palette.PropTealLight);
+            ShowChat("PETER MEMORY", $"{name}: {line}", Palette.PropTealLight);
             RefreshHUD();
         }
 
@@ -268,12 +280,13 @@ namespace LostPassenger.FP
                 string s4 = IceCreamDone ? "[X]" : "[ ]";
                 string s5 = KeffiyehUnlocked ? "[!]" : "[ ]";
                 checklistText.text =
-                    $"CAIRO REUNION ({StopsDone}/{totalStops})\n" +
+                    $"GIZA OPEN WORLD ({StopsDone}/{totalStops})\n" +
                     $"{s1} Hotel Cigarette Shop\n" +
                     $"{s2} Perfume for Siri\n" +
                     $"{s3} Free Pita & Water\n" +
                     $"{s4} Ice Cream (Downtown)\n" +
-                    $"{s5} Keffiyeh Seller @ Pyramid!";
+                    $"{s5} Keffiyeh Seller @ Pyramid\n" +
+                    $"Clues Found: {MemoriesFound}/{totalMemories}";
             }
         }
 
@@ -293,9 +306,8 @@ namespace LostPassenger.FP
             }
             if (endSubText != null)
             {
-                endSubText.text = $"You survived Frankfurt, reunited in Cairo, and got the iconic Pyramid keffiyeh photo!\n" +
-                                  $"Wallet Left: ${Dollars} USD   •   Scams Dodged: {ScamsDodged}/5\n" +
-                                  $"THANKS FOR PLAYING LOST PASSENGER!";
+                endSubText.text = $"Left Giza Hotel Room 304, explored the whole district & got the iconic Pyramid keffiyeh photo!\n" +
+                                  $"Wallet Left: ${Dollars} USD   •   Clues: {MemoriesFound}/{totalMemories}   •   Scams Dodged: {ScamsDodged}/5";
             }
         }
 
@@ -321,6 +333,17 @@ namespace LostPassenger.FP
             {
                 bannerTimer -= Time.deltaTime;
                 if (bannerTimer <= 0f && bannerText != null) bannerText.gameObject.SetActive(false);
+            }
+            if (zoneText != null && player != null)
+            {
+                Vector3 pos = player.transform.position;
+                string zName = pos.z < -26f ? "HOTEL ROOM 304"
+                    : (pos.z < -12f ? "GIZA HOTEL LOBBY"
+                    : (pos.z > 62f ? "PYRAMID PLATEAU"
+                    : (pos.x < -28f ? "CAMEL STABLES"
+                    : (pos.x > 28f ? "EXCHANGE & TAXI ALLEY" : "GIZA BAZAAR STREETS"))));
+                float pyrDist = Mathf.Max(0f, 92f - pos.z);
+                zoneText.text = $"{zName}   •   PYRAMID: {pyrDist:0}m";
             }
             if (paranoiaTimer > 0f)
             {
