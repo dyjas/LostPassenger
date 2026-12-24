@@ -31,6 +31,7 @@ namespace LostPassenger.FP
                     var p = transform.position; p.y = 0.16f; transform.position = p;
                     velocity = Vector3.zero;
                     alerted = true;
+                    AirportAudio.Instance?.PlayCanClink();
                     var guards = FindObjectsByType<SecurityGuardAI>();
                     int lured = 0;
                     foreach (var g in guards)

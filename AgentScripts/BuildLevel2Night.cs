@@ -45,6 +45,7 @@ public static class BuildLevel2Night
         var playerGo = BuildNightFPPlayer(out FPPlayerController fp, out NightPlayerTools tools, out GameObject bottleVM, out GameObject keycardVM, out Camera cam);
 
         var sys = new GameObject("NightSystems");
+        sys.AddComponent<AirportAudio>();
         var dir = sys.AddComponent<NightAirportDirector>();
         dir.player = fp;
         dir.weaponViewmodel = bottleVM;
@@ -483,23 +484,109 @@ public static class BuildLevel2Night
 
     private static void BuildPeterNpc(Transform p, string name, Vector3 pos, float yaw, bool keffiyeh, bool tank)
     {
+        // Full-detail photo-accurate Peter Rubclub (matching Cairo Chaos character model!)
         var r = new GameObject(name).transform; r.SetParent(p, false); r.position = pos; r.rotation = Quaternion.Euler(0f, yaw, 0f);
-        Prim(PrimitiveType.Cube, "Torso", r, new Vector3(0f, 1.02f, 0f), new Vector3(0.62f, 0.78f, 0.44f), tank ? mTank : mTee);
+        var torso = new GameObject("Torso").transform; torso.SetParent(r, false); torso.localPosition = new Vector3(0f, 0.86f, 0f);
+
+        Prim(PrimitiveType.Cube, "TorsoCore", torso, new Vector3(0f, 0.16f, 0.04f), new Vector3(0.62f, 0.78f, 0.44f), tank ? mTank : mTee);
         if (!tank)
         {
-            Prim(PrimitiveType.Cube, "OSB", r, new Vector3(0f, 1.03f, -0.17f), new Vector3(0.76f, 0.80f, 0.16f), mTieDye);
-            Prim(PrimitiveType.Cube, "OSL", r, new Vector3(-0.275f, 1.03f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
-            Prim(PrimitiveType.Cube, "OSR", r, new Vector3(0.275f, 1.03f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
+            Prim(PrimitiveType.Cube, "OSBack", torso, new Vector3(0f, 0.17f, -0.17f), new Vector3(0.76f, 0.80f, 0.16f), mTieDye);
+            Prim(PrimitiveType.Cube, "OSL", torso, new Vector3(-0.275f, 0.17f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
+            Prim(PrimitiveType.Cube, "OSR", torso, new Vector3(0.275f, 0.17f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
+            Prim(PrimitiveType.Cube, "CollarL", torso, new Vector3(-0.20f, 0.56f, 0.16f), new Vector3(0.16f, 0.11f, 0.18f), mTieDye).transform.localRotation = Quaternion.Euler(22f, -20f, -14f);
+            Prim(PrimitiveType.Cube, "CollarR", torso, new Vector3(0.20f, 0.56f, 0.16f), new Vector3(0.16f, 0.11f, 0.18f), mTieDye).transform.localRotation = Quaternion.Euler(22f, 20f, 14f);
+            var bt = Prim(PrimitiveType.Cylinder, "PocketBottle", torso, new Vector3(0.36f, -0.26f, 0.16f), new Vector3(0.11f, 0.16f, 0.11f), mLens);
+            bt.transform.localRotation = Quaternion.Euler(6f, 0f, -12f);
+            Prim(PrimitiveType.Cylinder, "BottleCap", bt.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.62f, 0.32f, 0.62f), mBlue);
         }
-        Prim(PrimitiveType.Cylinder, "LArm", r, new Vector3(-0.46f, 1.0f, 0f), new Vector3(0.16f, 0.28f, 0.16f), mSkin);
-        Prim(PrimitiveType.Cylinder, "RArm", r, new Vector3(0.46f, 1.0f, 0f), new Vector3(0.16f, 0.28f, 0.16f), mSkin);
-        Prim(PrimitiveType.Cylinder, "LPant", r, new Vector3(-0.18f, 0.36f, 0f), new Vector3(0.20f, 0.28f, 0.20f), tank ? mJorts : mDenim);
-        Prim(PrimitiveType.Cylinder, "RPant", r, new Vector3(0.18f, 0.36f, 0f), new Vector3(0.20f, 0.28f, 0.20f), tank ? mJorts : mDenim);
-        Prim(PrimitiveType.Sphere, "Head", r, new Vector3(0f, 1.70f, 0f), new Vector3(0.54f, 0.54f, 0.52f), mSkin);
-        Prim(PrimitiveType.Sphere, "Goatee", r, new Vector3(0f, 1.48f, 0.21f), new Vector3(0.22f, 0.18f, 0.18f), mBeard);
-        Prim(PrimitiveType.Cube, "Glasses", r, new Vector3(0f, 1.72f, 0.25f), new Vector3(0.42f, 0.12f, 0.06f), mBagTrim);
-        if (keffiyeh) { Prim(PrimitiveType.Sphere, "KeffTop", r, new Vector3(0f, 1.83f, -0.02f), new Vector3(0.62f, 0.40f, 0.60f), mKeff); Prim(PrimitiveType.Cube, "KeffBand", r, new Vector3(0f, 1.86f, 0.24f), new Vector3(0.38f, 0.075f, 0.14f), mKeffBand); }
-        else if (tank) { Prim(PrimitiveType.Sphere, "FlatCap", r, new Vector3(0f, 1.86f, 0.04f), new Vector3(0.60f, 0.25f, 0.66f), mFlatCap); }
+        else
+        {
+            Prim(PrimitiveType.Sphere, "ShoulderL", torso, new Vector3(-0.37f, 0.36f, 0f), new Vector3(0.24f, 0.22f, 0.24f), mSkin);
+            Prim(PrimitiveType.Sphere, "ShoulderR", torso, new Vector3(0.37f, 0.36f, 0f), new Vector3(0.24f, 0.22f, 0.24f), mSkin);
+            Prim(PrimitiveType.Cube, "StrapL", torso, new Vector3(-0.20f, 0.53f, 0.04f), new Vector3(0.10f, 0.12f, 0.36f), mTank);
+            Prim(PrimitiveType.Cube, "StrapR", torso, new Vector3(0.20f, 0.53f, 0.04f), new Vector3(0.10f, 0.12f, 0.36f), mTank);
+        }
+
+        // Crossbody strap + grey pouch bag!
+        Prim(PrimitiveType.Cube, "StrapF", torso, new Vector3(-0.02f, 0.22f, 0.265f), new Vector3(0.09f, 0.86f, 0.05f), mBagTrim).transform.localRotation = Quaternion.Euler(0f, 0f, -31f);
+        Prim(PrimitiveType.Cube, "StrapB", torso, new Vector3(-0.02f, 0.22f, -0.275f), new Vector3(0.09f, 0.86f, 0.05f), mBagTrim).transform.localRotation = Quaternion.Euler(0f, 0f, 31f);
+        var bag = Prim(PrimitiveType.Cube, "CrossbodyBag", torso, new Vector3(-0.22f, -0.24f, 0.28f), new Vector3(0.32f, 0.36f, 0.12f), mBag);
+        bag.transform.localRotation = Quaternion.Euler(0f, -16f, 4f);
+        Prim(PrimitiveType.Cube, "BagFlap", bag.transform, new Vector3(0f, 0.30f, 0.54f), new Vector3(0.92f, 0.10f, 0.12f), mBagTrim);
+
+        // Head + wild brown hair curls + glasses + ginger goatee + cigarette!
+        var head = new GameObject("Head").transform; head.SetParent(torso, false); head.localPosition = new Vector3(0f, 0.64f, 0.02f);
+        Prim(PrimitiveType.Sphere, "Skull", head, new Vector3(0f, 0.20f, 0f), new Vector3(0.54f, 0.54f, 0.52f), mSkin);
+        Prim(PrimitiveType.Sphere, "EarL", head, new Vector3(-0.27f, 0.19f, 0f), new Vector3(0.10f, 0.14f, 0.09f), mSkin);
+        Prim(PrimitiveType.Sphere, "EarR", head, new Vector3(0.27f, 0.19f, 0f), new Vector3(0.10f, 0.14f, 0.09f), mSkin);
+        Prim(PrimitiveType.Sphere, "Nose", head, new Vector3(0f, 0.18f, 0.275f), new Vector3(0.12f, 0.11f, 0.14f), mSkin);
+        Prim(PrimitiveType.Sphere, "Goatee", head, new Vector3(0f, -0.02f, 0.21f), new Vector3(0.22f, 0.18f, 0.18f), mBeard);
+        Prim(PrimitiveType.Sphere, "GoateeTip", head, new Vector3(0f, -0.09f, 0.22f), new Vector3(0.14f, 0.11f, 0.14f), mBeard);
+        Prim(PrimitiveType.Sphere, "Mustache", head, new Vector3(0f, 0.088f, 0.255f), new Vector3(0.22f, 0.068f, 0.085f), mBeard);
+        Prim(PrimitiveType.Cube, "FrameL", head, new Vector3(-0.125f, 0.22f, 0.255f), new Vector3(0.19f, 0.13f, 0.045f), mBagTrim);
+        Prim(PrimitiveType.Cube, "FrameR", head, new Vector3(0.125f, 0.22f, 0.255f), new Vector3(0.19f, 0.13f, 0.045f), mBagTrim);
+        Prim(PrimitiveType.Cube, "LensL", head, new Vector3(-0.125f, 0.22f, 0.27f), new Vector3(0.145f, 0.088f, 0.028f), mLens);
+        Prim(PrimitiveType.Cube, "LensR", head, new Vector3(0.125f, 0.22f, 0.27f), new Vector3(0.145f, 0.088f, 0.028f), mLens);
+        Prim(PrimitiveType.Cube, "Bridge", head, new Vector3(0f, 0.24f, 0.265f), new Vector3(0.08f, 0.032f, 0.04f), mBagTrim);
+
+        // Wild dark-brown hair curls flaring out sides & back!
+        Prim(PrimitiveType.Sphere, "HairB", head, new Vector3(0f, 0.20f, -0.22f), new Vector3(0.56f, 0.36f, 0.28f), mHair);
+        Prim(PrimitiveType.Sphere, "HairBC", head, new Vector3(0f, 0.02f, -0.26f), new Vector3(0.28f, 0.24f, 0.22f), mHair);
+        Prim(PrimitiveType.Sphere, "HairL1", head, new Vector3(-0.31f, 0.24f, -0.06f), new Vector3(0.22f, 0.13f, 0.18f), mHair).transform.localRotation = Quaternion.Euler(0f, -10f, 28f);
+        Prim(PrimitiveType.Sphere, "HairR1", head, new Vector3(0.31f, 0.24f, -0.06f), new Vector3(0.22f, 0.13f, 0.18f), mHair).transform.localRotation = Quaternion.Euler(0f, 10f, -28f);
+        Prim(PrimitiveType.Sphere, "HairL2", head, new Vector3(-0.30f, 0.13f, -0.12f), new Vector3(0.18f, 0.14f, 0.16f), mHair);
+        Prim(PrimitiveType.Sphere, "HairR2", head, new Vector3(0.30f, 0.13f, -0.12f), new Vector3(0.18f, 0.14f, 0.16f), mHair);
+
+        if (keffiyeh)
+        {
+            Prim(PrimitiveType.Sphere, "KeffTop", head, new Vector3(0f, 0.33f, -0.02f), new Vector3(0.62f, 0.40f, 0.60f), mKeff);
+            Prim(PrimitiveType.Sphere, "KeffL", head, new Vector3(-0.27f, 0.12f, -0.02f), new Vector3(0.18f, 0.46f, 0.44f), mKeff).transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
+            Prim(PrimitiveType.Sphere, "KeffR", head, new Vector3(0.27f, 0.12f, -0.02f), new Vector3(0.18f, 0.46f, 0.44f), mKeff).transform.localRotation = Quaternion.Euler(0f, 0f, -8f);
+            Prim(PrimitiveType.Sphere, "KeffChin", head, new Vector3(0f, -0.095f, 0.02f), new Vector3(0.56f, 0.20f, 0.42f), mKeff);
+            Prim(PrimitiveType.Cube, "KeffBand", head, new Vector3(0f, 0.355f, 0.24f), new Vector3(0.38f, 0.075f, 0.14f), mKeffBand).transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
+        }
+        else if (tank)
+        {
+            Prim(PrimitiveType.Sphere, "FlatCap", head, new Vector3(0f, 0.36f, 0.04f), new Vector3(0.60f, 0.25f, 0.66f), mFlatCap);
+            Prim(PrimitiveType.Sphere, "FlatBrim", head, new Vector3(0f, 0.30f, 0.28f), new Vector3(0.50f, 0.055f, 0.28f), mFlatCap);
+            var cig = new GameObject("Cig").transform; cig.SetParent(head, false); cig.localPosition = new Vector3(0.04f, 0.055f, 0.27f); cig.localRotation = Quaternion.Euler(108f, 16f, 0f);
+            Prim(PrimitiveType.Cylinder, "P", cig, new Vector3(0f, 0.14f, 0f), new Vector3(0.040f, 0.09f, 0.040f), mWhite);
+            Prim(PrimitiveType.Sphere, "E", cig, new Vector3(0f, 0.24f, 0f), new Vector3(0.042f, 0.042f, 0.042f), mOrange);
+        }
+        else
+        {
+            Prim(PrimitiveType.Sphere, "Cap", head, new Vector3(0f, 0.34f, -0.02f), new Vector3(0.58f, 0.36f, 0.57f), mCap);
+            Prim(PrimitiveType.Sphere, "Brim", head, new Vector3(0f, 0.30f, 0.26f), new Vector3(0.49f, 0.065f, 0.36f), mCap).transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "VansPatch", head, new Vector3(0f, 0.415f, 0.251f), new Vector3(0.20f, 0.10f, 0.006f), mCapPatch).transform.localRotation = Quaternion.Euler(-24f, 0f, 0f);
+            var cig = new GameObject("Cig").transform; cig.SetParent(head, false); cig.localPosition = new Vector3(0.04f, 0.055f, 0.27f); cig.localRotation = Quaternion.Euler(108f, 16f, 0f);
+            Prim(PrimitiveType.Cylinder, "P", cig, new Vector3(0f, 0.14f, 0f), new Vector3(0.040f, 0.09f, 0.040f), mWhite);
+            Prim(PrimitiveType.Sphere, "E", cig, new Vector3(0f, 0.24f, 0f), new Vector3(0.042f, 0.042f, 0.042f), mOrange);
+        }
+
+        // Arms & hands
+        if (!tank)
+        {
+            Prim(PrimitiveType.Cylinder, "LSleeve", torso, new Vector3(-0.46f, 0.28f, 0f), new Vector3(0.22f, 0.15f, 0.22f), mTieDye);
+            Prim(PrimitiveType.Cylinder, "RSleeve", torso, new Vector3(0.46f, 0.28f, 0f), new Vector3(0.22f, 0.15f, 0.22f), mTieDye);
+        }
+        Prim(PrimitiveType.Cylinder, "LArm", torso, new Vector3(-0.46f, 0.08f, 0f), new Vector3(0.155f, 0.22f, 0.155f), mSkin);
+        Prim(PrimitiveType.Cylinder, "RArm", torso, new Vector3(0.46f, 0.08f, 0f), new Vector3(0.155f, 0.22f, 0.155f), mSkin);
+        Prim(PrimitiveType.Sphere, "LHand", torso, new Vector3(-0.46f, -0.14f, 0f), new Vector3(0.15f, 0.15f, 0.15f), mSkin);
+        Prim(PrimitiveType.Sphere, "RHand", torso, new Vector3(0.46f, -0.14f, 0f), new Vector3(0.15f, 0.15f, 0.15f), mSkin);
+
+        // Legs: acid-wash jeans OR dark jorts with pale bare calves + white-soled sneakers!
+        Prim(PrimitiveType.Cylinder, "LPant", r, new Vector3(-0.18f, tank ? 0.50f : 0.37f, 0f), new Vector3(0.205f, tank ? 0.16f : 0.28f, 0.205f), tank ? mJorts : mDenim);
+        Prim(PrimitiveType.Cylinder, "RPant", r, new Vector3(0.18f, tank ? 0.50f : 0.37f, 0f), new Vector3(0.205f, tank ? 0.16f : 0.28f, 0.205f), tank ? mJorts : mDenim);
+        if (tank)
+        {
+            Prim(PrimitiveType.Cylinder, "LCalf", r, new Vector3(-0.18f, 0.22f, 0f), new Vector3(0.165f, 0.14f, 0.165f), mSkin);
+            Prim(PrimitiveType.Cylinder, "RCalf", r, new Vector3(0.18f, 0.22f, 0f), new Vector3(0.165f, 0.14f, 0.165f), mSkin);
+        }
+        Prim(PrimitiveType.Cube, "LShoe", r, new Vector3(-0.18f, 0.09f, 0.08f), new Vector3(0.21f, 0.11f, 0.34f), mCap);
+        Prim(PrimitiveType.Cube, "LSole", r, new Vector3(-0.18f, 0.025f, 0.08f), new Vector3(0.22f, 0.04f, 0.35f), mWhite);
+        Prim(PrimitiveType.Cube, "RShoe", r, new Vector3(0.18f, 0.09f, 0.08f), new Vector3(0.21f, 0.11f, 0.34f), mCap);
+        Prim(PrimitiveType.Cube, "RSole", r, new Vector3(0.18f, 0.025f, 0.08f), new Vector3(0.22f, 0.04f, 0.35f), mWhite);
     }
 
     private static void BuildDustMotes(Transform p)

@@ -58,6 +58,7 @@ namespace LostPassenger.FP
             if (away.sqrMagnitude < 0.01f) away = transform.forward;
             knockVel = away.normalized * 9f;
             hitFlashTimer = 0.14f;
+            AirportAudio.Instance?.PlayBonk();
 
             if (hp <= 0f)
             {

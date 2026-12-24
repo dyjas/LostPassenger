@@ -44,7 +44,10 @@ namespace LostPassenger.FP
             if (dir == null || !dir.IsRunning) return;
 
             if (flashlightAction.WasPressedThisFrame() && playerFlashlight != null)
+            {
                 playerFlashlight.enabled = !playerFlashlight.enabled;
+                AirportAudio.Instance?.PlayFlashlight();
+            }
 
             if (cdTimer > 0f) cdTimer -= Time.deltaTime;
             if (tossCdTimer > 0f) tossCdTimer -= Time.deltaTime;

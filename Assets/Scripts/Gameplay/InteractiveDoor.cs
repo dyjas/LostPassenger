@@ -60,18 +60,22 @@ namespace LostPassenger.FP
                     isLocked = false;
                     isOpen = true;
                     UpdateIndicators();
+                    AirportAudio.Instance?.PlayKeycard();
+                    AirportAudio.Instance?.PlayDoorOpen();
                     if (triggersBaggageUnlock) dir.UnlockBaggageDoor(null);
                     dir.ShowChat("SYSTEM", $"{doorLabel} UNLOCKED!", Core.Palette.PropTealLight);
                 }
                 else
                 {
                     rattleTimer = 0.28f;
+                    AirportAudio.Instance?.PlayDoorLocked();
                     dir?.ShowChat("SYSTEM", requiresKeycard ? "LOCKED — KO the Security Chief for the RED KEYCARD!" : $"{doorLabel} is locked from the other side!", Core.Palette.HazardRed);
                 }
                 return;
             }
 
             isOpen = !isOpen;
+            AirportAudio.Instance?.PlayDoorOpen();
         }
 
         private void UpdateIndicators()

@@ -55,16 +55,18 @@ namespace LostPassenger.FP
         private float hintCooldown;
         private bool ended;
         private InputAction restartKey;
+        private InputAction menuKey;
 
         private void Awake()
         {
             Instance = this;
             restartKey = new InputAction("NightRestart", InputActionType.Button, "<Keyboard>/r");
+            menuKey = new InputAction("NightMenu", InputActionType.Button, "<Keyboard>/m");
         }
 
-        private void OnEnable() => restartKey?.Enable();
-        private void OnDisable() => restartKey?.Disable();
-        private void OnDestroy() { restartKey?.Dispose(); if (Instance == this) Instance = null; }
+        private void OnEnable() { restartKey?.Enable(); menuKey?.Enable(); }
+        private void OnDisable() { restartKey?.Disable(); menuKey?.Disable(); }
+        private void OnDestroy() { restartKey?.Dispose(); menuKey?.Dispose(); if (Instance == this) Instance = null; }
 
         private void Start()
         {
@@ -226,6 +228,12 @@ namespace LostPassenger.FP
 
         private void Update()
         {
+            if (menuKey != null && menuKey.WasPressedThisFrame())
+            {
+                Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+                SceneManager.LoadScene("MainMenu");
+                return;
+            }
             if (ended && restartKey != null && restartKey.WasPressedThisFrame())
             {
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);

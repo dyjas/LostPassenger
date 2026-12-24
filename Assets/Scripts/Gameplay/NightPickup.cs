@@ -41,6 +41,7 @@ namespace LostPassenger.FP
             if (Vector3.Distance(dir.player.transform.position, transform.position) <= grabRadius)
             {
                 taken = true;
+                AirportAudio.Instance?.PlayPickup();
                 dir.OnPickupCollected(kind, label);
                 Destroy(gameObject);
             }

@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: e3d78569f2dc140ea9c96f1e76beceb0
+  - enabled: 1
     path: Assets/Scenes/Level1_FrankfurtFP.unity
     guid: e7df81808de7d40a383f093b5e35565e
   - enabled: 1
