@@ -20,6 +20,8 @@ public static class BuildCairo
     private static Material mTrunk, mLeaf, mTrim, mGold, mRed, mTeal, mPurple, mWhite, mBlack, mSkinOlive, mIceBlue, mLime, mTote, mJeans, mCigOrange;
     private static Material mSkin, mHair, mBeard, mCap, mCapPatch, mTieDye, mTee, mDenim, mBag, mBagTrim, mLens, mOrange, mBlue;
     private static Material mHotelWall, mCarpet, mWood, mGlass, mTaxiBlack, mCamelTan;
+    private static Material mSchGlass, mSchLabel, mSchCap, mLaysYellow, mLaysRed;
+    private static Mesh laysBagMesh;
     private static Sprite solidSprite;
     private static TMP_FontAsset tmpFont;
 
@@ -98,9 +100,271 @@ public static class BuildCairo
         return mat;
     }
 
+    private static Texture2D SaveTex(string name, Texture2D tex)
+    {
+        const string dir = "Assets/Textures";
+        if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder("Assets", "Textures");
+        string path = $"{dir}/{name}.png";
+        System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+        var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (imp != null) { imp.wrapMode = TextureWrapMode.Clamp; imp.mipmapEnabled = true; imp.SaveAndReimport(); }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    private static Texture2D MakeSchweppesLabelTex()
+    {
+        const int w = 256, h = 128;
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color gold = Palette.Hex("#F7C600");
+        Color goldDeep = Palette.Hex("#D99B00");
+        Color black = Palette.Hex("#141518");
+        Color white = Palette.Hex("#FAFBFC");
+        Color red = Palette.Hex("#C82328");
+
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float v = y / (float)h;
+                float u = x / (float)w;
+                // Subtle golden gradient + tiny tonic bubbles
+                Color c = Color.Lerp(goldDeep, gold, Mathf.Sin(v * Mathf.PI));
+                float bub = Mathf.PerlinNoise(u * 28f, v * 16f);
+                if (bub > 0.78f && v > 0.14f && v < 0.86f) c = Color.Lerp(c, white, 0.25f);
+
+                // Top & bottom black borders + thin gold pinstripe
+                if (y < 10 || y > h - 11) c = black;
+                else if (y == 13 || y == h - 14) c = white;
+
+                // Iconic diagonal black sash centered around both sides of the bottle!
+                float wave = Mathf.Sin((u * 2f - 0.5f) * Mathf.PI * 2f) * 14f;
+                float bandCenter = h * 0.5f + wave * 0.35f;
+                float dy = Mathf.Abs(y - bandCenter);
+                if (dy < 22f)
+                {
+                    c = black;
+                    if (dy > 18f) c = red;
+                    // Stylized bold white "SCHWEPPES" letter strokes along the sash!
+                    float tx = (u * 22f) % 1f;
+                    if (dy < 9f && u > 0.08f && u < 0.92f && tx > 0.22f && tx < 0.78f)
+                    {
+                        bool stroke = (dy > 5.5f) || (tx < 0.36f) || (Mathf.Sin(u * 62f) > 0.2f && dy < 2.2f);
+                        if (stroke) c = white;
+                    }
+                }
+                // Small "1783" gold medallion near lower center
+                float du = (u - 0.5f) * 4.5f;
+                float dv = (v - 0.22f) * 4.5f;
+                if (du * du + dv * dv < 0.14f) c = red;
+                if (du * du + dv * dv < 0.08f) c = gold;
+
+                tex.SetPixel(x, y, c);
+            }
+        tex.Apply();
+        return SaveTex("Tex_SchweppesLabel", tex);
+    }
+
+    private static Texture2D MakeLaysBagTex(bool paprikaRed)
+    {
+        const int w = 256, h = 256;
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        Color baseTop = paprikaRed ? Palette.Hex("#E3262A") : Palette.Hex("#FFE01B");
+        Color baseBot = paprikaRed ? Palette.Hex("#A81418") : Palette.Hex("#F2AE00");
+        Color red = Palette.Hex("#D92329");
+        Color sunGold = Palette.Hex("#FFDD00");
+        Color white = Color.white;
+        Color chip = Palette.Hex("#F5C358");
+        Color chipEdge = Palette.Hex("#C88A22");
+
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = x / (float)w;
+                float v = y / (float)h;
+                Color c = Color.Lerp(baseBot, baseTop, v);
+
+                // Foil crimp ridges at top & bottom of bag!
+                if (y < 20 || y > h - 21)
+                {
+                    float rib = Mathf.Sin(x * 0.9f) * 0.12f;
+                    c = Color.Lerp(c, white, 0.22f) + new Color(rib, rib, rib, 0f);
+                    tex.SetPixel(x, y, c);
+                    continue;
+                }
+
+                // Radiant Lay's sunburst halo centered upper-middle!
+                float dx = u - 0.5f;
+                float dy = v - 0.62f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Atan2(dy, dx);
+                if (r < 0.34f && r > 0.19f && Mathf.Sin(ang * 16f) > 0.15f)
+                    c = Color.Lerp(c, white, 0.35f);
+                if (r < 0.21f) c = sunGold;
+                if (r < 0.185f) c = Color.Lerp(sunGold, Palette.Hex("#FFAE00"), r * 3f);
+
+                // Iconic red ribbon banner straight across the yellow sun!
+                if (Mathf.Abs(dy) < 0.058f && Mathf.Abs(dx) < 0.24f)
+                {
+                    c = red;
+                    if (Mathf.Abs(dy) > 0.048f) c = white;
+                    // Bold white letter blocks ("Lay's")
+                    float lx = (dx + 0.20f) / 0.40f;
+                    float seg = (lx * 5f) % 1f;
+                    if (lx > 0.04f && lx < 0.96f && Mathf.Abs(dy) < 0.032f && seg > 0.2f && seg < 0.8f)
+                    {
+                        bool ink = (seg < 0.40f) || (dy < -0.015f) || (Mathf.Abs(dy) < 0.009f && lx > 0.2f);
+                        if (ink) c = white;
+                    }
+                }
+
+                // Golden rippled potato chips piled along the lower half!
+                (float cx, float cy, float rx, float ry)[] chips =
+                {
+                    (0.32f, 0.26f, 0.14f, 0.08f),
+                    (0.52f, 0.22f, 0.16f, 0.09f),
+                    (0.70f, 0.28f, 0.14f, 0.08f),
+                    (0.42f, 0.35f, 0.13f, 0.075f),
+                    (0.62f, 0.36f, 0.12f, 0.07f),
+                };
+                foreach (var ch in chips)
+                {
+                    float ndx = (u - ch.cx) / ch.rx;
+                    float ndy = (v - ch.cy) / ch.ry;
+                    float d2 = ndx * ndx + ndy * ndy;
+                    if (d2 < 1f)
+                    {
+                        float shade = Mathf.Sin((u * 38f + v * 14f)) * 0.08f;
+                        c = (d2 > 0.72f ? chipEdge : chip) + new Color(shade, shade, 0f, 0f);
+                    }
+                }
+
+                // Glossy vertical foil highlight sheen!
+                float shine = Mathf.Exp(-Mathf.Pow((u - 0.22f) * 9f, 2f)) * 0.25f;
+                c = Color.Lerp(c, white, shine);
+                tex.SetPixel(x, y, c);
+            }
+        tex.Apply();
+        return SaveTex(paprikaRed ? "Tex_LaysBagRed" : "Tex_LaysBag", tex);
+    }
+
+    private static Mesh GetOrCreateLaysBagMesh()
+    {
+        const string meshPath = "Assets/Data/LaysBagMesh.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+        if (existing != null) return existing;
+
+        const int nx = 14, ny = 16;
+        var verts = new Vector3[(nx + 1) * (ny + 1) * 2];
+        var uvs = new Vector2[verts.Length];
+        var tris = new int[nx * ny * 12];
+        int vi = 0;
+
+        for (int side = 0; side < 2; side++)
+        {
+            float s = side == 0 ? 1f : -1f;
+            for (int iy = 0; iy <= ny; iy++)
+            {
+                float v = iy / (float)ny;
+                // Puffed pillow belly! Flat pinched foil seals at v=0 & v=1!
+                float puffY = Mathf.Sin(v * Mathf.PI);
+                puffY = Mathf.Pow(Mathf.Max(0f, puffY), 0.72f);
+                float widthAtY = Mathf.Lerp(0.14f, 0.125f, Mathf.Abs(v - 0.5f) * 2f);
+                if (v < 0.09f || v > 0.91f) widthAtY = 0.145f; // flared crimp ends
+                for (int ix = 0; ix <= nx; ix++)
+                {
+                    float u = ix / (float)nx;
+                    float x = (u - 0.5f) * 2f * widthAtY;
+                    float y = (v - 0.5f) * 0.36f;
+                    float puffX = Mathf.Sin(u * Mathf.PI);
+                    float z = s * (0.006f + puffY * puffX * 0.068f);
+                    verts[vi] = new Vector3(x, y, z);
+                    uvs[vi] = new Vector2(side == 0 ? u : (1f - u), v);
+                    vi++;
+                }
+            }
+        }
+
+        int ti = 0;
+        int stride = (nx + 1) * (ny + 1);
+        for (int side = 0; side < 2; side++)
+        {
+            int off = side * stride;
+            for (int iy = 0; iy < ny; iy++)
+                for (int ix = 0; ix < nx; ix++)
+                {
+                    int a = off + iy * (nx + 1) + ix;
+                    int b = a + 1;
+                    int c = a + (nx + 1);
+                    int d = c + 1;
+                    if (side == 0) { tris[ti++] = a; tris[ti++] = c; tris[ti++] = b; tris[ti++] = b; tris[ti++] = c; tris[ti++] = d; }
+                    else { tris[ti++] = a; tris[ti++] = b; tris[ti++] = c; tris[ti++] = b; tris[ti++] = d; tris[ti++] = c; }
+                }
+        }
+
+        var m = new Mesh { name = "LaysBagMesh", vertices = verts, uv = uvs, triangles = tris };
+        m.RecalculateNormals();
+        AssetDatabase.CreateAsset(m, meshPath);
+        return m;
+    }
+
+    private static Material GlossyMat(string name, Color col, Texture2D tex, float smooth, float metallic = 0f)
+    {
+        if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder("Assets", "Materials");
+        string path = $"{MatDir}/MatCairo_{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = sh;
+        mat.SetColor("_BaseColor", col);
+        mat.SetFloat("_Smoothness", smooth);
+        mat.SetFloat("_Metallic", metallic);
+        if (tex != null) mat.SetTexture("_BaseMap", tex);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static GameObject BuildSchweppesBottle(Transform parent, string name, Vector3 pos, float scale = 1f)
+    {
+        var root = new GameObject(name);
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = pos;
+        root.transform.localScale = Vector3.one * scale;
+
+        // Glossy amber-gold fizzy PET/glass bottle silhouette!
+        Prim(PrimitiveType.Cylinder, "Heel", root.transform, new Vector3(0f, 0.045f, 0f), new Vector3(0.095f, 0.045f, 0.095f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "LabelBody", root.transform, new Vector3(0f, 0.145f, 0f), new Vector3(0.098f, 0.068f, 0.098f), mSchLabel);
+        Prim(PrimitiveType.Sphere, "Shoulder", root.transform, new Vector3(0f, 0.22f, 0f), new Vector3(0.096f, 0.088f, 0.096f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "Neck", root.transform, new Vector3(0f, 0.285f, 0f), new Vector3(0.036f, 0.042f, 0.036f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "Cap", root.transform, new Vector3(0f, 0.335f, 0f), new Vector3(0.042f, 0.018f, 0.042f), mSchCap);
+        Prim(PrimitiveType.Cylinder, "NeckRing", root.transform, new Vector3(0f, 0.312f, 0f), new Vector3(0.044f, 0.006f, 0.044f), mWhite);
+        return root;
+    }
+
+    private static GameObject BuildLaysBag(Transform parent, string name, Vector3 pos, bool paprika = false, float scale = 1f)
+    {
+        var g = new GameObject(name);
+        g.transform.SetParent(parent, false);
+        g.transform.localPosition = pos;
+        g.transform.localScale = Vector3.one * scale;
+        g.AddComponent<MeshFilter>().sharedMesh = laysBagMesh;
+        g.AddComponent<MeshRenderer>().sharedMaterial = paprika ? mLaysRed : mLaysYellow;
+        return g;
+    }
+
     private static void MakeMaterials()
     {
         AssetDatabase.ImportAsset("Assets/Shaders/LostPassengerToon.shader", ImportAssetOptions.ForceSynchronousImport);
+        var tSchLbl = MakeSchweppesLabelTex();
+        var tLaysY = MakeLaysBagTex(false);
+        var tLaysR = MakeLaysBagTex(true);
+        laysBagMesh = GetOrCreateLaysBagMesh();
+
+        mSchGlass = GlossyMat("SchGlass", Palette.Hex("#F5C300"), null, 0.90f, 0.08f);
+        mSchLabel = GlossyMat("SchLabel", Color.white, tSchLbl, 0.65f, 0.05f);
+        mSchCap = GlossyMat("SchCap", Palette.Hex("#1A1B1E"), null, 0.72f, 0.2f);
+        mLaysYellow = GlossyMat("LaysYellow", Color.white, tLaysY, 0.72f, 0.32f);
+        mLaysRed = GlossyMat("LaysRed", Color.white, tLaysR, 0.72f, 0.32f);
         var tTile = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_AirportTile.png");
         var tWall = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_WallPanel.png");
         var tWood = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_WoodGrain.png");
@@ -376,8 +640,9 @@ public static class BuildCairo
         Prim(PrimitiveType.Cylinder, "PatioTable", rb, new Vector3(-2.5f, y + 0.78f, -16f), new Vector3(2.2f, 0.08f, 2.2f), mWood, true);
         Prim(PrimitiveType.Cylinder, "UmbrellaPole", rb, new Vector3(-2.5f, y + 1.72f, -16f), new Vector3(0.18f, 1.72f, 0.18f), mTrim);
         Prim(PrimitiveType.Cylinder, "UmbrellaTop", rb, new Vector3(-2.5f, y + 3.45f, -16f), new Vector3(4.8f, 0.16f, 4.8f), mAwningRed);
-        Prim(PrimitiveType.Cylinder, "TableSchweppes", rb, new Vector3(-2.9f, y + 0.98f, -16f), new Vector3(0.18f, 0.24f, 0.18f), mGold);
-        Prim(PrimitiveType.Cube, "TableLays", rb, new Vector3(-2.1f, y + 1.00f, -15.9f), new Vector3(0.28f, 0.34f, 0.12f), mRed);
+        // Real sculpted Schweppes bottle + puffed Lay's bag on the balcony patio table!
+        BuildSchweppesBottle(rb, "TableSchweppes", new Vector3(-2.95f, y + 0.82f, -16f), 1.35f);
+        BuildLaysBag(rb, "TableLays", new Vector3(-2.05f, y + 1.06f, -15.9f), paprika: false, scale: 1.25f).transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
         AddLamp(rb, new Vector3(-2.5f, y + 3.1f, -16f), Palette.Hex("#FFD88A"), 18f, 5.5f);
 
         // 2 Best Friends chilling on the balcony staring at the Pyramids!
@@ -398,16 +663,31 @@ public static class BuildCairo
         AddLamp(mm, new Vector3(0f, 3.5f, 0f), Palette.Hex("#E8F8FF"), 20f, 7.0f);
         BuildSign("MartSign", mm, new Vector3(6.6f, 4.8f, 0f), "GIZA MINI-MART 24/7\nSCHWEPPES & LAY'S!", Palette.ShadowDark, mAwningGold, new Vector3(8.4f, 1.55f, 0.3f), -90f);
 
-        // Glowing SCHWEPPES Drink Fridge! ([E] buy cold can!)
-        var sch = Prim(PrimitiveType.Cube, "SchweppesFridge", mm, new Vector3(-5.2f, 1.45f, 3.4f), new Vector3(1.5f, 2.9f, 2.8f), mGold, true);
-        Prim(PrimitiveType.Cube, "GlassFront", sch.transform, new Vector3(0.51f, 0.04f, 0f), new Vector3(0.05f, 0.78f, 0.82f), mBlack);
-        BuildSign("SchSign", mm, new Vector3(-4.4f, 3.3f, 3.4f), "SCHWEPPES [E]\n$2 COLD CAN", Palette.ShadowDark, mGold, new Vector3(2.8f, 0.9f, 0.18f), -90f);
+        // Glowing SCHWEPPES Drink Fridge stocked with 9 real sculpted Schweppes bottles!
+        var sch = Prim(PrimitiveType.Cube, "SchweppesFridge", mm, new Vector3(-5.2f, 1.45f, 3.4f), new Vector3(1.5f, 2.9f, 2.8f), mBlack, true);
+        Prim(PrimitiveType.Cube, "BackLit", sch.transform, new Vector3(0.45f, 0f, 0f), new Vector3(0.08f, 0.86f, 0.88f), mGold);
+        for (int row = 0; row < 3; row++)
+        {
+            float sy = 0.65f + row * 0.72f;
+            Prim(PrimitiveType.Cube, $"Shelf_{row}", mm, new Vector3(-4.42f, sy - 0.04f, 3.4f), new Vector3(0.55f, 0.05f, 2.4f), mWhite);
+            for (int col = 0; col < 3; col++)
+                BuildSchweppesBottle(mm, $"Bottle_{row}_{col}", new Vector3(-4.35f, sy, 2.65f + col * 0.72f), 1.42f);
+        }
+        BuildSign("SchSign", mm, new Vector3(-4.4f, 3.35f, 3.4f), "SCHWEPPES [E]\n$2 COLD BOTTLE", Palette.ShadowDark, mGold, new Vector3(2.8f, 0.9f, 0.18f), -90f);
         sch.AddComponent<CairoStoreShelf>().snackKind = CairoSnackKind.Schweppes;
 
-        // Glowing LAY'S Chip Rack! ([E] grab red/gold bag!)
+        // Glowing LAY'S Chip Rack stocked with 9 real puffed yellow & red Lay's bags!
         var lays = Prim(PrimitiveType.Cube, "LaysRack", mm, new Vector3(-5.2f, 1.3f, -3.4f), new Vector3(1.5f, 2.6f, 2.8f), mRed, true);
-        Prim(PrimitiveType.Cube, "LogoBand1", lays.transform, new Vector3(0.52f, 0.22f, 0f), new Vector3(0.06f, 0.22f, 0.84f), mGold);
-        Prim(PrimitiveType.Cube, "LogoBand2", lays.transform, new Vector3(0.52f, -0.22f, 0f), new Vector3(0.06f, 0.22f, 0.84f), mGold);
+        for (int row = 0; row < 3; row++)
+        {
+            float sy = 0.75f + row * 0.68f;
+            Prim(PrimitiveType.Cube, $"LaysShelf_{row}", mm, new Vector3(-4.42f, sy - 0.22f, -3.4f), new Vector3(0.55f, 0.05f, 2.4f), mGold);
+            for (int col = 0; col < 3; col++)
+            {
+                var bg = BuildLaysBag(mm, $"LaysBag_{row}_{col}", new Vector3(-4.35f, sy, -4.15f + col * 0.75f), paprika: (col == 1), scale: 1.35f);
+                bg.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            }
+        }
         BuildSign("LaysSign", mm, new Vector3(-4.4f, 3.1f, -3.4f), "LAY'S CHIPS [E]\n$2 BAG", Palette.AccentGold, mRed, new Vector3(2.8f, 0.9f, 0.18f), -90f);
         lays.AddComponent<CairoStoreShelf>().snackKind = CairoSnackKind.Lays;
 
@@ -425,7 +705,7 @@ public static class BuildCairo
         Prim(PrimitiveType.Cylinder, "ArmL", r, new Vector3(-0.42f, 1.02f, 0f), new Vector3(0.15f, 0.28f, 0.15f), skin);
         Prim(PrimitiveType.Cylinder, "ArmR", r, new Vector3(0.42f, 1.02f, holdSchweppes ? 0.18f : 0f), new Vector3(0.15f, 0.28f, 0.15f), skin).transform.localRotation = Quaternion.Euler(holdSchweppes ? -68f : 0f, 0f, 0f);
         if (holdSchweppes)
-            Prim(PrimitiveType.Cylinder, "Can", r, new Vector3(0.42f, 1.12f, 0.42f), new Vector3(0.13f, 0.16f, 0.13f), mGold);
+            BuildSchweppesBottle(r, "HeldBottle", new Vector3(0.42f, 0.96f, 0.42f), 0.95f);
         Prim(PrimitiveType.Sphere, "Head", r, new Vector3(0f, 1.68f, 0f), new Vector3(0.48f, 0.48f, 0.48f), skin);
         Prim(PrimitiveType.Sphere, "Hair", r, new Vector3(0f, 1.82f, -0.05f), new Vector3(0.50f, 0.28f, 0.48f), hair);
         Prim(PrimitiveType.Cube, "Shades", r, new Vector3(0f, 1.70f, 0.22f), new Vector3(0.36f, 0.10f, 0.05f), mBlack);
@@ -639,15 +919,13 @@ public static class BuildCairo
         cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 70f; cam.nearClipPlane = 0.06f; cam.farClipPlane = 300f;
         camGo.AddComponent<AudioListener>(); camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
 
-        // Physical first-person Schweppes Can & Lay's Bag viewmodels!
-        schVM = Prim(PrimitiveType.Cylinder, "VM_Schweppes", camGo.transform, new Vector3(0.32f, -0.22f, 0.50f), new Vector3(0.11f, 0.14f, 0.11f), mGold);
-        schVM.transform.localRotation = Quaternion.Euler(10f, -15f, 8f);
-        Prim(PrimitiveType.Cylinder, "Top", schVM.transform, new Vector3(0f, 1.0f, 0f), new Vector3(0.92f, 0.12f, 0.92f), mWhite);
+        // Real sculpted first-person Schweppes Bottle & puffed Lay's Foil Bag viewmodels!
+        schVM = BuildSchweppesBottle(camGo.transform, "VM_Schweppes", new Vector3(0.32f, -0.36f, 0.52f), 1.05f);
+        schVM.transform.localRotation = Quaternion.Euler(8f, 165f, 8f);
         schVM.SetActive(false);
 
-        laysVM = Prim(PrimitiveType.Cube, "VM_Lays", camGo.transform, new Vector3(0.32f, -0.22f, 0.52f), new Vector3(0.22f, 0.28f, 0.08f), mRed);
-        laysVM.transform.localRotation = Quaternion.Euler(12f, -18f, 4f);
-        Prim(PrimitiveType.Cube, "LogoBand", laysVM.transform, new Vector3(0f, 0.1f, -0.55f), new Vector3(0.82f, 0.42f, 0.12f), mGold);
+        laysVM = BuildLaysBag(camGo.transform, "VM_Lays", new Vector3(0.32f, -0.20f, 0.54f), paprika: false, scale: 1.05f);
+        laysVM.transform.localRotation = Quaternion.Euler(10f, -18f, 4f);
         laysVM.SetActive(false);
 
         fp = go.AddComponent<FPPlayerController>(); fp.playerCamera = cam; fp.sprintSpeed = 10.6f; fp.jumpVelocity = 8.0f;
