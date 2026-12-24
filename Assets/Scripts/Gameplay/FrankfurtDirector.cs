@@ -28,6 +28,7 @@ namespace LostPassenger.FP
         public GameObject endPanel;
         public Button playButton;
         public Button restartButton;
+        public Button nextLevelButton;
         public TextMeshProUGUI timerText;
         public TextMeshProUGUI objectiveText;
         public TextMeshProUGUI peterStatusText;
@@ -60,6 +61,7 @@ namespace LostPassenger.FP
         {
             if (playButton != null) playButton.onClick.AddListener(StartLevel);
             if (restartButton != null) restartButton.onClick.AddListener(() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+            if (nextLevelButton != null) nextLevelButton.onClick.AddListener(() => SceneManager.LoadScene("Level2_FrankfurtNight"));
 
             timeLeft = timeLimit;
             IsRunning = false;
@@ -132,15 +134,16 @@ namespace LostPassenger.FP
             if (endPanel != null) endPanel.SetActive(true);
             if (endTitleText != null)
             {
-                endTitleText.text = won ? "BOARDED! NEXT STOP: CAIRO" : "MISSED THE FLIGHT";
+                endTitleText.text = won ? "WAIT... WHERE'S PETER?!" : "MISSED THE FLIGHT";
                 endTitleText.color = won ? Palette.AccentGold : Palette.HazardRed;
             }
             if (endSubText != null)
             {
                 endSubText.text = won
-                    ? $"You dragged Peter & all {totalBags}/{totalBags} bags onto the plane with {timeLeft:0}s left!\nLevel 2 (Cairo Day 1: No eSIM) coming next."
+                    ? "The doors slammed shut. The plane took off.\nYour phone buzzed: \"which gate to go to?\"\n\nLEVEL 2: PETER'S 3:00 AM NIGHT AT FRANKFURT AIRPORT"
                     : "Just as the plane took off, Peter texted: \"which gate to go to?\"\nPress R or click TRY AGAIN.";
             }
+            if (nextLevelButton != null) nextLevelButton.gameObject.SetActive(won);
         }
 
         private void Update()

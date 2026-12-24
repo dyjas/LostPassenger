@@ -500,7 +500,9 @@ public static class BuildFrankfurtFP
         dir.endPanel = end.gameObject;
         dir.endTitleText = Txt("EndT", end, "BOARDED!", 72f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.1f, 0.56f), new Vector2(0.9f, 0.76f), Vector2.zero, Vector2.zero);
         dir.endSubText = Txt("EndS", end, "", 24f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.12f, 0.40f), new Vector2(0.88f, 0.56f), Vector2.zero, Vector2.zero);
-        dir.restartButton = Btn("RestartBtn", end, "TRY AGAIN", Palette.PeterShirt, new Vector2(0.5f, 0.28f), Vector2.zero, new Vector2(300f, 76f), 28f);
+        dir.restartButton = Btn("RestartBtn", end, "TRY AGAIN", Palette.WallPanel, new Vector2(0.5f, 0.28f), new Vector2(-175f, 0f), new Vector2(280f, 76f), 26f);
+        dir.nextLevelButton = Btn("NextLvlBtn", end, "LEVEL 2: 3AM ->", Palette.PeterShirt, new Vector2(0.5f, 0.28f), new Vector2(175f, 0f), new Vector2(320f, 76f), 26f);
+        dir.nextLevelButton.gameObject.SetActive(false);
         end.gameObject.SetActive(false);
     }
 }
