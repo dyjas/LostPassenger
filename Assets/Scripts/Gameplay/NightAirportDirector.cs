@@ -137,7 +137,12 @@ namespace LostPassenger.FP
             hp = maxHp;
             if (playButton != null) playButton.onClick.AddListener(StartNight);
             if (restartButton != null) restartButton.onClick.AddListener(() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
-            if (backToL1Button != null) backToL1Button.onClick.AddListener(() => SceneManager.LoadScene("Level1_FrankfurtFP"));
+            if (backToL1Button != null)
+            {
+                backToL1Button.onClick.AddListener(() => SceneManager.LoadScene("Level3_CairoReunion"));
+                var bt = backToL1Button.GetComponentInChildren<TextMeshProUGUI>();
+                if (bt != null) bt.text = "LEVEL 3: CAIRO ->";
+            }
 
             if (noteCloseBtn != null) noteCloseBtn.onClick.AddListener(CloseAllModals);
             if (keypadCloseBtn != null) keypadCloseBtn.onClick.AddListener(CloseAllModals);

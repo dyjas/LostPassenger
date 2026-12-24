@@ -117,9 +117,11 @@ public static class BuildMainMenu
 
         var mc = cGo.AddComponent<MainMenuController>();
         mc.showcasePivot = stage;
-        mc.level1Button = Btn("Lvl1Btn", leftCard, "LEVEL 1: FRANKFURT LAST CALL", Palette.PeterShirt, new Vector2(400f, -15f), new Vector2(670f, 82f), 26f);
-        mc.level2Button = Btn("Lvl2Btn", leftCard, "LEVEL 2: 3:00 AM (6 ROOMS + STEALTH)", Palette.PropTeal, new Vector2(400f, -118f), new Vector2(670f, 82f), 25f);
-        mc.quitButton = Btn("QuitBtn", leftCard, "QUIT GAME", Palette.WallPanel, new Vector2(400f, -222f), new Vector2(360f, 64f), 22f);
+        mc.level1Button = Btn("Lvl1Btn", leftCard, "LEVEL 1: FRANKFURT SPRINT (118m + PITS)", Palette.PeterShirt, new Vector2(400f, 22f), new Vector2(670f, 72f), 23f);
+        mc.level2Button = Btn("Lvl2Btn", leftCard, "LEVEL 2: 3AM PUZZLES (RE x RV)", Palette.PropTeal, new Vector2(400f, -64f), new Vector2(670f, 72f), 23f);
+        mc.level3Button = Btn("Lvl3Btn", leftCard, "LEVEL 3: CAIRO REUNION + PYRAMIDS", Palette.AccentGold, new Vector2(400f, -150f), new Vector2(670f, 72f), 23f);
+        mc.level3Button.GetComponentInChildren<TextMeshProUGUI>().color = Palette.ShadowDark;
+        mc.quitButton = Btn("QuitBtn", leftCard, "QUIT GAME", Palette.WallPanel, new Vector2(400f, -238f), new Vector2(360f, 58f), 20f);
 
         Txt("Credits", leftCard, "STARRING PETER RUBCLUB  •  INTO THE PETER-VERSE", 16f, Palette.MutedText, TextAlignmentOptions.Left, new Vector2(0.08f, 0.04f), new Vector2(0.95f, 0.11f));
 
@@ -132,7 +134,8 @@ public static class BuildMainMenu
         {
             new EditorBuildSettingsScene(ScenePath, true),
             new EditorBuildSettingsScene("Assets/Scenes/Level1_FrankfurtFP.unity", true),
-            new EditorBuildSettingsScene("Assets/Scenes/Level2_FrankfurtNight.unity", true)
+            new EditorBuildSettingsScene("Assets/Scenes/Level2_FrankfurtNight.unity", true),
+            new EditorBuildSettingsScene("Assets/Scenes/Level3_CairoReunion.unity", true)
         };
         AssetDatabase.SaveAssets();
         return "Built MAIN MENU & LEVEL SELECT at " + ScenePath;

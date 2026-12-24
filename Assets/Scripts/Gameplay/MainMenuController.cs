@@ -12,6 +12,7 @@ namespace LostPassenger.FP
     {
         public Button level1Button;
         public Button level2Button;
+        public Button level3Button;
         public Button quitButton;
         public Transform showcasePivot;
         public float showcaseSpinSpeed = 14f;
@@ -25,6 +26,8 @@ namespace LostPassenger.FP
                 level1Button.onClick.AddListener(() => SceneManager.LoadScene("Level1_FrankfurtFP"));
             if (level2Button != null)
                 level2Button.onClick.AddListener(() => SceneManager.LoadScene("Level2_FrankfurtNight"));
+            if (level3Button != null)
+                level3Button.onClick.AddListener(() => SceneManager.LoadScene("Level3_CairoReunion"));
             if (quitButton != null)
                 quitButton.onClick.AddListener(() =>
                 {

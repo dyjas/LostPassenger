@@ -1,0 +1,473 @@
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+using LostPassenger.Core;
+using LostPassenger.FP;
+
+public static class BuildCairo
+{
+    private const string ScenePath = "Assets/Scenes/Level3_CairoReunion.unity";
+    private const string MatDir = "Assets/Materials";
+    private const string SolidSpritePath = "Assets/Data/SolidUI.png";
+
+    private static Material mSand, mSandDark, mStone, mPyramid, mPlazaTile, mAwningRed, mAwningTeal, mAwningPurple, mAwningGold;
+    private static Material mTrunk, mLeaf, mTrim, mGold, mRed, mTeal, mPurple, mWhite, mBlack, mSkinOlive, mIceBlue, mLime, mTote, mJeans, mCigOrange;
+    private static Material mSkin, mHair, mBeard, mCap, mCapPatch, mTieDye, mTee, mDenim, mBag, mBagTrim, mLens, mOrange, mBlue;
+    private static Sprite solidSprite;
+    private static TMP_FontAsset tmpFont;
+
+    public static string All()
+    {
+        tmpFont = TMP_Settings.defaultFontAsset;
+        solidSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SolidSpritePath);
+        MakeMaterials();
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        SetupCairoAtmosphere();
+
+        var world = new GameObject("CairoBazaarAndPyramids");
+        BuildGroundAndPyramids(world.transform);
+        BuildBazaarWallsAndPalms(world.transform);
+        BuildStoryStalls(world.transform);
+        BuildHustlers(world.transform);
+        BuildFriendsReunion(world.transform);
+        BuildKeffiyehSeller(world.transform, new Vector3(0f, 0.02f, 58f));
+        BuildSandMotes(world.transform);
+
+        var playerGo = BuildPlayer(out FPPlayerController fp, out Camera cam);
+
+        var sys = new GameObject("CairoSystems");
+        sys.AddComponent<AirportAudio>();
+        var dir = sys.AddComponent<CairoDirector>();
+        dir.player = fp;
+        dir.playerCamera = cam;
+        BuildUI(dir);
+
+        var es = new GameObject("EventSystem");
+        es.AddComponent<EventSystem>();
+        es.AddComponent<InputSystemUIInputModule>();
+
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene("Assets/Scenes/MainMenu.unity", true),
+            new EditorBuildSettingsScene("Assets/Scenes/Level1_FrankfurtFP.unity", true),
+            new EditorBuildSettingsScene("Assets/Scenes/Level2_FrankfurtNight.unity", true),
+            new EditorBuildSettingsScene(ScenePath, true),
+        };
+        AssetDatabase.SaveAssets();
+        return "Built LEVEL 3: CAIRO REUNION (Bazaar, 4 Story Stalls, 3 Hustlers, Great Pyramid & Photo-Accurate Keffiyeh Seller) at " + ScenePath;
+    }
+
+    private static Material Toon(string name, Color col, bool outline = true, float ow = 0.022f, Color? emission = null, Texture2D tex = null, Vector2? tiling = null)
+    {
+        if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder("Assets", "Materials");
+        string path = $"{MatDir}/MatCairo_{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        var sh = Shader.Find("LostPassenger/ComicToon") ?? Shader.Find("Universal Render Pipeline/Lit");
+        if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = sh;
+        mat.SetColor("_BaseColor", col);
+        mat.SetColor("_ShadowTint", Palette.Hex("#5B4535"));
+        mat.SetColor("_RimColor", Palette.Hex("#FFE9A8"));
+        mat.SetFloat("_RimPower", 2.8f);
+        mat.SetFloat("_RimIntensity", outline ? 0.34f : 0f);
+        mat.SetColor("_EmissionColor", emission ?? Color.black);
+        mat.SetColor("_OutlineColor", Palette.Hex("#201812"));
+        mat.SetFloat("_OutlineWidth", ow);
+        mat.SetFloat("_UseOutline", outline ? 1f : 0f);
+        if (mat.HasProperty("_MainTex"))
+        {
+            mat.SetTexture("_MainTex", tex != null ? tex : Texture2D.whiteTexture);
+            mat.SetTextureScale("_MainTex", tiling ?? Vector2.one);
+        }
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static void MakeMaterials()
+    {
+        AssetDatabase.ImportAsset("Assets/Shaders/LostPassengerToon.shader", ImportAssetOptions.ForceSynchronousImport);
+        var tTile = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_AirportTile.png");
+        var tWall = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_WallPanel.png");
+        var tTie = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterTieDye.png");
+        var tTee = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterTee.png");
+        var tDen = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterDenim.png");
+        var tPat = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_PeterCapPatch.png");
+
+        mSand = Toon("Sand", Palette.Hex("#E7C389"), false);
+        mSandDark = Toon("SandDark", Palette.Hex("#D1A263"), false);
+        mStone = Toon("Stone", Palette.Hex("#DFBA8A"), false, tex: tWall, tiling: new Vector2(10f, 2f));
+        mPyramid = Toon("Pyramid", Palette.Hex("#D8A661"), true, 0.015f);
+        mPlazaTile = Toon("PlazaTile", Palette.Hex("#E6CFA8"), false, tex: tTile, tiling: new Vector2(14f, 18f));
+        mAwningRed = Toon("AwningRed", Palette.Hex("#D94238"), true, 0.02f);
+        mAwningTeal = Toon("AwningTeal", Palette.Hex("#1FA896"), true, 0.02f);
+        mAwningPurple = Toon("AwningPurple", Palette.Hex("#823EA6"), true, 0.02f);
+        mAwningGold = Toon("AwningGold", Palette.Hex("#F2B824"), true, 0.02f, emission: Palette.Hex("#F2B824") * 0.22f);
+
+        mTrunk = Toon("Trunk", Palette.Hex("#7D5635"), true, 0.02f);
+        mLeaf = Toon("Leaf", Palette.Hex("#39A159"), true, 0.022f);
+        mTrim = Toon("Trim", Palette.Hex("#3B2B1F"), true, 0.018f);
+        mGold = Toon("Gold", Palette.Hex("#FFD233"), true, 0.02f, emission: Palette.Hex("#FFB81C") * 0.42f);
+        mRed = Toon("Red", Palette.Hex("#E3473C"), true, 0.022f);
+        mTeal = Toon("Teal", Palette.Hex("#20C7B5"), true, 0.022f, emission: Palette.Hex("#20C7B5") * 0.28f);
+        mPurple = Toon("Purple", Palette.Hex("#8F42B5"), true, 0.022f);
+        mWhite = Toon("White", Palette.Hex("#F6F7FA"), true, 0.016f);
+        mBlack = Toon("Black", Palette.Hex("#181C24"), true, 0.022f);
+
+        // Keffiyeh Seller photo-accurate materials!
+        mSkinOlive = Toon("SkinOlive", Palette.Hex("#B8835B"), true, 0.024f);
+        mIceBlue = Toon("IceBlue", Palette.Hex("#D9ECFA"), true, 0.024f);
+        mLime = Toon("Lime", Palette.Hex("#5DE048"), true, 0.014f, emission: Palette.Hex("#5DE048") * 0.25f);
+        mTote = Toon("Tote", Palette.Hex("#D4C2A5"), true, 0.022f);
+        mJeans = Toon("Jeans", Palette.Hex("#5A82B5"), true, 0.024f);
+        mCigOrange = Toon("CigOrange", Palette.Hex("#FF5E1A"), false, emission: Palette.Hex("#FF4A00") * 1.4f);
+
+        // Peter & friends materials
+        mSkin = Toon("Skin", Palette.Hex("#F0C5AD"), true, 0.024f);
+        mHair = Toon("Hair", Palette.Hex("#3D271C"), true, 0.024f);
+        mBeard = Toon("Beard", Palette.Hex("#A55C2D"), true, 0.02f);
+        mCap = Toon("Cap", Palette.Hex("#1B1E25"), true, 0.024f);
+        mCapPatch = Toon("CapPatch", Color.white, true, 0.008f, tex: tPat);
+        mTieDye = Toon("TieDye", Color.white, true, 0.026f, tex: tTie);
+        mTee = Toon("Tee", Color.white, true, 0.024f, tex: tTee);
+        mDenim = Toon("Denim", Color.white, true, 0.024f, tex: tDen);
+        mBag = Toon("Bag", Palette.Hex("#5D636D"), true, 0.022f);
+        mBagTrim = Toon("BagTrim", Palette.Hex("#1F2229"), true, 0.014f);
+        mLens = Toon("Lens", Palette.Hex("#273342"), false);
+        mOrange = Toon("Orange", Palette.Hex("#FF7B29"), true, 0.022f);
+        mBlue = Toon("Blue", Palette.Hex("#2563EB"), true, 0.022f);
+    }
+
+    private static void SetupCairoAtmosphere()
+    {
+        var sunGo = new GameObject("CairoSun");
+        var sun = sunGo.AddComponent<Light>();
+        sun.type = LightType.Directional; sun.intensity = 1.65f; sun.color = Palette.Hex("#FFE6B3"); sun.shadows = LightShadows.Soft;
+        sunGo.transform.rotation = Quaternion.Euler(34f, -38f, 0f);
+        RenderSettings.sun = sun;
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = Palette.Hex("#99C9FF");
+        RenderSettings.ambientEquatorColor = Palette.Hex("#F7D49A");
+        RenderSettings.ambientGroundColor = Palette.Hex("#9C7A52");
+        RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Exponential;
+        RenderSettings.fogColor = Palette.Hex("#EDD09E"); RenderSettings.fogDensity = 0.006f;
+
+        var volGo = new GameObject("Global Volume");
+        var vol = volGo.AddComponent<Volume>(); vol.isGlobal = true;
+        vol.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/LostPassengerVolume.asset");
+    }
+
+    private static GameObject Prim(PrimitiveType t, string name, Transform p, Vector3 pos, Vector3 scale, Material m, bool col = false)
+    {
+        var g = GameObject.CreatePrimitive(t);
+        g.name = name; g.transform.SetParent(p, false);
+        g.transform.localPosition = pos; g.transform.localScale = scale;
+        g.GetComponent<Renderer>().sharedMaterial = m;
+        if (!col) { var c = g.GetComponent<Collider>(); if (c != null) Object.DestroyImmediate(c); }
+        return g;
+    }
+
+    private static void BuildSign(string name, Transform p, Vector3 pos, string txt, Color col, Material bg, Vector3 size, float yaw = 0f)
+    {
+        var b = Prim(PrimitiveType.Cube, name, p, pos, size, bg);
+        b.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        var tg = new GameObject("Txt", typeof(TextMeshPro));
+        tg.transform.SetParent(b.transform, false);
+        tg.transform.localPosition = new Vector3(0f, 0f, -0.58f);
+        tg.transform.localScale = new Vector3(1f / size.x, 1f / size.y, 1f);
+        var tm = tg.GetComponent<TextMeshPro>();
+        tm.text = txt; tm.font = tmpFont; tm.fontStyle = FontStyles.Bold;
+        tm.alignment = TextAlignmentOptions.Center; tm.color = col;
+        tm.enableAutoSizing = true; tm.fontSizeMin = 1.4f; tm.fontSizeMax = 4.6f;
+        tm.rectTransform.sizeDelta = new Vector2(size.x * 0.92f, size.y * 0.85f);
+    }
+
+    private static void BuildGroundAndPyramids(Transform p)
+    {
+        // Huge golden Giza desert + tiled Cairo Bazaar boulevard leading straight to the Great Pyramid!
+        Prim(PrimitiveType.Cube, "DesertGround", p, new Vector3(0f, -0.25f, 38f), new Vector3(220f, 0.5f, 220f), mSand, true);
+        Prim(PrimitiveType.Cube, "BazaarBoulevard", p, new Vector3(0f, 0.02f, 26f), new Vector3(14f, 0.06f, 68f), mPlazaTile);
+        Prim(PrimitiveType.Cube, "PyramidPad", p, new Vector3(0f, 0.03f, 58f), new Vector3(28f, 0.08f, 18f), mPlazaTile);
+
+        // Towering Tiered Great Pyramid of Giza!
+        BuildTieredPyramid(p, "GreatPyramid", new Vector3(0f, 0f, 98f), baseWidth: 68f, tiers: 12);
+        BuildTieredPyramid(p, "SidePyramid", new Vector3(-48f, 0f, 92f), baseWidth: 38f, tiers: 8);
+    }
+
+    private static void BuildTieredPyramid(Transform p, string name, Vector3 pos, float baseWidth, int tiers)
+    {
+        var g = new GameObject(name).transform; g.SetParent(p, false); g.position = pos;
+        float tierH = baseWidth * 0.068f;
+        for (int i = 0; i < tiers; i++)
+        {
+            float frac = 1f - (i / (float)tiers);
+            float w = baseWidth * frac;
+            Prim(PrimitiveType.Cube, $"Tier_{i}", g, new Vector3(0f, tierH * 0.5f + i * tierH, 0f), new Vector3(w, tierH * 1.02f, w), mPyramid, i == 0);
+        }
+    }
+
+    private static void BuildBazaarWallsAndPalms(Transform p)
+    {
+        // Low sandstone bazaar side walls keeping focus on the sunny desert avenue
+        Prim(PrimitiveType.Cube, "WallS", p, new Vector3(0f, 2.2f, -9f), new Vector3(52f, 4.4f, 1.0f), mStone, true);
+        Prim(PrimitiveType.Cube, "WallW", p, new Vector3(-26f, 2.2f, 24f), new Vector3(1.0f, 4.4f, 68f), mStone, true);
+        Prim(PrimitiveType.Cube, "WallE", p, new Vector3(26f, 2.2f, 24f), new Vector3(1.0f, 4.4f, 68f), mStone, true);
+
+        // Palm trees framing the Cairo boulevard & Pyramid plaza!
+        Vector3[] palms =
+        {
+            new Vector3(-11f, 0f, 2f), new Vector3(11f, 0f, 2f),
+            new Vector3(-11f, 0f, 24f), new Vector3(11f, 0f, 24f),
+            new Vector3(-12f, 0f, 46f), new Vector3(12f, 0f, 46f),
+            new Vector3(-19f, 0f, 58f), new Vector3(19f, 0f, 58f),
+        };
+        foreach (var pt in palms) BuildPalm(p, pt);
+
+        // Overhead welcome banner
+        BuildSign("WelcomeSign", p, new Vector3(0f, 5.2f, 4.5f), "WELCOME TO CAIRO  •  $40 USD ONLY", Palette.ShadowDark, mAwningGold, new Vector3(11f, 1.4f, 0.35f));
+    }
+
+    private static void BuildPalm(Transform p, Vector3 pos)
+    {
+        var g = new GameObject("Palm").transform; g.SetParent(p, false); g.position = pos;
+        Prim(PrimitiveType.Cylinder, "Trunk", g, new Vector3(0f, 3.2f, 0f), new Vector3(0.55f, 3.2f, 0.55f), mTrunk, true);
+        for (int i = 0; i < 6; i++)
+        {
+            var leaf = Prim(PrimitiveType.Cube, $"Frond_{i}", g, new Vector3(0f, 6.2f, 0f), new Vector3(0.65f, 0.16f, 3.6f), mLeaf);
+            leaf.transform.localRotation = Quaternion.Euler(22f, i * 60f, 0f);
+            leaf.transform.localPosition += leaf.transform.forward * 1.45f;
+        }
+    }
+
+    private static void BuildStall(Transform p, string name, Vector3 pos, float yaw, Material awning, string title, CairoStopKind kind)
+    {
+        var root = new GameObject(name); root.transform.SetParent(p, false);
+        root.transform.position = pos; root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+        Prim(PrimitiveType.Cube, "Counter", root.transform, new Vector3(0f, 0.65f, 0f), new Vector3(5.6f, 1.3f, 2.2f), mSandDark, true);
+        Prim(PrimitiveType.Cube, "PostL", root.transform, new Vector3(-2.5f, 1.85f, -0.8f), new Vector3(0.28f, 3.7f, 0.28f), mTrunk);
+        Prim(PrimitiveType.Cube, "PostR", root.transform, new Vector3(2.5f, 1.85f, -0.8f), new Vector3(0.28f, 3.7f, 0.28f), mTrunk);
+        Prim(PrimitiveType.Cube, "Awning", root.transform, new Vector3(0f, 3.75f, 0f), new Vector3(6.2f, 0.35f, 3.4f), awning);
+        BuildSign("Sign", root.transform, new Vector3(0f, 4.72f, -1.72f), title, Color.white, awning, new Vector3(5.8f, 1.35f, 0.24f), 180f);
+
+        // Simple smiling vendor behind the counter
+        Prim(PrimitiveType.Cylinder, "VendorBody", root.transform, new Vector3(0f, 1.35f, 1.6f), new Vector3(0.7f, 0.65f, 0.7f), awning);
+        Prim(PrimitiveType.Sphere, "VendorHead", root.transform, new Vector3(0f, 2.15f, 1.6f), new Vector3(0.55f, 0.55f, 0.55f), mSkinOlive);
+
+        var ring = Prim(PrimitiveType.Cylinder, "BeaconRing", root.transform, new Vector3(0f, 0.08f, -2.5f), new Vector3(3.4f, 0.05f, 3.4f), mGold);
+        var cs = root.AddComponent<CairoStoryStop>();
+        cs.stopKind = kind;
+        cs.promptLabel = $"[E] {title}";
+        cs.interactRadius = 5.4f;
+        cs.beaconRing = ring;
+    }
+
+    private static void BuildStoryStalls(Transform p)
+    {
+        BuildStall(p, "Stall_CigShop", new Vector3(-13.5f, 0f, 14f), 90f, mAwningRed, "HOTEL CIG SHOP [E]\n($10 SCAM?)", CairoStopKind.CigShop);
+        BuildStall(p, "Stall_Perfume", new Vector3(13.5f, 0f, 14f), -90f, mAwningPurple, "PERFUMES FOR SIRI [E]", CairoStopKind.PerfumeStall);
+        BuildStall(p, "Stall_Restaurant", new Vector3(-13.5f, 0f, 34f), 90f, mAwningTeal, "FANCY RESTAURANT [E]\n(FREE PITA!)", CairoStopKind.Restaurant);
+        BuildStall(p, "Stall_IceCream", new Vector3(13.5f, 0f, 34f), -90f, mAwningGold, "ICE CREAM & HASH [E]", CairoStopKind.IceCreamParanoia);
+    }
+
+    private static void BuildHustlers(Transform p)
+    {
+        BuildHustlerUnit(p, "Hustler_1", new Vector3(-5.5f, 0f, 19f), new Vector3(5.5f, 0f, 19f), 3.8f, 3, "my friend! quick $2 math trick — oops you owe $3!");
+        BuildHustlerUnit(p, "Hustler_2", new Vector3(5.5f, 0f, 29f), new Vector3(-5.5f, 0f, 29f), 4.2f, 4, "you can ONLY ride camel to pyramids! $4 fee!");
+        BuildHustlerUnit(p, "Hustler_3", new Vector3(-6.5f, 0f, 43f), new Vector3(6.5f, 0f, 43f), 4.5f, 5, "special Egyptian souvenir! $5 now!");
+    }
+
+    private static void BuildHustlerUnit(Transform p, string name, Vector3 a, Vector3 b, float spd, int amt, string line)
+    {
+        var g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = a;
+        Prim(PrimitiveType.Cylinder, "Body", g.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.65f, 0.85f, 0.65f), mRed);
+        Prim(PrimitiveType.Sphere, "Head", g.transform, new Vector3(0f, 1.85f, 0f), new Vector3(0.52f, 0.52f, 0.52f), mSkinOlive);
+        Prim(PrimitiveType.Cylinder, "Cap", g.transform, new Vector3(0f, 2.12f, 0f), new Vector3(0.56f, 0.14f, 0.56f), mBlack);
+        var ai = g.AddComponent<CairoHustlerAI>();
+        ai.pointA = a; ai.pointB = b; ai.speed = spd; ai.scamDollars = amt; ai.scamLine = line;
+    }
+
+    private static void BuildFriendsReunion(Transform p)
+    {
+        // Rescued suitcases + waiting Peter right near spawn!
+        Prim(PrimitiveType.Cube, "Bag1", p, new Vector3(-3.2f, 0.36f, -1.5f), new Vector3(1.0f, 0.72f, 0.45f), mOrange, true);
+        Prim(PrimitiveType.Cube, "Bag2", p, new Vector3(-2.1f, 0.36f, -1.8f), new Vector3(1.0f, 0.72f, 0.45f), mBlue, true);
+        Prim(PrimitiveType.Cube, "Bag3", p, new Vector3(-1.0f, 0.36f, -1.4f), new Vector3(1.0f, 0.72f, 0.45f), mRed, true);
+
+        // Full-detail Peter Rubclub smiling beside the rescued suitcases!
+        var r = new GameObject("PeterReunited").transform; r.SetParent(p, false);
+        r.position = new Vector3(2.8f, 0.02f, -0.8f); r.rotation = Quaternion.Euler(0f, -155f, 0f);
+        Prim(PrimitiveType.Cube, "Tee", r, new Vector3(0f, 1.02f, 0.04f), new Vector3(0.62f, 0.78f, 0.44f), mTee);
+        Prim(PrimitiveType.Cube, "OSB", r, new Vector3(0f, 1.03f, -0.17f), new Vector3(0.76f, 0.80f, 0.16f), mTieDye);
+        Prim(PrimitiveType.Cube, "OSL", r, new Vector3(-0.275f, 1.03f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
+        Prim(PrimitiveType.Cube, "OSR", r, new Vector3(0.275f, 1.03f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
+        Prim(PrimitiveType.Cube, "Bag", r, new Vector3(-0.22f, 0.62f, 0.28f), new Vector3(0.32f, 0.36f, 0.12f), mBag);
+        Prim(PrimitiveType.Sphere, "Head", r, new Vector3(0f, 1.70f, 0.02f), new Vector3(0.54f, 0.54f, 0.52f), mSkin);
+        Prim(PrimitiveType.Sphere, "Goatee", r, new Vector3(0f, 1.48f, 0.23f), new Vector3(0.22f, 0.18f, 0.18f), mBeard);
+        Prim(PrimitiveType.Cube, "GL", r, new Vector3(-0.125f, 1.72f, 0.28f), new Vector3(0.18f, 0.12f, 0.04f), mBagTrim);
+        Prim(PrimitiveType.Cube, "GR", r, new Vector3(0.125f, 1.72f, 0.28f), new Vector3(0.18f, 0.12f, 0.04f), mBagTrim);
+        Prim(PrimitiveType.Sphere, "Hair", r, new Vector3(0f, 1.68f, -0.20f), new Vector3(0.56f, 0.42f, 0.30f), mHair);
+        Prim(PrimitiveType.Sphere, "Cap", r, new Vector3(0f, 1.84f, 0f), new Vector3(0.58f, 0.36f, 0.57f), mCap);
+        Prim(PrimitiveType.Cube, "Patch", r, new Vector3(0f, 1.92f, 0.27f), new Vector3(0.20f, 0.10f, 0.008f), mCapPatch);
+        Prim(PrimitiveType.Cylinder, "LegL", r, new Vector3(-0.18f, 0.37f, 0f), new Vector3(0.205f, 0.28f, 0.205f), mDenim);
+        Prim(PrimitiveType.Cylinder, "LegR", r, new Vector3(0.18f, 0.37f, 0f), new Vector3(0.205f, 0.28f, 0.205f), mDenim);
+    }
+
+    private static void BuildKeffiyehSeller(Transform p, Vector3 pos)
+    {
+        // Full photo-accurate Keffiyeh Seller Boss right in front of the Great Pyramid!
+        var root = new GameObject("KeffiyehSellerBoss"); root.transform.SetParent(p, false);
+        root.transform.position = pos; root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+        Prim(PrimitiveType.Cylinder, "LegL", root.transform, new Vector3(-0.20f, 0.42f, 0f), new Vector3(0.24f, 0.42f, 0.24f), mJeans);
+        Prim(PrimitiveType.Cylinder, "LegR", root.transform, new Vector3(0.20f, 0.42f, 0f), new Vector3(0.24f, 0.42f, 0.24f), mJeans);
+        Prim(PrimitiveType.Cube, "Torso", root.transform, new Vector3(0f, 1.18f, 0f), new Vector3(0.76f, 0.86f, 0.46f), mIceBlue);
+        // Lime-green lanyard & ID badge!
+        Prim(PrimitiveType.Cube, "LanyardL", root.transform, new Vector3(-0.12f, 1.28f, 0.25f), new Vector3(0.06f, 0.56f, 0.04f), mLime).transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+        Prim(PrimitiveType.Cube, "LanyardR", root.transform, new Vector3(0.12f, 1.28f, 0.25f), new Vector3(0.06f, 0.56f, 0.04f), mLime).transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+        Prim(PrimitiveType.Cube, "IDBadge", root.transform, new Vector3(0f, 0.96f, 0.27f), new Vector3(0.22f, 0.16f, 0.04f), mWhite);
+        // Beige tote bag & dangling keffiyeh scarves + left arm!
+        Prim(PrimitiveType.Cylinder, "LeftArm", root.transform, new Vector3(-0.46f, 1.18f, 0f), new Vector3(0.18f, 0.30f, 0.18f), mIceBlue);
+        Prim(PrimitiveType.Sphere, "LeftHand", root.transform, new Vector3(-0.46f, 0.86f, 0f), new Vector3(0.16f, 0.16f, 0.16f), mSkinOlive);
+        Prim(PrimitiveType.Cube, "ToteBag", root.transform, new Vector3(-0.52f, 0.98f, 0.06f), new Vector3(0.28f, 0.56f, 0.42f), mTote);
+        Prim(PrimitiveType.Cube, "ScarfDangle", root.transform, new Vector3(-0.56f, 0.56f, 0.10f), new Vector3(0.18f, 0.46f, 0.18f), mBlack);
+        // Head + dark wrap-around sunglasses + black/white cap with red front patch!
+        Prim(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.88f, 0f), new Vector3(0.56f, 0.56f, 0.54f), mSkinOlive);
+        Prim(PrimitiveType.Cube, "Sunglasses", root.transform, new Vector3(0f, 1.91f, 0.25f), new Vector3(0.46f, 0.15f, 0.08f), mBlack);
+        Prim(PrimitiveType.Sphere, "Cap", root.transform, new Vector3(0f, 2.04f, 0f), new Vector3(0.60f, 0.34f, 0.58f), mBlack);
+        Prim(PrimitiveType.Sphere, "WhiteBrim", root.transform, new Vector3(0f, 1.99f, 0.26f), new Vector3(0.52f, 0.065f, 0.36f), mWhite);
+        Prim(PrimitiveType.Cube, "RedPatch", root.transform, new Vector3(0f, 2.11f, 0.26f), new Vector3(0.18f, 0.10f, 0.02f), mRed);
+        // Raised right arm holding cigarette!
+        var rArm = new GameObject("RightArm").transform; rArm.SetParent(root.transform, false); rArm.localPosition = new Vector3(0.48f, 1.48f, 0f);
+        rArm.localRotation = Quaternion.Euler(-52f, -12f, -20f);
+        Prim(PrimitiveType.Cylinder, "Sleeve", rArm, new Vector3(0f, -0.26f, 0f), new Vector3(0.20f, 0.28f, 0.20f), mIceBlue);
+        Prim(PrimitiveType.Sphere, "Hand", rArm, new Vector3(0f, -0.58f, 0f), new Vector3(0.18f, 0.18f, 0.18f), mSkinOlive);
+        Prim(PrimitiveType.Cylinder, "Cig", rArm, new Vector3(0f, -0.66f, 0.14f), new Vector3(0.045f, 0.12f, 0.045f), mWhite).transform.localRotation = Quaternion.Euler(78f, 0f, 0f);
+        Prim(PrimitiveType.Sphere, "Ember", rArm, new Vector3(0f, -0.68f, 0.25f), new Vector3(0.05f, 0.05f, 0.05f), mCigOrange);
+
+        BuildSign("BossSign", root.transform, new Vector3(0f, 3.05f, 0f), "KEFFIYEH SELLER [E]\nBEST PRICE MY FRIEND!", Palette.ShadowDark, mAwningGold, new Vector3(4.8f, 1.25f, 0.24f), 180f);
+        var ring = Prim(PrimitiveType.Cylinder, "BossBeacon", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(5.2f, 0.05f, 5.2f), mGold);
+        var cs = root.AddComponent<CairoStoryStop>();
+        cs.stopKind = CairoStopKind.KeffiyehBoss;
+        cs.promptLabel = "[E] NEGOTIATE KEFFIYEH";
+        cs.interactRadius = 6.5f;
+        cs.beaconRing = ring;
+    }
+
+    private static void BuildSandMotes(Transform p)
+    {
+        var g = new GameObject("SandMotes"); g.transform.SetParent(p, false); g.transform.position = new Vector3(0f, 3.5f, 32f);
+        var ps = g.AddComponent<ParticleSystem>();
+        var main = ps.main; main.loop = true; main.maxParticles = 120; main.startLifetime = 7f; main.startSpeed = 0.45f; main.startSize = 0.10f;
+        main.startColor = new Color(1f, 0.88f, 0.65f, 0.45f);
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(56f, 6f, 76f);
+        var psr = g.GetComponent<ParticleSystemRenderer>();
+        psr.sharedMaterial = Toon("SandDust", Palette.Hex("#FFE0A3"), false, emission: Palette.Hex("#A87E3D"));
+    }
+
+    private static GameObject BuildPlayer(out FPPlayerController fp, out Camera cam)
+    {
+        var go = new GameObject("FPPlayer_Cairo"); go.transform.position = new Vector3(0f, 0.08f, -5.5f);
+        var cc = go.AddComponent<CharacterController>(); cc.height = 1.85f; cc.radius = 0.42f; cc.center = new Vector3(0f, 0.92f, 0f);
+        var camGo = new GameObject("Main Camera"); camGo.tag = "MainCamera"; camGo.transform.SetParent(go.transform, false); camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+        cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 70f; cam.nearClipPlane = 0.06f; cam.farClipPlane = 260f;
+        camGo.AddComponent<AudioListener>(); camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+        fp = go.AddComponent<FPPlayerController>(); fp.playerCamera = cam; fp.sprintSpeed = 10.2f; fp.jumpVelocity = 8.0f;
+        return go;
+    }
+
+    private static RectTransform Panel(string name, Transform p, Color c, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+    {
+        var g = new GameObject(name, typeof(RectTransform), typeof(Image));
+        var rt = g.GetComponent<RectTransform>(); rt.SetParent(p, false);
+        rt.anchorMin = aMin; rt.anchorMax = aMax; rt.offsetMin = oMin; rt.offsetMax = oMax;
+        var img = g.GetComponent<Image>(); img.sprite = solidSprite; img.color = c;
+        return rt;
+    }
+
+    private static TextMeshProUGUI Txt(string name, Transform p, string s, float sz, Color c, TextAlignmentOptions al, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+    {
+        var g = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        var rt = g.GetComponent<RectTransform>(); rt.SetParent(p, false);
+        rt.anchorMin = aMin; rt.anchorMax = aMax; rt.offsetMin = oMin; rt.offsetMax = oMax;
+        var t = g.GetComponent<TextMeshProUGUI>();
+        t.text = s; t.font = tmpFont; t.fontSize = sz; t.color = c; t.alignment = al; t.fontStyle = FontStyles.Bold;
+        return t;
+    }
+
+    private static Button Btn(string name, Transform p, string label, Color bg, Vector2 a, Vector2 pos, Vector2 size, float fsz)
+    {
+        var rt = Panel(name, p, bg, a, a, pos - size * 0.5f, pos + size * 0.5f);
+        var b = rt.gameObject.AddComponent<Button>();
+        var cb = b.colors; cb.normalColor = Color.white; cb.highlightedColor = new Color(1.1f, 1.1f, 1.1f); b.colors = cb;
+        Txt("L", rt, label, fsz, Palette.LightText, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        return b;
+    }
+
+    private static void BuildUI(CairoDirector dir)
+    {
+        var cGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        cGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+        var sc = cGo.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920f, 1080f);
+
+        var pv = Panel("ParanoiaVignette", cGo.transform, new Color(0.55f, 0.16f, 0.85f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
+        pv.raycastTarget = false; dir.paranoiaVignette = pv;
+
+        var title = Panel("TitlePanel", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.72f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        dir.titlePanel = title.gameObject;
+        Txt("T", title, "LEVEL 3: CAIRO REUNION", 80f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.08f, 0.58f), new Vector2(0.92f, 0.78f), Vector2.zero, Vector2.zero);
+        Txt("S", title, "BAZAAR SCAMS  •  FREE PITA  •  PERFUME FOR SIRI  •  THE KEFFIYEH SELLER", 24f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.08f, 0.46f), new Vector2(0.92f, 0.56f), Vector2.zero, Vector2.zero);
+        dir.playButton = Btn("PlayCairo", title, "ENTER CAIRO ($40 USD)", Palette.PeterShirt, new Vector2(0.5f, 0.31f), Vector2.zero, new Vector2(400f, 84f), 28f);
+
+        var hud = new GameObject("HUDPanel", typeof(RectTransform)).GetComponent<RectTransform>();
+        hud.SetParent(cGo.transform, false); hud.anchorMin = Vector2.zero; hud.anchorMax = Vector2.one; hud.offsetMin = Vector2.zero; hud.offsetMax = Vector2.zero;
+        dir.hudPanel = hud.gameObject;
+
+        var wBox = Panel("WalletBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.92f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-330f, -86f), new Vector2(-24f, -24f));
+        dir.walletText = Txt("WTxt", wBox, "WALLET: $40 USD", 28f, Palette.AccentGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        var chk = Panel("ChecklistBox", hud, Palette.WithAlpha(Palette.PanelDark, 0.90f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -252f), new Vector2(450f, -24f));
+        dir.checklistText = Txt("CTxt", chk, "CAIRO REUNION (0/4)", 18f, Palette.AccentGold, TextAlignmentOptions.TopLeft, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f), Vector2.zero, Vector2.zero);
+        dir.checklistText.textWrappingMode = TextWrappingModes.NoWrap;
+
+        var ban = Txt("Banner", hud, "", 34f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.24f, 0.80f), new Vector2(0.76f, 0.90f), Vector2.zero, Vector2.zero);
+        ban.gameObject.SetActive(false); dir.bannerText = ban;
+
+        var chat = Panel("ChatBubble", hud, Palette.WithAlpha(Palette.PanelDark, 0.94f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 28f), new Vector2(520f, 134f));
+        dir.chatAccent = Panel("Acc", chat, Palette.PropTealLight, new Vector2(0f, 0.9f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
+        dir.chatSenderText = Txt("Snd", chat, "CASPER", 16f, Palette.AccentGold, TextAlignmentOptions.Left, new Vector2(0.05f, 0.58f), new Vector2(0.95f, 0.86f), Vector2.zero, Vector2.zero);
+        dir.chatMessageText = Txt("Msg", chat, "", 18f, Palette.LightText, TextAlignmentOptions.Left, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.58f), Vector2.zero, Vector2.zero);
+        dir.chatMessageText.textWrappingMode = TextWrappingModes.Normal; dir.chatBubble = chat.gameObject; chat.gameObject.SetActive(false);
+
+        Txt("Hints", hud, "WASD: WALK  •  SHIFT: SPRINT  •  E: INTERACT AT STALLS  •  M: MENU", 16f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.30f, 0.02f), new Vector2(0.78f, 0.07f), Vector2.zero, Vector2.zero);
+        hud.gameObject.SetActive(false);
+
+        // Story Choice Modal
+        var cm = Panel("ChoiceModal", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var card = Panel("Card", cm, Palette.PanelDark, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-380f, -210f), new Vector2(380f, 210f));
+        dir.choiceTitleText = Txt("CT", card, "STALL", 30f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.05f, 0.78f), new Vector2(0.95f, 0.94f), Vector2.zero, Vector2.zero);
+        dir.choiceBodyText = Txt("CB", card, "", 22f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.75f), Vector2.zero, Vector2.zero);
+        dir.choiceBodyText.textWrappingMode = TextWrappingModes.Normal;
+        dir.choiceBtnA = Btn("BtnA", card, "OPTION A", Palette.HazardRed, new Vector2(0.5f, 0.22f), new Vector2(-175f, 0f), new Vector2(315f, 78f), 19f);
+        dir.choiceLabelA = dir.choiceBtnA.GetComponentInChildren<TextMeshProUGUI>();
+        dir.choiceBtnB = Btn("BtnB", card, "OPTION B", Palette.PropTeal, new Vector2(0.5f, 0.22f), new Vector2(175f, 0f), new Vector2(315f, 78f), 19f);
+        dir.choiceLabelB = dir.choiceBtnB.GetComponentInChildren<TextMeshProUGUI>();
+        cm.gameObject.SetActive(false); dir.choiceModal = cm.gameObject;
+
+        // End Screen
+        var end = Panel("EndPanel", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.90f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        dir.endPanel = end.gameObject;
+        dir.endTitleText = Txt("ET", end, "BEST WORST TRIP OF 2024!!", 62f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.06f, 0.56f), new Vector2(0.94f, 0.76f), Vector2.zero, Vector2.zero);
+        dir.endSubText = Txt("ES", end, "", 24f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.10f, 0.40f), new Vector2(0.90f, 0.56f), Vector2.zero, Vector2.zero);
+        dir.restartButton = Btn("ReBtn", end, "PLAY CAIRO AGAIN", Palette.PeterShirt, new Vector2(0.5f, 0.26f), new Vector2(-175f, 0f), new Vector2(300f, 76f), 24f);
+        dir.menuButton = Btn("MenuBtn", end, "MAIN MENU", Palette.WallPanel, new Vector2(0.5f, 0.26f), new Vector2(175f, 0f), new Vector2(280f, 76f), 24f);
+        end.gameObject.SetActive(false);
+    }
+}
