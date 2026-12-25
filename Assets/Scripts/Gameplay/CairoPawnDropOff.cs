@@ -21,6 +21,7 @@ namespace LostPassenger.FP
             foreach (var l in loots)
             {
                 if (l == null || l.Delivered) continue;
+                if (l.isFriendBag) continue; // Friend bags belong in Star View Inn Room 304!
                 float d = Vector3.Distance(new Vector3(l.transform.position.x, 0f, l.transform.position.z),
                                            new Vector3(transform.position.x, 0f, transform.position.z));
                 if (d <= acceptRadius)

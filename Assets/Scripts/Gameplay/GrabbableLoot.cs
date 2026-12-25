@@ -14,6 +14,10 @@ namespace LostPassenger.FP
     {
         public string lootLabel = "LUGGAGE SUITCASE";
         public int sellValue = 12;
+        public bool isFriendBag;
+        public int bonusSchweppes;
+        public int bonusLays;
+        public int bonusCoins;
         public float grabDistance = 3.6f;
         public float carryDistance = 1.9f;
         public float throwForce = 15f;
@@ -87,7 +91,10 @@ namespace LostPassenger.FP
                     isHeld = true;
                     CurrentlyHeld = this;
                     rb.isKinematic = true;
-                    dir.ShowBanner($"CARRYING: {lootLabel} (${sellValue}) — [G] DROP • [LMB] YEET!", new Color(0.98f, 0.80f, 0.28f));
+                    string hint = isFriendBag
+                        ? $"CARRYING: {lootLabel} — BRING TO HOTEL ROOM 304 TO OPEN!"
+                        : $"CARRYING: {lootLabel} (${sellValue}) — [G] DROP • [LMB] YEET!";
+                    dir.ShowBanner(hint, new Color(0.98f, 0.80f, 0.28f));
                 }
             }
         }

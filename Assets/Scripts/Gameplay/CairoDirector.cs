@@ -674,6 +674,16 @@ namespace LostPassenger.FP
                         foreach (var cs in FindObjectsByType<CairoCasinoStation>())
                             if (Vector3.Distance(pp, cs.transform.position) <= cs.interactRadius)
                             { near = $"[E] PLAY {cs.stationLabel}"; break; }
+                    if (near == null && HotelBagDrop.Instance != null)
+                    {
+                        var readyBag = HotelBagDrop.Instance.FindReadyFriendBag();
+                        if (readyBag != null && Vector3.Distance(pp, HotelBagDrop.Instance.transform.position) <= HotelBagDrop.Instance.acceptRadius + 2.5f)
+                            near = $"[E] OPEN {readyBag.lootLabel} FOR LOOT!";
+                    }
+                    if (near == null && ActiveVehicle == null)
+                        foreach (var bs in FindObjectsByType<CairoBusStop>())
+                            if (Vector3.Distance(pp, bs.transform.position) <= bs.interactRadius)
+                            { near = $"[E] BOARD BUS → {bs.routeLabel}"; break; }
                     if (near == null)
                         foreach (var rc in FindObjectsByType<GizaCheckpointRace>())
                             if (!rc.IsRacing && Vector3.Distance(pp, rc.transform.position) <= rc.triggerRadius)
@@ -681,7 +691,12 @@ namespace LostPassenger.FP
                     if (near == null && GrabbableLoot.CurrentlyHeld == null)
                         foreach (var lt in FindObjectsByType<GrabbableLoot>())
                             if (!lt.Delivered && Vector3.Distance(pp, lt.transform.position) <= lt.grabDistance)
-                            { near = $"[G] GRAB {lt.lootLabel} (${lt.sellValue})"; break; }
+                            {
+                                near = lt.isFriendBag
+                                    ? $"[G] GRAB {lt.lootLabel} (HOTEL ROOM)"
+                                    : $"[G] GRAB {lt.lootLabel} (${lt.sellValue})";
+                                break;
+                            }
                 }
                 promptPill.SetActive(near != null);
                 if (near != null) promptPillText.text = near;
@@ -710,22 +725,28 @@ namespace LostPassenger.FP
             if (zoneText != null && player != null)
             {
                 Vector3 pos = player.transform.position;
-                string zName = pos.y > 3.6f ? "STAR VIEW INN ROOFTOP"
-                    : (pos.x >= 26f && pos.x <= 54f && pos.z >= -49f && pos.z <= -27f ? "NILE GOLD CASINO"
-                    : (pos.z < -42f ? "STAR VIEW INN • ROOM 304"
-                    : (pos.z < -18f ? "STAR VIEW INN • LOBBY"
-                    : (pos.z > 158f ? "GIZA PLATEAU • PYRAMIDS"
-                    : (pos.x < -88f ? "CAMEL STABLES & BEDOUIN CAMP"
-                    : (pos.x > 88f ? "GIZA GARAGE & TAXI DEPOT"
-                    : (pos.z >= 62f && pos.z <= 82f ? "MARKET CROSS RD"
-                    : (pos.z >= 136f && pos.z <= 156f ? "PLATEAU GATE RD"
-                    : (pos.z >= -16f && pos.z <= 4f ? "HOTEL BLVD"
-                    : (pos.x >= -86f && pos.x <= -66f ? "BAZAAR SOUQ LN"
-                    : (pos.x >= 66f && pos.x <= 86f ? "TAXI & EXCHANGE ST"
-                    : (pos.x >= -12f && pos.x <= 12f ? "AL MANSOUREYA RD"
-                    : (pos.x < 0f && pos.z < 62f ? "MINI-MART & SHISHA QTR"
-                    : (pos.x > 0f && pos.z < 62f ? "PERFUME & CIGAR QTR"
-                    : (pos.x < 0f ? "DINNER & SPICE BAZAAR" : "EXCHANGE & PAWN DISTRICT")))))))))))))));
+                string zName;
+                if (pos.x > 195f) zName = "DOWNTOWN CAIRO CENTER";
+                else if (pos.y > 3.6f) zName = "STAR VIEW INN ROOFTOP";
+                else if (pos.x >= 36f && pos.x <= 60f && pos.z >= -49f && pos.z <= -27f) zName = "NILE GOLD CASINO";
+                else if (pos.x >= -53f && pos.x <= -31f && pos.z >= -48f && pos.z <= -32f) zName = "BALADI MEZE RESTAURANT";
+                else if (pos.x >= 67f && pos.x <= 89f && pos.z >= -48f && pos.z <= -32f) zName = "LUXURY BISTRO";
+                else if (pos.z < -44f && pos.x >= -24f && pos.x <= 24f)
+                    zName = pos.x < -8f ? "ROOM 304 • BEDROOM" : (pos.x > 8f ? "ROOM 304 • KITCHEN" : (pos.z < -58f ? "ROOM 304 • BATHROOM" : "ROOM 304 • LIVING ROOM"));
+                else if (pos.z < -26f && pos.x >= -24f && pos.x <= 24f) zName = "STAR VIEW INN • GRAND LOBBY";
+                else if (pos.z > 158f) zName = "GIZA PLATEAU • PYRAMIDS";
+                else if (pos.x < -88f) zName = "CAMEL STABLES & BEDOUIN CAMP";
+                else if (pos.x > 88f) zName = "GIZA GARAGE & TAXI DEPOT";
+                else if (pos.z >= 62f && pos.z <= 82f) zName = "MARKET CROSS RD";
+                else if (pos.z >= 136f && pos.z <= 156f) zName = "PLATEAU GATE RD";
+                else if (pos.z >= -16f && pos.z <= 4f) zName = "HOTEL BLVD";
+                else if (pos.x >= -86f && pos.x <= -66f) zName = "BAZAAR SOUQ LN";
+                else if (pos.x >= 66f && pos.x <= 86f) zName = "TAXI & EXCHANGE ST";
+                else if (pos.x >= -12f && pos.x <= 12f) zName = "AL MANSOUREYA RD";
+                else if (pos.x < 0f && pos.z < 62f) zName = "MINI-MART & SHISHA QTR";
+                else if (pos.x > 0f && pos.z < 62f) zName = "PERFUME & CIGAR QTR";
+                else if (pos.x < 0f) zName = "DINNER & SPICE BAZAAR";
+                else zName = "EXCHANGE & PAWN DISTRICT";
                 float pyrDist = Mathf.Max(0f, 258f - pos.z);
                 zoneText.text = $"{zName}   •   PYRAMID: {pyrDist:0}m";
             }
