@@ -35,7 +35,7 @@ namespace LostPassenger.FP
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(delta.normalized), Time.deltaTime * 8f);
             }
 
-            if (cooldown <= 0f && dir.player != null && !dir.IsModalOpen)
+            if (cooldown <= 0f && dir.player != null && !dir.IsModalOpen && dir.ActiveVehicle == null)
             {
                 Vector3 pd = dir.player.transform.position - transform.position;
                 pd.y = 0f;

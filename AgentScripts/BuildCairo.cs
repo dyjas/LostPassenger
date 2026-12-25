@@ -19,7 +19,7 @@ public static class BuildCairo
     private static Material mSand, mSandDark, mStone, mPyramid, mPlazaTile, mAwningRed, mAwningTeal, mAwningPurple, mAwningGold;
     private static Material mTrunk, mLeaf, mTrim, mGold, mRed, mTeal, mPurple, mWhite, mBlack, mSkinOlive, mIceBlue, mLime, mTote, mJeans, mCigOrange;
     private static Material mSkin, mHair, mBeard, mCap, mCapPatch, mTieDye, mTee, mDenim, mBag, mBagTrim, mLens, mOrange, mBlue;
-    private static Material mHotelWall, mCarpet, mWood, mGlass, mTaxiBlack, mCamelTan;
+    private static Material mHotelWall, mCarpet, mWood, mGlass, mTaxiBlack, mCamelTan, mAsphalt;
     private static Material mSchGlass, mSchLabel, mSchCap, mLaysYellow, mLaysRed;
     private static Mesh laysBagMesh;
     private static Sprite solidSprite;
@@ -36,6 +36,7 @@ public static class BuildCairo
 
         var world = new GameObject("GizaOpenWorld");
         BuildGroundAndPyramids(world.transform);
+        BuildGizaRoadNetwork(world.transform);
         BuildGizaSkyline(world.transform);
         BuildGizaHotel(world.transform);
         BuildRooftopBalcony(world.transform);
@@ -43,6 +44,8 @@ public static class BuildCairo
         BuildBazaarDistricts(world.transform);
         BuildStoryStalls(world.transform);
         BuildGizaPuzzles(world.transform);
+        BuildGizaChests(world.transform);
+        BuildVehiclesAndTraffic(world.transform);
         BuildStreetNPCs(world.transform);
         BuildCollectibles(world.transform);
         BuildHustlers(world.transform);
@@ -398,6 +401,7 @@ public static class BuildCairo
         mAwningGold = Toon("AwningGold", Palette.Hex("#F2B824"), true, 0.02f, emission: Palette.Hex("#F2B824") * 0.22f);
         mTaxiBlack = Toon("TaxiBlack", Palette.Hex("#1C222B"), true, 0.022f);
         mCamelTan = Toon("CamelTan", Palette.Hex("#BA8548"), true, 0.024f);
+        mAsphalt = Toon("Asphalt", Palette.Hex("#2F333B"), false);
 
         mGlass = Toon("Glass", Palette.Hex("#8FC6EA"), false);
         var urpLit = Shader.Find("Universal Render Pipeline/Lit");
@@ -588,6 +592,126 @@ public static class BuildCairo
         AddLamp(h, new Vector3(0f, 4.5f, -19f), Palette.Hex("#FFE9BF"), 26f, 7.0f);
         BuildSign("HotelExtSign", h, new Vector3(0f, 5.8f, -11.5f), "GIZA PYRAMID VIEW HOTEL", Palette.ShadowDark, mAwningGold, new Vector3(12f, 1.6f, 0.35f), 180f);
         BuildSign("LobbyExitSign", h, new Vector3(0f, 4.1f, -12.6f), "EXIT TO GIZA STREETS [E]", Color.white, mAwningTeal, new Vector3(6.2f, 1.0f, 0.25f));
+    }
+
+    private static void BuildGizaRoadNetwork(Transform p)
+    {
+        var rd = new GameObject("GizaRingRoad").transform; rd.SetParent(p, false);
+        // Wide asphalt loop road connecting Hotel, Mini-Mart, Stables, Taxi Alley & Pyramid Plateau!
+        Prim(PrimitiveType.Cube, "RoadSouth", rd, new Vector3(0f, 0.01f, -3.5f), new Vector3(120f, 0.05f, 8.8f), mAsphalt, true);
+        Prim(PrimitiveType.Cube, "RoadNorth", rd, new Vector3(0f, 0.01f, 62f), new Vector3(120f, 0.05f, 8.8f), mAsphalt, true);
+        Prim(PrimitiveType.Cube, "RoadWest", rd, new Vector3(-56f, 0.01f, 29.25f), new Vector3(8.8f, 0.05f, 74f), mAsphalt, true);
+        Prim(PrimitiveType.Cube, "RoadEast", rd, new Vector3(56f, 0.01f, 29.25f), new Vector3(8.8f, 0.05f, 74f), mAsphalt, true);
+
+        // Crisp dashed yellow centerlines along South, North, West & East asphalt roads!
+        for (float x = -50f; x <= 50f; x += 8f)
+        {
+            Prim(PrimitiveType.Cube, $"DashS_{x}", rd, new Vector3(x, 0.045f, -3.5f), new Vector3(3.6f, 0.02f, 0.35f), mGold);
+            Prim(PrimitiveType.Cube, $"DashN_{x}", rd, new Vector3(x, 0.045f, 62f), new Vector3(3.6f, 0.02f, 0.35f), mGold);
+        }
+        for (float z = 4f; z <= 56f; z += 8f)
+        {
+            Prim(PrimitiveType.Cube, $"DashW_{z}", rd, new Vector3(-56f, 0.045f, z), new Vector3(0.35f, 0.02f, 3.6f), mGold);
+            Prim(PrimitiveType.Cube, $"DashE_{z}", rd, new Vector3(56f, 0.045f, z), new Vector3(0.35f, 0.02f, 3.6f), mGold);
+        }
+
+        // Crosswalk stripes right outside the Hotel Exit!
+        for (int i = -3; i <= 3; i++)
+            Prim(PrimitiveType.Cube, $"Cross_{i}", rd, new Vector3(i * 1.15f, 0.048f, -3.5f), new Vector3(0.55f, 0.02f, 6.2f), mWhite);
+
+        // Highway signboard near East Ring Road
+        BuildSign("HwySign", rd, new Vector3(48f, 4.2f, 2f), "RING ROAD  •  PYRAMIDS ↑\n(DRIVE TAXI [E])", Palette.LightText, mAwningTeal, new Vector3(7.2f, 1.5f, 0.3f));
+    }
+
+    private static void BuildChestObj(Transform p, string name, Vector3 pos, float yaw, int usd, int sch, int lays, bool locked, bool givesKey)
+    {
+        var root = new GameObject(name).transform; root.SetParent(p, false); root.position = pos; root.rotation = Quaternion.Euler(0f, yaw, 0f);
+        Prim(PrimitiveType.Cube, "Body", root, new Vector3(0f, 0.42f, 0f), new Vector3(1.5f, 0.84f, 0.95f), locked ? mAwningRed : mWood, true);
+        Prim(PrimitiveType.Cube, "TrimF", root, new Vector3(0f, 0.42f, 0.49f), new Vector3(1.54f, 0.16f, 0.06f), mGold);
+        Prim(PrimitiveType.Cube, "Lock", root, new Vector3(0f, 0.65f, 0.50f), new Vector3(0.24f, 0.28f, 0.08f), locked ? mGold : mWhite);
+
+        var lidPivot = new GameObject("LidPivot").transform; lidPivot.SetParent(root, false); lidPivot.localPosition = new Vector3(0f, 0.84f, -0.47f);
+        Prim(PrimitiveType.Cube, "Lid", lidPivot, new Vector3(0f, 0.14f, 0.47f), new Vector3(1.52f, 0.28f, 0.96f), locked ? mAwningRed : mGold);
+
+        var ch = root.gameObject.AddComponent<GizaChest>();
+        ch.chestLabel = givesKey ? "KEY CHEST" : (locked ? "GOLDEN CHEST" : "SUPPLY CHEST");
+        ch.lidPivot = lidPivot; ch.bonusDollars = usd; ch.bonusSchweppes = sch; ch.bonusLays = lays;
+        ch.requiresBrassKey = locked; ch.grantsBrassKey = givesKey;
+
+        string tag = givesKey ? "KEY CHEST [E]" : (locked ? "LOCKED CHEST [E]\n(NEEDS BRASS KEY)" : "LOOT CHEST [E]");
+        BuildSign($"Tag_{name}", root, new Vector3(0f, 1.95f, 0f), tag, locked ? Color.white : Palette.ShadowDark, locked ? mAwningRed : mGold, new Vector3(3.0f, 0.8f, 0.16f), 180f);
+    }
+
+    private static void BuildGizaChests(Transform p)
+    {
+        var ch = new GameObject("GizaChests").transform; ch.SetParent(p, false);
+        BuildChestObj(ch, "Chest_Balcony", new Vector3(-11.0f, 5.45f, -33.0f), 90f, 8, 1, 1, locked: false, givesKey: false);
+        BuildChestObj(ch, "Chest_MiniMartAlley", new Vector3(-34.2f, 0.02f, -3.5f), 0f, 10, 2, 0, locked: false, givesKey: false);
+        BuildChestObj(ch, "Chest_Stables", new Vector3(-47.0f, 0.02f, 34.0f), 90f, 10, 0, 2, locked: false, givesKey: false);
+        BuildChestObj(ch, "Chest_SmallPyramidKey", new Vector3(44.0f, 0.02f, 82.0f), 180f, 12, 1, 1, locked: false, givesKey: true);
+        BuildChestObj(ch, "Chest_PyramidGoldLocked", new Vector3(-40.0f, 0.02f, 82.0f), 145f, 20, 2, 2, locked: true, givesKey: false);
+        BuildChestObj(ch, "Chest_EastAlleyLocked", new Vector3(49.5f, 0.02f, 24.0f), -90f, 18, 2, 1, locked: true, givesKey: false);
+    }
+
+    private static void BuildDrivableTaxi(Transform p, string name, Vector3 pos, float yaw)
+    {
+        var t = new GameObject(name).transform; t.SetParent(p, false); t.position = pos; t.rotation = Quaternion.Euler(0f, yaw, 0f);
+        var body = new GameObject("BodyBob").transform; body.SetParent(t, false);
+        Prim(PrimitiveType.Cube, "Base", body, new Vector3(0f, 0.65f, 0f), new Vector3(2.2f, 0.9f, 4.4f), mTaxiBlack, true);
+        Prim(PrimitiveType.Cube, "Cab", body, new Vector3(0f, 1.35f, -0.2f), new Vector3(2.0f, 0.8f, 2.4f), mWhite, true);
+        Prim(PrimitiveType.Cube, "TaxiSign", body, new Vector3(0f, 1.88f, -0.2f), new Vector3(0.7f, 0.22f, 0.35f), mGold);
+        Prim(PrimitiveType.Cube, "HeadL", body, new Vector3(-0.75f, 0.68f, 2.22f), new Vector3(0.4f, 0.25f, 0.08f), mGold);
+        Prim(PrimitiveType.Cube, "HeadR", body, new Vector3(0.75f, 0.68f, 2.22f), new Vector3(0.4f, 0.25f, 0.08f), mGold);
+        var hl = new GameObject("TaxiHeadlight"); hl.transform.SetParent(body, false); hl.transform.localPosition = new Vector3(0f, 0.72f, 2.4f);
+        var sp = hl.AddComponent<Light>(); sp.type = LightType.Spot; sp.range = 26f; sp.spotAngle = 52f; sp.intensity = 16f; sp.color = Palette.Hex("#FFF3C2");
+
+        var gv = t.gameObject.AddComponent<GizaVehicle>();
+        gv.vehicleKind = GizaVehicleKind.CairoTaxi; gv.maxSpeed = 22f; gv.turnSpeed = 95f; gv.mountHeight = 1.95f; gv.headOrBodyBob = body;
+        BuildSign("TaxiTag", body, new Vector3(0f, 2.55f, 0f), "DRIVE TAXI [E]", Palette.ShadowDark, mGold, new Vector3(2.6f, 0.62f, 0.14f));
+    }
+
+    private static void BuildRideableCamel(Transform p, string name, Vector3 pos, float yaw)
+    {
+        var c = new GameObject(name).transform; c.SetParent(p, false); c.position = pos; c.rotation = Quaternion.Euler(0f, yaw, 0f);
+        var body = new GameObject("BodyBob").transform; body.SetParent(c, false);
+        Prim(PrimitiveType.Cube, "Body", body, new Vector3(0f, 1.6f, 0f), new Vector3(1.2f, 1.2f, 2.8f), mCamelTan, true);
+        Prim(PrimitiveType.Cube, "Saddle", body, new Vector3(0f, 2.22f, -0.1f), new Vector3(1.32f, 0.28f, 1.35f), mAwningRed);
+        Prim(PrimitiveType.Sphere, "Hump", body, new Vector3(0f, 2.38f, 0f), new Vector3(0.95f, 1.0f, 1.2f), mCamelTan);
+        Prim(PrimitiveType.Cube, "Neck", body, new Vector3(0f, 2.2f, 1.4f), new Vector3(0.55f, 1.4f, 0.6f), mCamelTan);
+        Prim(PrimitiveType.Sphere, "Head", body, new Vector3(0f, 2.95f, 1.75f), new Vector3(0.62f, 0.56f, 0.9f), mCamelTan);
+        for (int i = -1; i <= 1; i += 2)
+            for (int j = -1; j <= 1; j += 2)
+                Prim(PrimitiveType.Cylinder, "Leg", body, new Vector3(i * 0.42f, 0.6f, j * 0.95f), new Vector3(0.24f, 0.6f, 0.24f), mCamelTan);
+
+        var gv = c.gameObject.AddComponent<GizaVehicle>();
+        gv.vehicleKind = GizaVehicleKind.Camel; gv.maxSpeed = 14.5f; gv.turnSpeed = 88f; gv.mountHeight = 3.50f; gv.headOrBodyBob = body;
+        BuildSign("CamelTag", body, new Vector3(0f, 3.65f, 0f), "RIDE CAMEL [E]", Color.white, mAwningRed, new Vector3(2.8f, 0.65f, 0.14f));
+    }
+
+    private static void BuildTrafficCar(Transform p, string name, Vector3[] loop, float startOffset, float spd)
+    {
+        var t = new GameObject(name).transform; t.SetParent(p, false); t.position = loop[0];
+        Prim(PrimitiveType.Cube, "Base", t, new Vector3(0f, 0.65f, 0f), new Vector3(2.2f, 0.9f, 4.4f), mTaxiBlack);
+        Prim(PrimitiveType.Cube, "Cab", t, new Vector3(0f, 1.35f, -0.2f), new Vector3(2.0f, 0.8f, 2.4f), mWhite);
+        Prim(PrimitiveType.Cube, "TaxiSign", t, new Vector3(0f, 1.88f, -0.2f), new Vector3(0.7f, 0.22f, 0.35f), mGold);
+        var hl = new GameObject("HL"); hl.transform.SetParent(t, false); hl.transform.localPosition = new Vector3(0f, 0.72f, 2.4f);
+        var sp = hl.AddComponent<Light>(); sp.type = LightType.Spot; sp.range = 20f; sp.spotAngle = 48f; sp.intensity = 12f; sp.color = Palette.Hex("#FFF3C2");
+        var tc = t.gameObject.AddComponent<CairoTrafficCar>(); tc.loopPoints = loop; tc.speed = spd;
+        t.position = Vector3.Lerp(loop[0], loop[1], startOffset);
+    }
+
+    private static void BuildVehiclesAndTraffic(Transform p)
+    {
+        var vh = new GameObject("GizaVehicles").transform; vh.SetParent(p, false);
+        BuildDrivableTaxi(vh, "PlayerTaxi_Hotel", new Vector3(8.5f, 0.04f, -3.5f), 90f);
+        BuildDrivableTaxi(vh, "PlayerTaxi_Alley", new Vector3(36.0f, 0.04f, 14.0f), 0f);
+        BuildRideableCamel(vh, "RideableCamel", new Vector3(-31.5f, 0.04f, 22.0f), 90f);
+
+        // Moving Cairo ring-road traffic taxis!
+        Vector3[] loopCW = { new Vector3(-56f, 0.04f, -3.5f), new Vector3(56f, 0.04f, -3.5f), new Vector3(56f, 0.04f, 62f), new Vector3(-56f, 0.04f, 62f) };
+        Vector3[] loopCCW = { new Vector3(56f, 0.04f, 62f), new Vector3(-56f, 0.04f, 62f), new Vector3(-56f, 0.04f, -3.5f), new Vector3(56f, 0.04f, -3.5f) };
+        BuildTrafficCar(vh, "TrafficTaxi_1", loopCW, 0.25f, 12.0f);
+        BuildTrafficCar(vh, "TrafficTaxi_2", loopCCW, 0.35f, 13.5f);
     }
 
     private static void BuildGizaSkyline(Transform p)
@@ -929,7 +1053,10 @@ public static class BuildCairo
         BuildHustlerUnit(p, "Hustler_2", new Vector3(5.5f, 0f, 31f), new Vector3(-5.5f, 0f, 31f), 4.2f, 4, "you can ONLY ride camel to pyramids! $4 fee!");
         BuildHustlerUnit(p, "Hustler_3", new Vector3(-6.5f, 0f, 52f), new Vector3(6.5f, 0f, 52f), 4.5f, 5, "special Egyptian souvenir! $5 now!");
         BuildHustlerUnit(p, "Hustler_Stables", new Vector3(-34f, 0f, 20f), new Vector3(-34f, 0f, 36f), 3.9f, 4, "VIP horse tour only $4 my friend!");
-        BuildHustlerUnit(p, "Hustler_East", new Vector3(32f, 0f, 18f), new Vector3(32f, 0f, 32f), 3.9f, 4, "best exchange rate in Cairo bro! -$4!");
+        BuildHustlerUnit(p, "Hustler_East", new Vector3(32f, 0f, 18f), new Vector3(32f, 0f, 32f), 4.4f, 7, "BOSS SCAM: best exchange rate bro! -$7!");
+        BuildHustlerUnit(p, "Hustler_PyrW", new Vector3(-32f, 0f, 74f), new Vector3(-16f, 0f, 74f), 4.6f, 5, "Sphinx ticket inspection! $5!");
+        BuildHustlerUnit(p, "Hustler_PyrE", new Vector3(16f, 0f, 74f), new Vector3(36f, 0f, 74f), 4.6f, 5, "Pyramid VIP photo tax! $5!");
+        BuildHustlerUnit(p, "Hustler_North", new Vector3(-18f, 0f, 62f), new Vector3(18f, 0f, 62f), 4.8f, 6, "no free road crossing my friend! -$6!");
     }
 
     private static void BuildHustlerUnit(Transform p, string name, Vector3 a, Vector3 b, float spd, int amt, string line)

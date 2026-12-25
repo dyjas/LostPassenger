@@ -24,6 +24,7 @@ namespace LostPassenger.FP
         public int startDollars = 40;
         public int totalStops = 4;
         public int totalMemories = 5;
+        public int totalChests = 6;
 
         [Header("UI")]
         public GameObject titlePanel;
@@ -80,7 +81,10 @@ namespace LostPassenger.FP
         public int Dollars { get; private set; }
         public int StopsDone { get; private set; }
         public int MemoriesFound { get; private set; }
+        public int ChestsOpened { get; private set; }
         public int ScamsDodged { get; private set; }
+        public bool HasBrassKey { get; private set; }
+        public GizaVehicle ActiveVehicle { get; private set; }
         public bool HasEgpPack { get; private set; }
         public bool HasSphinxMedallion { get; private set; }
         public bool CigDone { get; private set; }
@@ -420,6 +424,31 @@ namespace LostPassenger.FP
             ShowBanner(KeffiyehUnlocked ? "ALL READY! SEE KEFFIYEH SELLER!" : $"STOP DONE ({StopsDone}/{totalStops})", Palette.AccentGold);
         }
 
+        public void SetRidingVehicle(GizaVehicle veh)
+        {
+            ActiveVehicle = veh;
+        }
+
+        public void OnChestOpened(string label, int bonusUsd, int sch, int lays, bool grantsKey)
+        {
+            ChestsOpened++;
+            Dollars += bonusUsd;
+            if (grantsKey) HasBrassKey = true;
+            var inv = player != null ? player.GetComponent<CairoSnackInventory>() : null;
+            if (inv != null)
+            {
+                if (sch > 0) inv.AddSchweppes(sch);
+                if (lays > 0) inv.AddLays(lays);
+            }
+            string keyNote = grantsKey ? " + BRASS KEY!" : "";
+            ShowBanner($"OPENED {label}: +${bonusUsd}{keyNote}", Palette.AccentGold);
+            ShowChat("LOOT CHEST", grantsKey
+                ? "FOUND THE BRASS KEY!! Unlocks the golden chests behind the Pyramids!"
+                : $"Looted {label}: +${bonusUsd} USD, +{sch} Schweppes, +{lays} Lay's!",
+                Palette.AccentGold);
+            RefreshHUD();
+        }
+
         public void CollectMemory(string name, string line, int bonus)
         {
             MemoriesFound++;
@@ -507,7 +536,7 @@ namespace LostPassenger.FP
                     $"{sS} Sphinx Runes (3 Tablets)\n" +
                     $"{sB} Bazaar Stops ({StopsDone}/{totalStops})\n" +
                     $"{sK} Keffiyeh Seller Finale!\n" +
-                    $"Memories: {MemoriesFound}/{totalMemories}";
+                    $"Chests: {ChestsOpened}/{totalChests}  •  Clues: {MemoriesFound}/{totalMemories}";
             }
         }
 
