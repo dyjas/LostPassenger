@@ -20,6 +20,7 @@ public static class BuildCairo
     private static Material mTrunk, mLeaf, mTrim, mGold, mRed, mTeal, mPurple, mWhite, mBlack, mSkinOlive, mIceBlue, mLime, mTote, mJeans, mCigOrange;
     private static Material mSkin, mHair, mBeard, mCap, mCapPatch, mTieDye, mTee, mDenim, mBag, mBagTrim, mLens, mOrange, mBlue;
     private static Material mHotelWall, mCarpet, mWood, mGlass, mTaxiBlack, mCamelTan, mAsphalt;
+    private static Material mBrick, mConcrete, mDustSand;
     private static Material mSchGlass, mSchLabel, mSchCap, mLaysYellow, mLaysRed;
     private static Mesh laysBagMesh;
     private static Sprite solidSprite;
@@ -36,7 +37,7 @@ public static class BuildCairo
 
         var world = new GameObject("GizaOpenWorld");
         BuildGroundAndPyramids(world.transform);
-        BuildGizaRoadNetwork(world.transform);
+        BuildNazletElSemmanTown(world.transform);
         BuildGizaSkyline(world.transform);
         BuildGizaHotel(world.transform);
         BuildRooftopBalcony(world.transform);
@@ -402,6 +403,9 @@ public static class BuildCairo
         mTaxiBlack = Toon("TaxiBlack", Palette.Hex("#1C222B"), true, 0.022f);
         mCamelTan = Toon("CamelTan", Palette.Hex("#BA8548"), true, 0.024f);
         mAsphalt = Toon("Asphalt", Palette.Hex("#2F333B"), false);
+        mBrick = Toon("TerracottaBrick", Palette.Hex("#A8624C"), false, tex: tWall, tiling: new Vector2(4f, 4f));
+        mConcrete = Toon("DustyConcrete", Palette.Hex("#B3A79A"), false, tex: tWall, tiling: new Vector2(3f, 3f));
+        mDustSand = Toon("DustLane", Palette.Hex("#CBB592"), false, tex: tTile, tiling: new Vector2(12f, 20f));
 
         mGlass = Toon("Glass", Palette.Hex("#8FC6EA"), false);
         var urpLit = Shader.Find("Universal Render Pipeline/Lit");
@@ -594,33 +598,56 @@ public static class BuildCairo
         BuildSign("LobbyExitSign", h, new Vector3(0f, 4.1f, -12.6f), "EXIT TO GIZA STREETS [E]", Color.white, mAwningTeal, new Vector3(6.2f, 1.0f, 0.25f));
     }
 
-    private static void BuildGizaRoadNetwork(Transform p)
+    private static void BuildGizaBuilding(Transform p, string name, Vector3 pos, float w, float h, float d, bool useBrick, bool withRebar = true)
     {
-        var rd = new GameObject("GizaRingRoad").transform; rd.SetParent(p, false);
-        // Wide asphalt loop road connecting Hotel, Mini-Mart, Stables, Taxi Alley & Pyramid Plateau!
-        Prim(PrimitiveType.Cube, "RoadSouth", rd, new Vector3(0f, 0.01f, -3.5f), new Vector3(120f, 0.05f, 8.8f), mAsphalt, true);
-        Prim(PrimitiveType.Cube, "RoadNorth", rd, new Vector3(0f, 0.01f, 62f), new Vector3(120f, 0.05f, 8.8f), mAsphalt, true);
-        Prim(PrimitiveType.Cube, "RoadWest", rd, new Vector3(-56f, 0.01f, 29.25f), new Vector3(8.8f, 0.05f, 74f), mAsphalt, true);
-        Prim(PrimitiveType.Cube, "RoadEast", rd, new Vector3(56f, 0.01f, 29.25f), new Vector3(8.8f, 0.05f, 74f), mAsphalt, true);
+        var b = Prim(PrimitiveType.Cube, name, p, new Vector3(pos.x, h * 0.5f, pos.z), new Vector3(w, h, d), useBrick ? mBrick : mConcrete, true);
+        // Parapet roof rim + dark recessed apartment windows
+        Prim(PrimitiveType.Cube, "RoofTrim", b.transform, new Vector3(0f, 0.51f, 0f), new Vector3(1.03f, 0.05f, 1.03f), mConcrete);
+        Prim(PrimitiveType.Cube, "Win1", b.transform, new Vector3(0f, 0.24f, 0f), new Vector3(1.01f, 0.11f, 0.58f), mBlack);
+        Prim(PrimitiveType.Cube, "Win2", b.transform, new Vector3(0f, 0.00f, 0f), new Vector3(1.01f, 0.11f, 0.58f), mBlack);
+        Prim(PrimitiveType.Cube, "Win3", b.transform, new Vector3(0f, -0.24f, 0f), new Vector3(1.01f, 0.11f, 0.58f), mBlack);
 
-        // Crisp dashed yellow centerlines along South, North, West & East asphalt roads!
-        for (float x = -50f; x <= 50f; x += 8f)
+        if (withRebar)
         {
-            Prim(PrimitiveType.Cube, $"DashS_{x}", rd, new Vector3(x, 0.045f, -3.5f), new Vector3(3.6f, 0.02f, 0.35f), mGold);
-            Prim(PrimitiveType.Cube, $"DashN_{x}", rd, new Vector3(x, 0.045f, 62f), new Vector3(3.6f, 0.02f, 0.35f), mGold);
+            // Authentic unfinished Egyptian rooftop concrete columns + satellite dish!
+            for (int rx = -1; rx <= 1; rx += 2)
+                for (int rz = -1; rz <= 1; rz += 2)
+                    Prim(PrimitiveType.Cylinder, "Rebar", p, new Vector3(pos.x + rx * (w * 0.42f), h + 0.65f, pos.z + rz * (d * 0.42f)), new Vector3(0.24f, 0.65f, 0.24f), mConcrete);
+            Prim(PrimitiveType.Sphere, "Dish", p, new Vector3(pos.x + w * 0.18f, h + 0.75f, pos.z), new Vector3(1.2f, 1.0f, 0.4f), mWhite).transform.localRotation = Quaternion.Euler(28f, -32f, 0f);
         }
-        for (float z = 4f; z <= 56f; z += 8f)
-        {
-            Prim(PrimitiveType.Cube, $"DashW_{z}", rd, new Vector3(-56f, 0.045f, z), new Vector3(0.35f, 0.02f, 3.6f), mGold);
-            Prim(PrimitiveType.Cube, $"DashE_{z}", rd, new Vector3(56f, 0.045f, z), new Vector3(0.35f, 0.02f, 3.6f), mGold);
-        }
+    }
 
-        // Crosswalk stripes right outside the Hotel Exit!
-        for (int i = -3; i <= 3; i++)
-            Prim(PrimitiveType.Cube, $"Cross_{i}", rd, new Vector3(i * 1.15f, 0.048f, -3.5f), new Vector3(0.55f, 0.02f, 6.2f), mWhite);
+    private static void BuildNazletElSemmanTown(Transform p)
+    {
+        var town = new GameObject("NazletElSemmanTown").transform; town.SetParent(p, false);
 
-        // Highway signboard near East Ring Road
-        BuildSign("HwySign", rd, new Vector3(48f, 4.2f, 2f), "RING ROAD  •  PYRAMIDS ↑\n(DRIVE TAXI [E])", Palette.LightText, mAwningTeal, new Vector3(7.2f, 1.5f, 0.3f));
+        // Dusty sandy Giza street lanes (ZERO overlapping asphalt!)
+        Prim(PrimitiveType.Cube, "SphinxStreet", town, new Vector3(0f, 0.015f, 25f), new Vector3(18f, 0.04f, 74f), mDustSand);
+        Prim(PrimitiveType.Cube, "WestStablesLane", town, new Vector3(-36f, 0.012f, 26f), new Vector3(14f, 0.04f, 68f), mDustSand);
+        Prim(PrimitiveType.Cube, "EastMarketLane", town, new Vector3(36f, 0.012f, 26f), new Vector3(14f, 0.04f, 68f), mDustSand);
+        Prim(PrimitiveType.Cube, "HotelPlazaLane", town, new Vector3(0f, 0.014f, -4f), new Vector3(92f, 0.04f, 11f), mDustSand);
+
+        // Authentic dense Nazlet El Semman exposed terracotta-brick & concrete building blocks!
+        // West Town Spine (between Sphinx Street and Camel Stables — cleanly frames side alleys!)
+        BuildGizaBuilding(town, "BlockW_1", new Vector3(-22f, 0f, 16f), 11f, 11.5f, 10f, useBrick: true);
+        BuildGizaBuilding(town, "BlockW_2", new Vector3(-24f, 0f, 32f), 12f, 14.0f, 11f, useBrick: false);
+        BuildGizaBuilding(town, "BlockW_3", new Vector3(-22f, 0f, 50f), 11f, 10.5f, 10f, useBrick: true);
+        BuildGizaBuilding(town, "BlockW_Far", new Vector3(-52f, 0f, 14f), 12f, 13.0f, 16f, useBrick: false);
+        BuildGizaBuilding(town, "BlockW_Far2", new Vector3(-54f, 0f, 40f), 14f, 15.5f, 18f, useBrick: true);
+
+        // East Town Spine (between Sphinx Street and East Market / Taxi Alley!)
+        BuildGizaBuilding(town, "BlockE_1", new Vector3(23f, 0f, 10f), 11f, 12.5f, 11f, useBrick: false);
+        BuildGizaBuilding(town, "BlockE_2", new Vector3(24f, 0f, 28f), 12f, 10.0f, 10f, useBrick: true);
+        BuildGizaBuilding(town, "BlockE_3", new Vector3(23f, 0f, 46f), 11f, 13.5f, 11f, useBrick: false);
+        BuildGizaBuilding(town, "BlockE_Far", new Vector3(54f, 0f, 14f), 12f, 14.5f, 16f, useBrick: true);
+        BuildGizaBuilding(town, "BlockE_Far2", new Vector3(56f, 0f, 42f), 14f, 12.0f, 16f, useBrick: false);
+
+        // Antiquity Plateau Separation Fence Wall at z = 62 (sharp real-life contrast: dense town -> vast desert!)
+        Prim(PrimitiveType.Cube, "PlateauFenceW", town, new Vector3(-42f, 1.35f, 62f), new Vector3(64f, 2.7f, 0.9f), mStone, true);
+        Prim(PrimitiveType.Cube, "PlateauFenceE", town, new Vector3(42f, 1.35f, 62f), new Vector3(64f, 2.7f, 0.9f), mStone, true);
+        Prim(PrimitiveType.Cube, "GatePillarL", town, new Vector3(-10f, 2.4f, 62f), new Vector3(2.2f, 4.8f, 2.2f), mPyramid, true);
+        Prim(PrimitiveType.Cube, "GatePillarR", town, new Vector3(10f, 2.4f, 62f), new Vector3(2.2f, 4.8f, 2.2f), mPyramid, true);
+        BuildSign("PlateauGateSign", town, new Vector3(0f, 4.8f, 61.5f), "GIZA PLATEAU  •  PYRAMIDS & SPHINX", Palette.ShadowDark, mAwningGold, new Vector3(14f, 1.3f, 0.3f));
     }
 
     private static void BuildChestObj(Transform p, string name, Vector3 pos, float yaw, int usd, int sch, int lays, bool locked, bool givesKey)
@@ -703,15 +730,10 @@ public static class BuildCairo
     private static void BuildVehiclesAndTraffic(Transform p)
     {
         var vh = new GameObject("GizaVehicles").transform; vh.SetParent(p, false);
-        BuildDrivableTaxi(vh, "PlayerTaxi_Hotel", new Vector3(8.5f, 0.04f, -3.5f), 90f);
-        BuildDrivableTaxi(vh, "PlayerTaxi_Alley", new Vector3(36.0f, 0.04f, 14.0f), 0f);
-        BuildRideableCamel(vh, "RideableCamel", new Vector3(-31.5f, 0.04f, 22.0f), 90f);
-
-        // Moving Cairo ring-road traffic taxis!
-        Vector3[] loopCW = { new Vector3(-56f, 0.04f, -3.5f), new Vector3(56f, 0.04f, -3.5f), new Vector3(56f, 0.04f, 62f), new Vector3(-56f, 0.04f, 62f) };
-        Vector3[] loopCCW = { new Vector3(56f, 0.04f, 62f), new Vector3(-56f, 0.04f, 62f), new Vector3(-56f, 0.04f, -3.5f), new Vector3(56f, 0.04f, -3.5f) };
-        BuildTrafficCar(vh, "TrafficTaxi_1", loopCW, 0.25f, 12.0f);
-        BuildTrafficCar(vh, "TrafficTaxi_2", loopCCW, 0.35f, 13.5f);
+        // Cleanly parked in open sandy lanes — zero overlap with ANY store or building!
+        BuildDrivableTaxi(vh, "PlayerTaxi_Hotel", new Vector3(11.5f, 0.04f, -4.0f), 90f);
+        BuildDrivableTaxi(vh, "PlayerTaxi_Alley", new Vector3(36.0f, 0.04f, 8.0f), 0f);
+        BuildRideableCamel(vh, "RideableCamel", new Vector3(-35.0f, 0.04f, 22.0f), 0f);
     }
 
     private static void BuildGizaSkyline(Transform p)
@@ -1024,10 +1046,11 @@ public static class BuildCairo
 
     private static void BuildStoryStalls(Transform p)
     {
-        BuildStall(p, "Stall_CigShop", new Vector3(-15f, 0f, 14f), 90f, mAwningRed, "HOTEL CIG SHOP [E]\n($10 SCAM?)", CairoStopKind.CigShop);
-        BuildStall(p, "Stall_Perfume", new Vector3(15f, 0f, 14f), -90f, mAwningPurple, "PERFUMES FOR SIRI [E]", CairoStopKind.PerfumeStall);
-        BuildStall(p, "Stall_Restaurant", new Vector3(-15f, 0f, 38f), 90f, mAwningTeal, "FANCY RESTAURANT [E]\n(FREE PITA!)", CairoStopKind.Restaurant);
-        BuildStall(p, "Stall_IceCream", new Vector3(15f, 0f, 38f), -90f, mAwningGold, "ICE CREAM & HASH [E]", CairoStopKind.IceCreamParanoia);
+        // Spread naturally across distinct street corners in Nazlet El Semman (NOT bunched together!)
+        BuildStall(p, "Stall_CigShop", new Vector3(-13.5f, 0f, 12.0f), 90f, mAwningRed, "HOTEL CIG SHOP [E]\n($10 SCAM?)", CairoStopKind.CigShop);
+        BuildStall(p, "Stall_Perfume", new Vector3(13.5f, 0f, 21.0f), -90f, mAwningPurple, "PERFUMES FOR SIRI [E]", CairoStopKind.PerfumeStall);
+        BuildStall(p, "Stall_Restaurant", new Vector3(-13.5f, 0f, 40.5f), 90f, mAwningTeal, "FANCY RESTAURANT [E]\n(FREE PITA!)", CairoStopKind.Restaurant);
+        BuildStall(p, "Stall_IceCream", new Vector3(13.5f, 0f, 52.0f), -90f, mAwningGold, "ICE CREAM & HASH [E]", CairoStopKind.IceCreamParanoia);
     }
 
     private static void BuildCollectible(Transform p, string name, Vector3 pos, string itemName, string line, int bonus)
