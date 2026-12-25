@@ -913,39 +913,50 @@ public static class BuildCairo
 
     private static void BuildNoteProp(Transform p, string name, Vector3 pos, GizaNoteKind kind, int idx, string title, string template)
     {
+        // NO giant spoiling billboard tags! Real subtle rolled scroll / carved stele props hidden in the world!
         bool tablet = kind == GizaNoteKind.SphinxOrder;
-        var g = Prim(PrimitiveType.Cube, name, p, pos, tablet ? new Vector3(0.75f, 0.95f, 0.22f) : new Vector3(0.55f, 0.08f, 0.72f), tablet ? mAwningPurple : mGold);
+        GameObject g;
         if (tablet)
-            Prim(PrimitiveType.Cube, "Trim", g.transform, Vector3.zero, new Vector3(1.08f, 1.08f, 0.6f), mGold);
+        {
+            g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = pos;
+            Prim(PrimitiveType.Cylinder, "Stele", g.transform, Vector3.zero, new Vector3(0.46f, 0.42f, 0.16f), mPyramid);
+            Prim(PrimitiveType.Sphere, "ArchTop", g.transform, new Vector3(0f, 0.40f, 0f), new Vector3(0.46f, 0.28f, 0.16f), mPyramid);
+            Prim(PrimitiveType.Sphere, "RuneGlint", g.transform, new Vector3(0f, 0.12f, 0.10f), new Vector3(0.14f, 0.14f, 0.08f), mTeal);
+        }
+        else
+        {
+            g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = pos;
+            Prim(PrimitiveType.Cylinder, "Scroll", g.transform, Vector3.zero, new Vector3(0.14f, 0.30f, 0.14f), mWhite).transform.localRotation = Quaternion.Euler(0f, 24f, 90f);
+            Prim(PrimitiveType.Cylinder, "WaxSeal", g.transform, new Vector3(0f, 0.03f, 0.02f), new Vector3(0.16f, 0.06f, 0.16f), mRed).transform.localRotation = Quaternion.Euler(0f, 24f, 90f);
+            Prim(PrimitiveType.Sphere, "SubtleGlint", g.transform, new Vector3(0f, 0.18f, 0f), Vector3.one * 0.10f, mGold);
+        }
         var gn = g.AddComponent<GizaClueNote>();
         gn.noteKind = kind; gn.index = idx; gn.title = title; gn.bodyTemplate = template;
-        BuildSign($"Tag_{name}", p, pos + new Vector3(0f, tablet ? 0.95f : 0.75f, 0f),
-            tablet ? $"TABLET #{idx + 1} [E]" : $"NOTE #{idx + 1} [E]",
-            tablet ? Color.white : Palette.ShadowDark, tablet ? mAwningPurple : mGold, new Vector3(2.2f, 0.55f, 0.14f));
+        gn.interactRadius = 3.8f;
     }
 
     private static void BuildGizaPuzzles(Transform p)
     {
         var pz = new GameObject("GizaPuzzles").transform; pz.SetParent(p, false);
 
-        // 4 Vault Digit Notes -> randomized 4-digit Exchange Vault code!
-        BuildNoteProp(pz, "Note1_Room304", new Vector3(3.8f, 1.22f, -34.2f), GizaNoteKind.VaultDigit, 0,
+        // 4 Hidden Vault Digit Scrolls (actually look around to find them!)
+        BuildNoteProp(pz, "Note1_Room304", new Vector3(5.35f, 1.18f, -34.6f), GizaNoteKind.VaultDigit, 0,
             "ROOM 304 DELAY SHEET", "Kraków -> Frankfurt flight delayed...\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
-        BuildNoteProp(pz, "Note2_Balcony", new Vector3(-3.3f, 6.38f, -15.4f), GizaNoteKind.VaultDigit, 1,
+        BuildNoteProp(pz, "Note2_Balcony", new Vector3(-3.15f, 6.26f, -15.35f), GizaNoteKind.VaultDigit, 1,
             "BALCONY SCHWEPPES TAB", "Peter drank __ bottles of Schweppes\nbefore noon!\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
-        BuildNoteProp(pz, "Note3_MiniMart", new Vector3(-22.4f, 1.20f, 3.2f), GizaNoteKind.VaultDigit, 2,
-            "LAY'S RECEIPT", "Cashier scribbled on the bag:\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
-        BuildNoteProp(pz, "Note4_Stables", new Vector3(-30.5f, 1.25f, 14.5f), GizaNoteKind.VaultDigit, 3,
-            "CAMEL PRICE SIGN", "Scam rate posted on the fence!\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
+        BuildNoteProp(pz, "Note3_MiniMart", new Vector3(-28.6f, 0.65f, -5.2f), GizaNoteKind.VaultDigit, 2,
+            "LAY'S RECEIPT", "Tucked behind the chip rack!\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
+        BuildNoteProp(pz, "Note4_Stables", new Vector3(-44.8f, 0.55f, 31.8f), GizaNoteKind.VaultDigit, 3,
+            "CAMEL PRICE SIGN", "Tucked beside the camel trough!\n\nEXCHANGE VAULT DIGIT #{0}:   {1}");
 
-        // 3 Ancient Sphinx Rune Tablets -> exact randomized order for Sphinx Pedestal!
-        BuildNoteProp(pz, "Tablet1_Lobby", new Vector3(-7.4f, 1.75f, -19.0f), GizaNoteKind.SphinxOrder, 0,
-            "ANCIENT TABLET I", "Carved into hotel marble:\n\nRUNE #{0}:   {1}");
-        BuildNoteProp(pz, "Tablet2_Stables", new Vector3(-44.5f, 1.65f, 22.0f), GizaNoteKind.SphinxOrder, 1,
+        // 3 Hidden Ancient Sphinx Rune Tablets!
+        BuildNoteProp(pz, "Tablet1_Lobby", new Vector3(-9.6f, 1.32f, -21.8f), GizaNoteKind.SphinxOrder, 0,
+            "ANCIENT TABLET I", "Wedged behind reception urns:\n\nRUNE #{0}:   {1}");
+        BuildNoteProp(pz, "Tablet2_Stables", new Vector3(-45.2f, 0.85f, 21.0f), GizaNoteKind.SphinxOrder, 1,
             "ANCIENT TABLET II", "Hidden under the camel canopy:\n\nRUNE #{0}:   {1}");
-        var pillar = Prim(PrimitiveType.Cube, "EastPlateauPillar", pz, new Vector3(22.0f, 1.2f, 76.0f), new Vector3(1.6f, 2.4f, 1.6f), mPyramid, true);
-        BuildNoteProp(pz, "Tablet3_Plateau", new Vector3(22.0f, 2.95f, 76.0f), GizaNoteKind.SphinxOrder, 2,
-            "ANCIENT TABLET III", "Chiseled near the Great Pyramid:\n\nRUNE #{0}:   {1}");
+        Prim(PrimitiveType.Cube, "EastPlateauPillar", pz, new Vector3(22.0f, 1.2f, 76.0f), new Vector3(1.6f, 2.4f, 1.6f), mPyramid, true);
+        BuildNoteProp(pz, "Tablet3_Plateau", new Vector3(22.6f, 1.15f, 77.3f), GizaNoteKind.SphinxOrder, 2,
+            "ANCIENT TABLET III", "Behind the eastern pyramid pillar:\n\nRUNE #{0}:   {1}");
 
         // Locked Steel EXCHANGE VAULT in East Taxi Alley!
         var vault = Prim(PrimitiveType.Cube, "ExchangeVault", pz, new Vector3(40.2f, 0.95f, 20.5f), new Vector3(1.5f, 1.9f, 1.4f), mBlack, true);
@@ -968,16 +979,16 @@ public static class BuildCairo
         BuildNiceNPC(npcs, "Local_Tea2", new Vector3(9.2f, 0f, 28f), -90f, mAwningPurple, mJeans, mSkinOlive, mBlack, holdSchweppes: false);
         // Interactive Boulevard Hookah / Shisha Lounge beside Local_Tea1!
         BuildHookahLounge(npcs, new Vector3(-8.2f, 0f, 22.8f));
-        // Warm street evening lamps along the Giza boulevard (glow brightly at sunset & night!)
+        // Ornate street lamp posts + ceramic urns flanking Al Mansoureya Rd!
         foreach (float lz in new[] { 4f, 24f, 44f, 64f })
         {
-            AddLamp(npcs, new Vector3(-8.5f, 4.4f, lz), Palette.Hex("#FFC970"), 22f, 5.5f);
-            AddLamp(npcs, new Vector3(8.5f, 4.4f, lz), Palette.Hex("#FFC970"), 22f, 5.5f);
-            Prim(PrimitiveType.Cylinder, $"LampPostL_{lz}", npcs, new Vector3(-8.5f, 2.0f, lz), new Vector3(0.18f, 2.0f, 0.18f), mBlack);
-            Prim(PrimitiveType.Sphere, $"BulbL_{lz}", npcs, new Vector3(-8.5f, 4.2f, lz), new Vector3(0.42f, 0.42f, 0.42f), mGold);
-            Prim(PrimitiveType.Cylinder, $"LampPostR_{lz}", npcs, new Vector3(8.5f, 2.0f, lz), new Vector3(0.18f, 2.0f, 0.18f), mBlack);
-            Prim(PrimitiveType.Sphere, $"BulbR_{lz}", npcs, new Vector3(8.5f, 4.2f, lz), new Vector3(0.42f, 0.42f, 0.42f), mGold);
+            BuildOrnamentalLamp(npcs, $"LampL_{lz}", new Vector3(-8.6f, 0f, lz));
+            BuildOrnamentalLamp(npcs, $"LampR_{lz}", new Vector3(8.6f, 0f, lz));
         }
+        BuildUrn(npcs, new Vector3(-6.4f, 0f, -11.2f), 1.05f, mPalaceGold);
+        BuildUrn(npcs, new Vector3(6.4f, 0f, -11.2f), 1.05f, mPalaceGold);
+        BuildUrn(npcs, new Vector3(-8.8f, 0f, 60.2f), 1.25f, mBrick);
+        BuildUrn(npcs, new Vector3(8.8f, 0f, 60.2f), 1.25f, mBrick);
         // Camel handler in West Stables
         BuildNiceNPC(npcs, "CamelHandler", new Vector3(-37.5f, 0f, 24f), 85f, mCamelTan, mBlack, mSkinOlive, mWhite, holdSchweppes: false);
         // Tourists snapping photos near the Sphinx & Great Pyramid!
@@ -1086,38 +1097,136 @@ public static class BuildCairo
     private static void BuildPalm(Transform p, Vector3 pos)
     {
         var g = new GameObject("Palm").transform; g.SetParent(p, false); g.position = pos;
-        Prim(PrimitiveType.Cylinder, "Trunk", g, new Vector3(0f, 3.2f, 0f), new Vector3(0.55f, 3.2f, 0.55f), mTrunk, true);
-        for (int i = 0; i < 6; i++)
+        // Curved multi-segment tapered trunk!
+        float x = 0f, y = 0f;
+        for (int s = 0; s < 5; s++)
         {
-            var leaf = Prim(PrimitiveType.Cube, $"Frond_{i}", g, new Vector3(0f, 6.2f, 0f), new Vector3(0.65f, 0.16f, 3.6f), mLeaf);
-            leaf.transform.localRotation = Quaternion.Euler(22f, i * 60f, 0f);
-            leaf.transform.localPosition += leaf.transform.forward * 1.45f;
+            float t = s / 4f;
+            float r = Mathf.Lerp(0.58f, 0.34f, t);
+            var seg = Prim(PrimitiveType.Cylinder, $"Trunk_{s}", g, new Vector3(x, y + 0.72f, 0f), new Vector3(r, 0.78f, r), mTrunk, s < 2);
+            seg.transform.localRotation = Quaternion.Euler(0f, 0f, -5f - s * 1.8f);
+            x += 0.14f + s * 0.04f;
+            y += 1.32f;
+        }
+        // Coconut cluster + 8 drooping arched palm fronds (2 lush tiers!)
+        Vector3 crown = new Vector3(x, y + 0.1f, 0f);
+        for (int c = 0; c < 3; c++)
+        {
+            float ca = c * 120f * Mathf.Deg2Rad;
+            Prim(PrimitiveType.Sphere, "Coco", g, crown + new Vector3(Mathf.Cos(ca) * 0.28f, -0.25f, Mathf.Sin(ca) * 0.28f), Vector3.one * 0.32f, mRustDrum);
+        }
+        for (int tier = 0; tier < 2; tier++)
+        {
+            float droop = tier == 0 ? 34f : 12f;
+            float len = tier == 0 ? 3.8f : 2.9f;
+            for (int i = 0; i < 6; i++)
+            {
+                float yaw = i * 60f + tier * 30f;
+                var leaf = Prim(PrimitiveType.Sphere, $"Frond_{tier}_{i}", g, crown, new Vector3(0.68f, 0.14f, len), mLeaf);
+                leaf.transform.localRotation = Quaternion.Euler(droop, yaw, 0f);
+                leaf.transform.localPosition += Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * (len * 0.48f) + Vector3.down * (tier == 0 ? 0.45f : -0.1f);
+            }
+        }
+    }
+
+    private static void BuildUrn(Transform p, Vector3 pos, float scale = 1f, Material mat = null)
+    {
+        var u = new GameObject("AmphoraUrn").transform; u.SetParent(p, false); u.position = pos; u.localScale = Vector3.one * scale;
+        var m = mat != null ? mat : mBrick;
+        Prim(PrimitiveType.Cylinder, "Base", u, new Vector3(0f, 0.12f, 0f), new Vector3(0.42f, 0.12f, 0.42f), m);
+        Prim(PrimitiveType.Sphere, "Belly", u, new Vector3(0f, 0.56f, 0f), new Vector3(0.76f, 0.78f, 0.76f), m);
+        Prim(PrimitiveType.Cylinder, "Neck", u, new Vector3(0f, 1.02f, 0f), new Vector3(0.32f, 0.22f, 0.32f), m);
+        Prim(PrimitiveType.Cylinder, "Rim", u, new Vector3(0f, 1.24f, 0f), new Vector3(0.44f, 0.06f, 0.44f), mPalaceGold);
+    }
+
+    private static void BuildSpiceBowl(Transform p, Vector3 pos, Material spiceMat)
+    {
+        var b = new GameObject("SpiceBowl").transform; b.SetParent(p, false); b.position = pos;
+        Prim(PrimitiveType.Cylinder, "Bowl", b, new Vector3(0f, 0.12f, 0f), new Vector3(0.56f, 0.12f, 0.56f), mWood);
+        Prim(PrimitiveType.Sphere, "Mound", b, new Vector3(0f, 0.22f, 0f), new Vector3(0.48f, 0.32f, 0.48f), spiceMat);
+    }
+
+    private static void BuildOrnamentalLamp(Transform p, string name, Vector3 pos)
+    {
+        var l = new GameObject(name).transform; l.SetParent(p, false); l.position = pos;
+        Prim(PrimitiveType.Cylinder, "Foot", l, new Vector3(0f, 0.2f, 0f), new Vector3(0.52f, 0.2f, 0.52f), mBlack);
+        Prim(PrimitiveType.Cylinder, "PostLow", l, new Vector3(0f, 1.4f, 0f), new Vector3(0.22f, 1.2f, 0.22f), mBlack);
+        Prim(PrimitiveType.Cylinder, "PostHi", l, new Vector3(0f, 3.2f, 0f), new Vector3(0.14f, 1.0f, 0.14f), mBlack);
+        Prim(PrimitiveType.Sphere, "Collar", l, new Vector3(0f, 2.35f, 0f), new Vector3(0.32f, 0.20f, 0.32f), mPalaceGold);
+        Prim(PrimitiveType.Sphere, "GlassCage", l, new Vector3(0f, 4.35f, 0f), new Vector3(0.48f, 0.56f, 0.48f), mGold);
+        Prim(PrimitiveType.Cylinder, "Cap", l, new Vector3(0f, 4.72f, 0f), new Vector3(0.56f, 0.08f, 0.56f), mBlack);
+        AddLamp(l, new Vector3(0f, 4.35f, 0f), Palette.Hex("#FFC970"), 22f, 5.5f);
+    }
+
+    private static void BuildStockedShelf(Transform parent, Vector3 pos, float yaw, Material itemA, Material itemB)
+    {
+        var sh = new GameObject("StockedShelf").transform; sh.SetParent(parent, false); sh.localPosition = pos; sh.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        Prim(PrimitiveType.Cube, "PostL", sh, new Vector3(-1.35f, 1.15f, 0f), new Vector3(0.12f, 2.3f, 0.65f), mTrim);
+        Prim(PrimitiveType.Cube, "PostR", sh, new Vector3(1.35f, 1.15f, 0f), new Vector3(0.12f, 2.3f, 0.65f), mTrim);
+        for (int row = 0; row < 3; row++)
+        {
+            float ry = 0.55f + row * 0.68f;
+            Prim(PrimitiveType.Cube, $"Plank_{row}", sh, new Vector3(0f, ry, 0f), new Vector3(2.8f, 0.08f, 0.62f), mWood);
+            for (int c = -2; c <= 2; c++)
+            {
+                bool flask = ((row + c) & 1) == 0;
+                var m = flask ? itemA : itemB;
+                if (flask)
+                {
+                    Prim(PrimitiveType.Sphere, "Flask", sh, new Vector3(c * 0.48f, ry + 0.18f, 0f), new Vector3(0.24f, 0.28f, 0.24f), m);
+                    Prim(PrimitiveType.Cylinder, "Neck", sh, new Vector3(c * 0.48f, ry + 0.36f, 0f), new Vector3(0.08f, 0.12f, 0.08f), mPalaceGold);
+                }
+                else
+                {
+                    Prim(PrimitiveType.Cylinder, "Jar", sh, new Vector3(c * 0.48f, ry + 0.20f, 0f), new Vector3(0.20f, 0.18f, 0.20f), m);
+                    Prim(PrimitiveType.Cylinder, "Lid", sh, new Vector3(c * 0.48f, ry + 0.38f, 0f), new Vector3(0.22f, 0.04f, 0.22f), mBlack);
+                }
+            }
         }
     }
 
     private static void BuildStall(Transform p, string name, Vector3 pos, float yaw, Material awning, string title, CairoStopKind kind)
     {
+        // REAL WALK-IN EGYPTIAN STORE INTERIOR (not a flat box on sand!)
         var root = new GameObject(name); root.transform.SetParent(p, false);
         root.transform.position = pos; root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        Prim(PrimitiveType.Cube, "Counter", root.transform, new Vector3(0f, 0.65f, 0f), new Vector3(5.6f, 1.3f, 2.2f), mSandDark, true);
-        Prim(PrimitiveType.Cube, "PostL", root.transform, new Vector3(-2.5f, 1.85f, -0.8f), new Vector3(0.28f, 3.7f, 0.28f), mTrunk);
-        Prim(PrimitiveType.Cube, "PostR", root.transform, new Vector3(2.5f, 1.85f, -0.8f), new Vector3(0.28f, 3.7f, 0.28f), mTrunk);
-        Prim(PrimitiveType.Cube, "Awning", root.transform, new Vector3(0f, 3.75f, 0f), new Vector3(6.2f, 0.35f, 3.4f), awning);
-        BuildSign("Sign", root.transform, new Vector3(0f, 4.92f, -1.78f), title, Color.white, awning, new Vector3(5.8f, 1.35f, 0.24f), 180f);
-        Prim(PrimitiveType.Cylinder, "VendorBody", root.transform, new Vector3(0f, 1.35f, 1.6f), new Vector3(0.7f, 0.65f, 0.7f), awning);
-        Prim(PrimitiveType.Sphere, "VendorHead", root.transform, new Vector3(0f, 2.15f, 1.6f), new Vector3(0.55f, 0.55f, 0.55f), mSkinOlive);
-        var ring = Prim(PrimitiveType.Cylinder, "BeaconRing", root.transform, new Vector3(0f, 0.08f, -2.5f), new Vector3(3.4f, 0.05f, 3.4f), mGold);
+
+        // Stucco walls, tiled floor, ceiling & arched doorway trim!
+        Prim(PrimitiveType.Cube, "Floor", root.transform, new Vector3(0f, 0.02f, 1.4f), new Vector3(7.4f, 0.06f, 6.2f), mPlazaTile, true);
+        Prim(PrimitiveType.Cube, "Ceil", root.transform, new Vector3(0f, 4.1f, 1.4f), new Vector3(7.8f, 0.35f, 6.6f), mConcrete);
+        Prim(PrimitiveType.Cube, "BackWall", root.transform, new Vector3(0f, 2.05f, 4.35f), new Vector3(7.6f, 4.1f, 0.45f), mHotelWall, true);
+        Prim(PrimitiveType.Cube, "WallL", root.transform, new Vector3(-3.65f, 2.05f, 1.4f), new Vector3(0.45f, 4.1f, 6.2f), mHotelWall, true);
+        Prim(PrimitiveType.Cube, "WallR", root.transform, new Vector3(3.65f, 2.05f, 1.4f), new Vector3(0.45f, 4.1f, 6.2f), mHotelWall, true);
+        // Decorative arched entrance pilasters + striped awning canopy!
+        Prim(PrimitiveType.Cylinder, "ArchL", root.transform, new Vector3(-3.2f, 1.95f, -1.55f), new Vector3(0.42f, 1.95f, 0.42f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "ArchR", root.transform, new Vector3(3.2f, 1.95f, -1.55f), new Vector3(0.42f, 1.95f, 0.42f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "Awning", root.transform, new Vector3(0f, 3.85f, -2.0f), new Vector3(7.4f, 0.28f, 2.2f), awning).transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+        BuildSign("Sign", root.transform, new Vector3(0f, 4.95f, -1.8f), title, Color.white, awning, new Vector3(6.2f, 1.35f, 0.26f), 0f);
+        AddLamp(root.transform, new Vector3(0f, 3.35f, 1.2f), Palette.Hex("#FFE3A8"), 15f, 6.2f);
+
+        // Real stocked multi-tier shelves inside the shop!
+        BuildStockedShelf(root.transform, new Vector3(-1.8f, 0f, 3.65f), 0f, awning, mGold);
+        BuildStockedShelf(root.transform, new Vector3(1.8f, 0f, 3.65f), 0f, mTeal, mOrange);
+        BuildUrn(root.transform, new Vector3(-2.75f, 0f, -0.55f), 0.72f, awning);
+        BuildSpiceBowl(root.transform, new Vector3(2.45f, 0.92f, 1.2f), mGold);
+
+        // Carved checkout counter & full-detail smiling vendor NPC!
+        Prim(PrimitiveType.Cube, "Counter", root.transform, new Vector3(0f, 0.55f, 1.2f), new Vector3(4.2f, 1.1f, 1.2f), mWood, true);
+        Prim(PrimitiveType.Cube, "CounterTop", root.transform, new Vector3(0f, 1.12f, 1.2f), new Vector3(4.4f, 0.10f, 1.35f), mMarbleWhite);
+        BuildNiceNPC(root.transform, "Vendor", new Vector3(0f, 0.02f, 2.35f), 180f, awning, mJeans, mSkinOlive, mBlack, holdSchweppes: (kind == CairoStopKind.Restaurant));
+
+        var ring = Prim(PrimitiveType.Cylinder, "BeaconRing", root.transform, new Vector3(0f, 0.08f, -1.2f), new Vector3(2.8f, 0.04f, 2.8f), mGold);
         var cs = root.AddComponent<CairoStoryStop>();
         cs.stopKind = kind; cs.promptLabel = $"[E] {title}"; cs.interactRadius = 5.4f; cs.beaconRing = ring;
     }
 
     private static void BuildStoryStalls(Transform p)
     {
-        // Spread naturally across distinct street corners in Nazlet El Semman (NOT bunched together!)
-        BuildStall(p, "Stall_CigShop", new Vector3(-13.5f, 0f, 12.0f), 90f, mAwningRed, "HOTEL CIG SHOP [E]\n($10 SCAM?)", CairoStopKind.CigShop);
-        BuildStall(p, "Stall_Perfume", new Vector3(13.5f, 0f, 21.0f), -90f, mAwningPurple, "PERFUMES FOR SIRI [E]", CairoStopKind.PerfumeStall);
-        BuildStall(p, "Stall_Restaurant", new Vector3(-13.5f, 0f, 40.5f), 90f, mAwningTeal, "FANCY RESTAURANT [E]\n(FREE PITA!)", CairoStopKind.Restaurant);
-        BuildStall(p, "Stall_IceCream", new Vector3(13.5f, 0f, 52.0f), -90f, mAwningGold, "ICE CREAM & HASH [E]", CairoStopKind.IceCreamParanoia);
+        // Spread naturally across distinct street corners — ALL 4 open fronts face straight onto Al Mansoureya Rd!
+        BuildStall(p, "Stall_CigShop", new Vector3(-13.5f, 0f, 12.0f), -90f, mAwningRed, "HOTEL CIG SHOP [E]\n($10 SCAM?)", CairoStopKind.CigShop);
+        BuildStall(p, "Stall_Perfume", new Vector3(13.5f, 0f, 21.0f), 90f, mAwningPurple, "PERFUMES FOR SIRI [E]", CairoStopKind.PerfumeStall);
+        BuildStall(p, "Stall_Restaurant", new Vector3(-13.5f, 0f, 40.5f), -90f, mAwningTeal, "FANCY RESTAURANT [E]\n(FREE PITA!)", CairoStopKind.Restaurant);
+        BuildStall(p, "Stall_IceCream", new Vector3(13.5f, 0f, 52.0f), 90f, mAwningGold, "ICE CREAM & HASH [E]", CairoStopKind.IceCreamParanoia);
     }
 
     private static void BuildCollectible(Transform p, string name, Vector3 pos, string itemName, string line, int bonus)
@@ -1151,12 +1260,19 @@ public static class BuildCairo
 
     private static void BuildHustlerUnit(Transform p, string name, Vector3 a, Vector3 b, float spd, int amt, string line)
     {
+        // Multi-part articulated Hustler ready for full RAGDOLL physics ([F] shove or Taxi ram)!
         var g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = a;
-        Prim(PrimitiveType.Cylinder, "Body", g.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.65f, 0.85f, 0.65f), mRed);
-        Prim(PrimitiveType.Sphere, "Head", g.transform, new Vector3(0f, 1.85f, 0f), new Vector3(0.52f, 0.52f, 0.52f), mSkinOlive);
-        Prim(PrimitiveType.Cylinder, "Cap", g.transform, new Vector3(0f, 2.12f, 0f), new Vector3(0.56f, 0.14f, 0.56f), mBlack);
+        Prim(PrimitiveType.Cylinder, "LegL", g.transform, new Vector3(-0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), mBlack);
+        Prim(PrimitiveType.Cylinder, "LegR", g.transform, new Vector3(0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), mBlack);
+        Prim(PrimitiveType.Cube, "Torso", g.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.62f, 0.72f, 0.40f), mRed);
+        Prim(PrimitiveType.Cylinder, "ArmL", g.transform, new Vector3(-0.42f, 1.02f, 0f), new Vector3(0.15f, 0.28f, 0.15f), mSkinOlive);
+        Prim(PrimitiveType.Cylinder, "ArmR", g.transform, new Vector3(0.42f, 1.02f, 0f), new Vector3(0.15f, 0.28f, 0.15f), mSkinOlive);
+        Prim(PrimitiveType.Sphere, "Head", g.transform, new Vector3(0f, 1.68f, 0f), new Vector3(0.50f, 0.50f, 0.50f), mSkinOlive);
+        Prim(PrimitiveType.Cylinder, "Cap", g.transform, new Vector3(0f, 1.98f, 0f), new Vector3(0.54f, 0.12f, 0.54f), mBlack);
+
         var ai = g.AddComponent<CairoHustlerAI>();
         ai.pointA = a; ai.pointB = b; ai.speed = spd; ai.scamDollars = amt; ai.scamLine = line;
+        g.AddComponent<RagdollTrigger>();
     }
 
     private static void BuildFriendsOutside(Transform p)
@@ -1332,7 +1448,11 @@ public static class BuildCairo
         phoneCam.playerCamera = cam; phoneCam.viewfinderOverlay = vf.gameObject; phoneCam.flashOverlay = flash;
         phoneCam.albumHudText = albumTxt; phoneCam.subjectText = subjTxt;
 
-        Txt("Hints", hud, "WASD: WALK  •  E: INTERACT / SHISHA  •  1-2: SNACKS  •  4: CAMERA  •  T: TIME OF DAY  •  M: MENU", 14f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.18f, 0.01f), new Vector2(0.88f, 0.05f), Vector2.zero, Vector2.zero);
+        var ppRoot = Panel("PromptPill", hud, Palette.WithAlpha(Palette.ShadowDark, 0.90f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -108f), new Vector2(230f, -62f));
+        dir.promptPillText = Txt("PPTxt", ppRoot, "[E] INSPECT", 18f, Palette.AccentGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        ppRoot.gameObject.SetActive(false); dir.promptPill = ppRoot.gameObject;
+
+        Txt("Hints", hud, "WASD: WALK  •  E: INTERACT  •  F: SHOVE (RAGDOLL)  •  1-2: SNACKS  •  4: CAM  •  T: TIME  •  M: MENU", 13.5f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.14f, 0.01f), new Vector2(0.92f, 0.05f), Vector2.zero, Vector2.zero);
         hud.gameObject.SetActive(false);
 
         var cm = Panel("ChoiceModal", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

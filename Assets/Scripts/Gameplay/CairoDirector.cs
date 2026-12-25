@@ -74,6 +74,8 @@ namespace LostPassenger.FP
         public Button[] sphinxRuneBtns; // SUN, CAMEL, SCARAB, EYE
         public Button sphinxClearBtn;
         public Button sphinxCloseBtn;
+        public GameObject promptPill;
+        public TextMeshProUGUI promptPillText;
 
         public bool IsRunning { get; private set; }
         public bool IsModalOpen { get; private set; }
@@ -112,6 +114,7 @@ namespace LostPassenger.FP
         private InputAction restartKey;
         private InputAction menuKey;
         private InputAction escKey;
+        private InputAction shoveKey;
 
         private void Awake()
         {
@@ -119,6 +122,7 @@ namespace LostPassenger.FP
             restartKey = new InputAction("CairoRestart", InputActionType.Button, "<Keyboard>/r");
             menuKey = new InputAction("CairoMenu", InputActionType.Button, "<Keyboard>/m");
             escKey = new InputAction("CairoEsc", InputActionType.Button, "<Keyboard>/escape");
+            shoveKey = new InputAction("CairoShove", InputActionType.Button, "<Keyboard>/f");
             RollPuzzles();
         }
 
@@ -135,9 +139,9 @@ namespace LostPassenger.FP
             }
         }
 
-        private void OnEnable() { restartKey?.Enable(); menuKey?.Enable(); escKey?.Enable(); }
-        private void OnDisable() { restartKey?.Disable(); menuKey?.Disable(); escKey?.Disable(); }
-        private void OnDestroy() { restartKey?.Dispose(); menuKey?.Dispose(); escKey?.Dispose(); if (Instance == this) Instance = null; }
+        private void OnEnable() { restartKey?.Enable(); menuKey?.Enable(); escKey?.Enable(); shoveKey?.Enable(); }
+        private void OnDisable() { restartKey?.Disable(); menuKey?.Disable(); escKey?.Disable(); shoveKey?.Disable(); }
+        private void OnDestroy() { restartKey?.Dispose(); menuKey?.Dispose(); escKey?.Dispose(); shoveKey?.Dispose(); if (Instance == this) Instance = null; }
 
         private void Start()
         {
@@ -566,6 +570,49 @@ namespace LostPassenger.FP
             {
                 CloseAllModals();
                 return;
+            }
+            if (IsRunning && !IsModalOpen && ActiveVehicle == null && shoveKey != null && shoveKey.WasPressedThisFrame() && player != null)
+            {
+                // Playful [F] shove triggers full ragdoll physics on close street hustlers!
+                var rags = FindObjectsByType<RagdollTrigger>();
+                foreach (var r in rags)
+                {
+                    if (r == null || r.IsRagdolled) continue;
+                    Vector3 toR = r.transform.position - player.transform.position;
+                    toR.y = 0f;
+                    if (toR.magnitude < 3.6f && Vector3.Angle(player.transform.forward, toR.normalized) < 70f)
+                    {
+                        r.LaunchRagdoll(player.transform.forward * 10.5f + Vector3.up * 5.8f, 6.0f);
+                        ShowBanner("SHOVE! RAGDOLL!", Palette.AccentGold);
+                        ShowChat("PETER", "STOP SCAMMING US BRO!! *shoves hustler*", Palette.AccentGold);
+                        break;
+                    }
+                }
+            }
+            if (promptPill != null && promptPillText != null && player != null)
+            {
+                string near = null;
+                if (IsRunning && !IsModalOpen)
+                {
+                    Vector3 pp = player.transform.position;
+                    foreach (var n in FindObjectsByType<GizaClueNote>())
+                        if (Vector3.Distance(pp, n.transform.position) <= n.interactRadius)
+                        { near = $"[E] INSPECT {n.title}"; break; }
+                    if (near == null)
+                        foreach (var c in FindObjectsByType<GizaChest>())
+                            if (!c.IsOpened && Vector3.Distance(pp, c.transform.position) <= c.interactRadius)
+                            { near = c.requiresBrassKey && !HasBrassKey ? "[E] LOCKED CHEST (BRASS KEY)" : $"[E] OPEN {c.chestLabel}"; break; }
+                    if (near == null)
+                        foreach (var v in FindObjectsByType<GizaKeypadVault>())
+                            if (!v.IsUnlocked && Vector3.Distance(pp, v.transform.position) <= v.interactRadius)
+                            { near = "[E] EXCHANGE VAULT KEYPAD"; break; }
+                    if (near == null)
+                        foreach (var sp in FindObjectsByType<GizaSphinxPuzzle>())
+                            if (!sp.IsSolved && Vector3.Distance(pp, sp.transform.position) <= sp.interactRadius)
+                            { near = "[E] SPHINX RUNE PEDESTAL"; break; }
+                }
+                promptPill.SetActive(near != null);
+                if (near != null) promptPillText.text = near;
             }
             if (!IsModalOpen && menuKey != null && menuKey.WasPressedThisFrame())
             {

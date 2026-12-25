@@ -119,6 +119,25 @@ namespace LostPassenger.FP
             next.y = 0.04f;
             transform.position = next;
 
+            // Ramming street hustlers in a speeding Taxi or galloping Camel sends them into full RAGDOLL physics!
+            if (Mathf.Abs(currentSpeed) > 4.2f)
+            {
+                var hustlers = FindObjectsByType<RagdollTrigger>();
+                foreach (var rt in hustlers)
+                {
+                    if (rt == null || rt.IsRagdolled) continue;
+                    Vector3 diff = rt.transform.position - transform.position;
+                    diff.y = 0f;
+                    if (diff.magnitude < 2.8f)
+                    {
+                        Vector3 launch = transform.forward * Mathf.Clamp(Mathf.Abs(currentSpeed) * 0.7f, 6f, 15f) + Vector3.up * 6.5f;
+                        rt.LaunchRagdoll(launch, 6.5f);
+                        dir.ShowBanner("RAGDOLL BONK!!", Palette.AccentGold);
+                        dir.ShowChat("HUSTLER", "WHOA BRO WATCH THE TAXI!! MY SPINE!!", Palette.HazardOrange);
+                    }
+                }
+            }
+
             // Tactile camera ride bob & forward steering view!
             float speedNorm = Mathf.Clamp01(Mathf.Abs(currentSpeed) / Mathf.Max(1f, maxSpeed));
             if (speedNorm > 0.05f) bobPhase += Time.deltaTime * (vehicleKind == GizaVehicleKind.Camel ? 9.5f : 14f) * speedNorm;
