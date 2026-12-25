@@ -504,61 +504,15 @@ public static class BuildFrankfurtFP
     private static GameObject BuildPeter(out PeterFollower pf)
     {
         var root = new GameObject("PeterRubclub");
-        var torso = new GameObject("TorsoPivot").transform;
-        torso.SetParent(root.transform, false);
-        torso.localPosition = new Vector3(0f, 0.86f, 0f);
-
-        Prim(PrimitiveType.Cube, "GraphicTee", torso, new Vector3(0f, 0.16f, 0.04f), new Vector3(0.62f, 0.78f, 0.44f), mTee);
-        Prim(PrimitiveType.Cube, "OSBack", torso, new Vector3(0f, 0.17f, -0.17f), new Vector3(0.76f, 0.80f, 0.16f), mTieDye);
-        Prim(PrimitiveType.Cube, "OSL", torso, new Vector3(-0.275f, 0.17f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
-        Prim(PrimitiveType.Cube, "OSR", torso, new Vector3(0.275f, 0.17f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
-        Prim(PrimitiveType.Cube, "StrapF", torso, new Vector3(-0.02f, 0.22f, 0.265f), new Vector3(0.09f, 0.86f, 0.05f), mBagTrim).transform.localRotation = Quaternion.Euler(0f, 0f, -31f);
-        Prim(PrimitiveType.Cube, "Bag", torso, new Vector3(-0.22f, -0.24f, 0.28f), new Vector3(0.32f, 0.36f, 0.12f), mBag);
-        var bt = Prim(PrimitiveType.Cylinder, "PocketBottle", torso, new Vector3(0.36f, -0.26f, 0.16f), new Vector3(0.11f, 0.16f, 0.11f), mLens);
-        Prim(PrimitiveType.Cylinder, "Cap", bt.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.62f, 0.32f, 0.62f), mBottleCap);
-
-        var head = new GameObject("HeadPivot").transform;
-        head.SetParent(torso, false);
-        head.localPosition = new Vector3(0f, 0.64f, 0.02f);
-        Prim(PrimitiveType.Sphere, "Head", head, new Vector3(0f, 0.20f, 0f), new Vector3(0.54f, 0.54f, 0.52f), mSkin);
-        Prim(PrimitiveType.Sphere, "Nose", head, new Vector3(0f, 0.18f, 0.275f), new Vector3(0.12f, 0.11f, 0.14f), mSkin);
-        Prim(PrimitiveType.Sphere, "Goatee", head, new Vector3(0f, -0.02f, 0.21f), new Vector3(0.22f, 0.18f, 0.18f), mBeard);
-        Prim(PrimitiveType.Sphere, "Mustache", head, new Vector3(0f, 0.088f, 0.255f), new Vector3(0.22f, 0.068f, 0.085f), mBeard);
-        Prim(PrimitiveType.Cube, "FrameL", head, new Vector3(-0.125f, 0.22f, 0.255f), new Vector3(0.19f, 0.13f, 0.045f), mBagTrim);
-        Prim(PrimitiveType.Cube, "FrameR", head, new Vector3(0.125f, 0.22f, 0.255f), new Vector3(0.19f, 0.13f, 0.045f), mBagTrim);
-        Prim(PrimitiveType.Cube, "LensL", head, new Vector3(-0.125f, 0.22f, 0.27f), new Vector3(0.145f, 0.088f, 0.028f), mLens);
-        Prim(PrimitiveType.Cube, "LensR", head, new Vector3(0.125f, 0.22f, 0.27f), new Vector3(0.145f, 0.088f, 0.028f), mLens);
-
-        var cig = new GameObject("Cig").transform;
-        cig.SetParent(head, false);
-        cig.localPosition = new Vector3(0.04f, 0.055f, 0.27f);
-        cig.localRotation = Quaternion.Euler(108f, 16f, 0f);
-        Prim(PrimitiveType.Cylinder, "F", cig, new Vector3(0f, 0.04f, 0f), new Vector3(0.042f, 0.042f, 0.042f), mFilter);
-        Prim(PrimitiveType.Cylinder, "P", cig, new Vector3(0f, 0.15f, 0f), new Vector3(0.040f, 0.085f, 0.040f), mWhite);
-        Prim(PrimitiveType.Sphere, "E", cig, new Vector3(0f, 0.24f, 0f), new Vector3(0.042f, 0.042f, 0.042f), mEmber);
-
-        Prim(PrimitiveType.Sphere, "HairB", head, new Vector3(0f, 0.16f, -0.22f), new Vector3(0.56f, 0.42f, 0.30f), mHair);
-        Prim(PrimitiveType.Sphere, "HairL", head, new Vector3(-0.31f, 0.20f, -0.06f), new Vector3(0.22f, 0.18f, 0.18f), mHair);
-        Prim(PrimitiveType.Sphere, "HairR", head, new Vector3(0.31f, 0.20f, -0.06f), new Vector3(0.22f, 0.18f, 0.18f), mHair);
-        Prim(PrimitiveType.Sphere, "Cap", head, new Vector3(0f, 0.34f, -0.02f), new Vector3(0.58f, 0.36f, 0.57f), mCap);
-        Prim(PrimitiveType.Sphere, "Brim", head, new Vector3(0f, 0.30f, 0.26f), new Vector3(0.49f, 0.065f, 0.36f), mCap).transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
-        Prim(PrimitiveType.Cube, "VansPatch", head, new Vector3(0f, 0.415f, 0.251f), new Vector3(0.20f, 0.10f, 0.006f), mCapPatch).transform.localRotation = Quaternion.Euler(-24f, 0f, 0f);
-
-        var la = new GameObject("LeftArm").transform; la.SetParent(torso, false); la.localPosition = new Vector3(-0.46f, 0.40f, 0f);
-        Prim(PrimitiveType.Cylinder, "LS", la, new Vector3(0f, -0.12f, 0f), new Vector3(0.22f, 0.15f, 0.22f), mTieDye);
-        Prim(PrimitiveType.Cylinder, "LA", la, new Vector3(0f, -0.34f, 0f), new Vector3(0.15f, 0.19f, 0.15f), mSkin);
-
-        var ra = new GameObject("RightArm").transform; ra.SetParent(torso, false); ra.localPosition = new Vector3(0.46f, 0.40f, 0f);
-        Prim(PrimitiveType.Cylinder, "RS", ra, new Vector3(0f, -0.12f, 0f), new Vector3(0.22f, 0.15f, 0.22f), mTieDye);
-        Prim(PrimitiveType.Cylinder, "RA", ra, new Vector3(0f, -0.34f, 0f), new Vector3(0.15f, 0.19f, 0.15f), mSkin);
-
-        var ll = new GameObject("LeftLeg").transform; ll.SetParent(root.transform, false); ll.localPosition = new Vector3(-0.18f, 0.65f, 0f);
-        Prim(PrimitiveType.Cylinder, "LP", ll, new Vector3(0f, -0.28f, 0f), new Vector3(0.205f, 0.28f, 0.205f), mDenim);
-        Prim(PrimitiveType.Cube, "LShoe", ll, new Vector3(0f, -0.58f, 0.08f), new Vector3(0.21f, 0.13f, 0.34f), mCap);
-
-        var rl = new GameObject("RightLeg").transform; rl.SetParent(root.transform, false); rl.localPosition = new Vector3(0.18f, 0.65f, 0f);
-        Prim(PrimitiveType.Cylinder, "RP", rl, new Vector3(0f, -0.28f, 0f), new Vector3(0.205f, 0.28f, 0.205f), mDenim);
-        Prim(PrimitiveType.Cube, "RShoe", rl, new Vector3(0f, -0.58f, 0.08f), new Vector3(0.21f, 0.13f, 0.34f), mCap);
+        var tints = new System.Collections.Generic.Dictionary<string, Color>
+        {
+            { "Purple", Palette.Hex("#4A3A59") },
+            { "LightBlue", Palette.Hex("#4D7599") },
+            { "Skin", Palette.Hex("#F0C8A8") }
+        };
+        var rig = CharacterRigBuilder.SpawnRig("Casual_Hoodie", root.transform, 1.0f, tints, periodicWave: false, defaultState: "Idle", runThreshold: 4.5f);
+        if (rig != null)
+            CharacterRigBuilder.DressPeterAccessories(rig, mCap, mCapPatch, mBagTrim, mLens, mBeard, mBag, mBagTrim, mCig: mWhite);
 
         // Soft trigger collider on Peter so slow-spill gag fires when he walks across spills
         var cap = root.AddComponent<CapsuleCollider>();
@@ -567,11 +521,6 @@ public static class BuildFrankfurtFP
         cap.center = new Vector3(0f, 0.9f, 0f);
 
         pf = root.AddComponent<PeterFollower>();
-        pf.torsoPivot = torso;
-        pf.leftLeg = ll;
-        pf.rightLeg = rl;
-        pf.leftArm = la;
-        pf.rightArm = ra;
         return root;
     }
 

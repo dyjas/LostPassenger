@@ -899,16 +899,27 @@ public static class BuildCairo
     private static void BuildNiceNPC(Transform p, string name, Vector3 pos, float yaw, Material shirt, Material pants, Material skin, Material hair, bool holdSchweppes)
     {
         var r = new GameObject(name).transform; r.SetParent(p, false); r.position = pos; r.rotation = Quaternion.Euler(0f, yaw, 0f);
-        Prim(PrimitiveType.Cylinder, "LegL", r, new Vector3(-0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), pants);
-        Prim(PrimitiveType.Cylinder, "LegR", r, new Vector3(0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), pants);
-        Prim(PrimitiveType.Cube, "Torso", r, new Vector3(0f, 1.05f, 0f), new Vector3(0.60f, 0.72f, 0.38f), shirt);
-        Prim(PrimitiveType.Cylinder, "ArmL", r, new Vector3(-0.42f, 1.02f, 0f), new Vector3(0.15f, 0.28f, 0.15f), skin);
-        Prim(PrimitiveType.Cylinder, "ArmR", r, new Vector3(0.42f, 1.02f, holdSchweppes ? 0.18f : 0f), new Vector3(0.15f, 0.28f, 0.15f), skin).transform.localRotation = Quaternion.Euler(holdSchweppes ? -68f : 0f, 0f, 0f);
-        if (holdSchweppes)
-            BuildSchweppesBottle(r, "HeldBottle", new Vector3(0.42f, 0.96f, 0.42f), 0.95f);
-        Prim(PrimitiveType.Sphere, "Head", r, new Vector3(0f, 1.68f, 0f), new Vector3(0.48f, 0.48f, 0.48f), skin);
-        Prim(PrimitiveType.Sphere, "Hair", r, new Vector3(0f, 1.82f, -0.05f), new Vector3(0.50f, 0.28f, 0.48f), hair);
-        Prim(PrimitiveType.Cube, "Shades", r, new Vector3(0f, 1.70f, 0.22f), new Vector3(0.36f, 0.10f, 0.05f), mBlack);
+        string model = "Casual_2";
+        bool wave = false;
+        var tints = new System.Collections.Generic.Dictionary<string, Color>();
+        if (name.Contains("Casper")) { model = "Casual_2"; tints["Blue"] = Palette.Hex("#2F7AD6"); tints["LightBlue"] = Palette.Hex("#2F7AD6"); wave = true; }
+        else if (name.Contains("Mate")) { model = "Casual_Hoodie"; tints["Purple"] = Palette.Hex("#1E9E89"); wave = true; }
+        else if (name.Contains("Cashier")) { model = "Worker"; tints["Worker_Vest"] = Palette.Hex("#1E8A8A"); }
+        else if (name.Contains("CamelHandler")) { model = "Farmer"; tints["LightBlue"] = Palette.Hex("#C9965B"); }
+        else if (name.Contains("Tea1")) { model = "Beach"; tints["Red_Dark"] = Palette.Hex("#5AA7E8"); }
+        else if (name.Contains("Tea2")) { model = "Female_Casual"; tints["Orange"] = Palette.Hex("#8E4EC6"); }
+        else if (name.Contains("Tourist_A")) { model = "Adventurer"; wave = true; }
+        else if (name.Contains("Tourist_B")) { model = "Casual_2"; tints["LightBrown"] = Palette.Hex("#229999"); }
+        else if (name.Contains("Vendor")) { model = "Worker"; if (shirt != null && shirt.HasProperty("_BaseColor")) tints["Worker_Vest"] = shirt.GetColor("_BaseColor"); wave = true; }
+
+        if (skin != null && skin.HasProperty("_BaseColor")) tints["Skin"] = skin.GetColor("_BaseColor");
+        var rig = CharacterRigBuilder.SpawnRig(model, r, 1.0f, tints, periodicWave: wave, defaultState: "Idle");
+        if (holdSchweppes && rig != null)
+        {
+            var rHand = CharacterRigBuilder.FindBone(rig, "LowerArm.R");
+            if (rHand != null)
+                BuildSchweppesBottle(rHand, "HeldBottle", new Vector3(0.02f, 0.22f, 0.06f), 0.90f);
+        }
     }
 
     private static void BuildNoteProp(Transform p, string name, Vector3 pos, GizaNoteKind kind, int idx, string title, string template)
@@ -1260,15 +1271,19 @@ public static class BuildCairo
 
     private static void BuildHustlerUnit(Transform p, string name, Vector3 a, Vector3 b, float spd, int amt, string line)
     {
-        // Multi-part articulated Hustler ready for full RAGDOLL physics ([F] shove or Taxi ram)!
+        // Real rigged CC0 Quaternius humanoid + Animator Walk/Idle + REAL jointed bone RAGDOLL ([F] shove or Taxi ram)!
         var g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = a;
-        Prim(PrimitiveType.Cylinder, "LegL", g.transform, new Vector3(-0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), mBlack);
-        Prim(PrimitiveType.Cylinder, "LegR", g.transform, new Vector3(0.17f, 0.36f, 0f), new Vector3(0.20f, 0.36f, 0.20f), mBlack);
-        Prim(PrimitiveType.Cube, "Torso", g.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.62f, 0.72f, 0.40f), mRed);
-        Prim(PrimitiveType.Cylinder, "ArmL", g.transform, new Vector3(-0.42f, 1.02f, 0f), new Vector3(0.15f, 0.28f, 0.15f), mSkinOlive);
-        Prim(PrimitiveType.Cylinder, "ArmR", g.transform, new Vector3(0.42f, 1.02f, 0f), new Vector3(0.15f, 0.28f, 0.15f), mSkinOlive);
-        Prim(PrimitiveType.Sphere, "Head", g.transform, new Vector3(0f, 1.68f, 0f), new Vector3(0.50f, 0.50f, 0.50f), mSkinOlive);
-        Prim(PrimitiveType.Cylinder, "Cap", g.transform, new Vector3(0f, 1.98f, 0f), new Vector3(0.54f, 0.12f, 0.54f), mBlack);
+        string[] models = { "Farmer", "Adventurer", "Beach", "Casual_2" };
+        string model = models[Mathf.Abs(name.GetHashCode()) % models.Length];
+        var tints = new System.Collections.Generic.Dictionary<string, Color>
+        {
+            { "Skin", Palette.Hex("#BA8559") },
+            { "LightBlue", Palette.Hex("#C93A2B") },
+            { "LightBrown", Palette.Hex("#C93A2B") },
+            { "Green", Palette.Hex("#B83227") },
+            { "Red_Dark", Palette.Hex("#B83227") }
+        };
+        var rig = CharacterRigBuilder.SpawnRig(model, g.transform, 1.0f, tints, defaultState: "Walk", runThreshold: 5.5f);
 
         var ai = g.AddComponent<CairoHustlerAI>();
         ai.pointA = a; ai.pointB = b; ai.speed = spd; ai.scamDollars = amt; ai.scamLine = line;
@@ -1279,50 +1294,35 @@ public static class BuildCairo
     {
         var r = new GameObject("PeterReunited").transform; r.SetParent(p, false);
         r.position = new Vector3(3.8f, 0.02f, -6.0f); r.rotation = Quaternion.Euler(0f, -155f, 0f);
-        Prim(PrimitiveType.Cube, "Tee", r, new Vector3(0f, 1.02f, 0.04f), new Vector3(0.62f, 0.78f, 0.44f), mTee);
-        Prim(PrimitiveType.Cube, "OSB", r, new Vector3(0f, 1.03f, -0.17f), new Vector3(0.76f, 0.80f, 0.16f), mTieDye);
-        Prim(PrimitiveType.Cube, "OSL", r, new Vector3(-0.275f, 1.03f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
-        Prim(PrimitiveType.Cube, "OSR", r, new Vector3(0.275f, 1.03f, 0.05f), new Vector3(0.18f, 0.79f, 0.45f), mTieDye);
-        Prim(PrimitiveType.Cube, "Bag", r, new Vector3(-0.22f, 0.62f, 0.28f), new Vector3(0.32f, 0.36f, 0.12f), mBag);
-        Prim(PrimitiveType.Sphere, "Head", r, new Vector3(0f, 1.70f, 0.02f), new Vector3(0.54f, 0.54f, 0.52f), mSkin);
-        Prim(PrimitiveType.Sphere, "Goatee", r, new Vector3(0f, 1.48f, 0.23f), new Vector3(0.22f, 0.18f, 0.18f), mBeard);
-        Prim(PrimitiveType.Cube, "GL", r, new Vector3(-0.125f, 1.72f, 0.28f), new Vector3(0.18f, 0.12f, 0.04f), mBagTrim);
-        Prim(PrimitiveType.Cube, "GR", r, new Vector3(0.125f, 1.72f, 0.28f), new Vector3(0.18f, 0.12f, 0.04f), mBagTrim);
-        Prim(PrimitiveType.Sphere, "Hair", r, new Vector3(0f, 1.68f, -0.20f), new Vector3(0.56f, 0.42f, 0.30f), mHair);
-        Prim(PrimitiveType.Sphere, "Cap", r, new Vector3(0f, 1.84f, 0f), new Vector3(0.58f, 0.36f, 0.57f), mCap);
-        Prim(PrimitiveType.Cube, "Patch", r, new Vector3(0f, 1.92f, 0.27f), new Vector3(0.20f, 0.10f, 0.008f), mCapPatch);
-        Prim(PrimitiveType.Cylinder, "LegL", r, new Vector3(-0.18f, 0.37f, 0f), new Vector3(0.205f, 0.28f, 0.205f), mDenim);
-        Prim(PrimitiveType.Cylinder, "LegR", r, new Vector3(0.18f, 0.37f, 0f), new Vector3(0.205f, 0.28f, 0.205f), mDenim);
+        var tints = new System.Collections.Generic.Dictionary<string, Color>
+        {
+            { "Purple", Palette.Hex("#4A3A59") },
+            { "LightBlue", Palette.Hex("#4D7599") },
+            { "Skin", Palette.Hex("#F0C8A8") }
+        };
+        var rig = CharacterRigBuilder.SpawnRig("Casual_Hoodie", r, 1.02f, tints, periodicWave: true);
+        if (rig != null)
+            CharacterRigBuilder.DressPeterAccessories(rig, mCap, mCapPatch, mBagTrim, mLens, mBeard, mBag, mBagTrim, mCig: mWhite);
     }
 
     private static void BuildKeffiyehSeller(Transform p, Vector3 pos)
     {
         var root = new GameObject("KeffiyehSellerBoss"); root.transform.SetParent(p, false);
         root.transform.position = pos; root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-        Prim(PrimitiveType.Cylinder, "LegL", root.transform, new Vector3(-0.20f, 0.42f, 0f), new Vector3(0.24f, 0.42f, 0.24f), mJeans);
-        Prim(PrimitiveType.Cylinder, "LegR", root.transform, new Vector3(0.20f, 0.42f, 0f), new Vector3(0.24f, 0.42f, 0.24f), mJeans);
-        Prim(PrimitiveType.Cube, "Torso", root.transform, new Vector3(0f, 1.18f, 0f), new Vector3(0.76f, 0.86f, 0.46f), mIceBlue);
-        Prim(PrimitiveType.Cube, "LanyardL", root.transform, new Vector3(-0.12f, 1.28f, 0.25f), new Vector3(0.06f, 0.56f, 0.04f), mLime).transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
-        Prim(PrimitiveType.Cube, "LanyardR", root.transform, new Vector3(0.12f, 1.28f, 0.25f), new Vector3(0.06f, 0.56f, 0.04f), mLime).transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
-        Prim(PrimitiveType.Cube, "IDBadge", root.transform, new Vector3(0f, 0.96f, 0.27f), new Vector3(0.22f, 0.16f, 0.04f), mWhite);
-        Prim(PrimitiveType.Cylinder, "LeftArm", root.transform, new Vector3(-0.46f, 1.18f, 0f), new Vector3(0.18f, 0.30f, 0.18f), mIceBlue);
-        Prim(PrimitiveType.Sphere, "LeftHand", root.transform, new Vector3(-0.46f, 0.86f, 0f), new Vector3(0.16f, 0.16f, 0.16f), mSkinOlive);
-        Prim(PrimitiveType.Cube, "ToteBag", root.transform, new Vector3(-0.52f, 0.98f, 0.06f), new Vector3(0.28f, 0.56f, 0.42f), mTote);
-        Prim(PrimitiveType.Cube, "ScarfDangle", root.transform, new Vector3(-0.56f, 0.56f, 0.10f), new Vector3(0.18f, 0.46f, 0.18f), mBlack);
-        Prim(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.88f, 0f), new Vector3(0.56f, 0.56f, 0.54f), mSkinOlive);
-        Prim(PrimitiveType.Cube, "Sunglasses", root.transform, new Vector3(0f, 1.91f, 0.25f), new Vector3(0.46f, 0.15f, 0.08f), mBlack);
-        Prim(PrimitiveType.Sphere, "Cap", root.transform, new Vector3(0f, 2.04f, 0f), new Vector3(0.60f, 0.34f, 0.58f), mBlack);
-        Prim(PrimitiveType.Sphere, "WhiteBrim", root.transform, new Vector3(0f, 1.99f, 0.26f), new Vector3(0.52f, 0.065f, 0.36f), mWhite);
-        Prim(PrimitiveType.Cube, "RedPatch", root.transform, new Vector3(0f, 2.11f, 0.26f), new Vector3(0.18f, 0.10f, 0.02f), mRed);
-        var rArm = new GameObject("RightArm").transform; rArm.SetParent(root.transform, false); rArm.localPosition = new Vector3(0.48f, 1.48f, 0f);
-        rArm.localRotation = Quaternion.Euler(-52f, -12f, -20f);
-        Prim(PrimitiveType.Cylinder, "Sleeve", rArm, new Vector3(0f, -0.26f, 0f), new Vector3(0.20f, 0.28f, 0.20f), mIceBlue);
-        Prim(PrimitiveType.Sphere, "Hand", rArm, new Vector3(0f, -0.58f, 0f), new Vector3(0.18f, 0.18f, 0.18f), mSkinOlive);
-        Prim(PrimitiveType.Cylinder, "Cig", rArm, new Vector3(0f, -0.66f, 0.14f), new Vector3(0.045f, 0.12f, 0.045f), mWhite).transform.localRotation = Quaternion.Euler(78f, 0f, 0f);
-        Prim(PrimitiveType.Sphere, "Ember", rArm, new Vector3(0f, -0.68f, 0.25f), new Vector3(0.05f, 0.05f, 0.05f), mCigOrange);
+        var tints = new System.Collections.Generic.Dictionary<string, Color>
+        {
+            { "Skin", Palette.Hex("#B87E52") },
+            { "LightBrown", Palette.Hex("#CBE3F2") },
+            { "White", Palette.Hex("#365C8C") },
+            { "LightBlue", Palette.Hex("#365C8C") },
+            { "Red_Dark", Palette.Hex("#365C8C") }
+        };
+        var rig = CharacterRigBuilder.SpawnRig("Casual_2", root.transform, 1.12f, tints, periodicWave: true);
+        if (rig != null)
+            CharacterRigBuilder.DressKeffiyehBossAccessories(rig, mBlack, mWhite, mRed, mLime, mTote, mWhite, mCigOrange);
 
-        BuildSign("BossSign", root.transform, new Vector3(0f, 3.05f, 0f), "KEFFIYEH SELLER [E]\nBEST PRICE MY FRIEND!", Palette.ShadowDark, mAwningGold, new Vector3(4.8f, 1.25f, 0.24f), 180f);
-        var ring = Prim(PrimitiveType.Cylinder, "BossBeacon", root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(5.2f, 0.05f, 5.2f), mGold);
+        BuildSign("BossSign", root.transform, new Vector3(0f, 3.60f, 0f), "KEFFIYEH SELLER [E]\nBEST PRICE MY FRIEND!", Palette.ShadowDark, mAwningGold, new Vector3(4.8f, 1.25f, 0.24f), 180f);
+        var ring = Prim(PrimitiveType.Cylinder, "BossBeacon", root.transform, new Vector3(0f, 0.02f, 0f), new Vector3(5.2f, 0.01f, 5.2f), mGold);
         var cs = root.AddComponent<CairoStoryStop>();
         cs.stopKind = CairoStopKind.KeffiyehBoss; cs.promptLabel = "[E] NEGOTIATE KEFFIYEH"; cs.interactRadius = 6.5f; cs.beaconRing = ring;
     }
