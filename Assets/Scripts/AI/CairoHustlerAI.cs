@@ -4,7 +4,8 @@ namespace LostPassenger.FP
 {
     /// <summary>
     /// Roaming Cairo Bazaar street hustler ("$2 math trick! / Camel only!").
-    /// Patrols smoothly and tries to pinch $3 USD from Peter's wallet if you bump right into him!
+    /// Patrols smoothly and tries to pinch USD from Peter's wallet if you bump into him.
+    /// Responds to usable items: 2-Zilla Coin distracts him; Siri's Perfume repels him!
     /// </summary>
     public class CairoHustlerAI : MonoBehaviour
     {
@@ -17,12 +18,57 @@ namespace LostPassenger.FP
 
         private bool goingToB = true;
         private float cooldown;
+        private float distractTimer;
+        private Vector3 distractPoint;
+        private float stunTimer;
+        private Vector3 fleeDir;
+
+        public void DistractTo(Vector3 pos, float duration)
+        {
+            distractPoint = pos;
+            distractTimer = Mathf.Max(distractTimer, duration);
+            cooldown = Mathf.Max(cooldown, duration + 1f);
+        }
+
+        public void RepelFrom(Vector3 origin, float duration)
+        {
+            Vector3 away = transform.position - origin;
+            away.y = 0f;
+            fleeDir = away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward;
+            stunTimer = Mathf.Max(stunTimer, duration);
+            cooldown = Mathf.Max(cooldown, duration + 1.5f);
+        }
 
         private void Update()
         {
             if (cooldown > 0f) cooldown -= Time.deltaTime;
             var dir = CairoDirector.Instance;
             if (dir == null || !dir.IsRunning) return;
+
+            if (stunTimer > 0f)
+            {
+                stunTimer -= Time.deltaTime;
+                transform.position += fleeDir * (speed * 0.9f * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(fleeDir), Time.deltaTime * 10f);
+                return;
+            }
+
+            if (distractTimer > 0f)
+            {
+                distractTimer -= Time.deltaTime;
+                Vector3 toCoin = distractPoint - transform.position;
+                toCoin.y = 0f;
+                if (toCoin.magnitude > 0.85f)
+                {
+                    transform.position += toCoin.normalized * (speed * 1.15f * Time.deltaTime);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toCoin.normalized), Time.deltaTime * 10f);
+                }
+                else
+                {
+                    transform.Rotate(Vector3.up, 35f * Time.deltaTime);
+                }
+                return;
+            }
 
             float activeSpeed = dir.ParanoiaActive ? speed * 1.45f : speed;
             Vector3 target = goingToB ? pointB : pointA;

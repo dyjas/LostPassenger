@@ -357,24 +357,24 @@ namespace LostPassenger.FP
             switch (stop.stopKind)
             {
                 case CairoStopKind.CigShop:
-                    SetChoiceUI("HOTEL CIGARETTE SHOP",
-                        "Salesman grins: \"Special price for my Polish friend! Only $10!\"\n(Normal price is literally $2...)",
-                        "PAY $10 (GET SCAMMED)", () => { Spend(10); MarkStop(stop, "Cig"); ShowChat("SALESMAN", "*walks out laughing at you*", Palette.HazardRed); },
-                        "FLEX 2 ZILLA (-$2)", () => { Spend(2); ScamsDodged++; MarkStop(stop, "Cig"); ShowChat("CASPER", "HAHA HE KNEW WE KNEW!! saved $8!", Palette.PropTealLight); });
+                    SetChoiceUI("SUPA'S CIGARETTE SHOP",
+                        "Supa grins behind the counter: \"Special price for my Polish friend! Only $10!\"\n(Normal price is literally $2...)",
+                        "PAY $10 (+3 CIGS, SCAMMED)", () => { Spend(10); player?.GetComponent<CairoSnackInventory>()?.AddCig(3); MarkStop(stop, "Cig"); ShowChat("SUPA", "*laughs* fine take 3 fresh packs bro! [3]", Palette.HazardRed); },
+                        "FLEX 2 ZILLA (-$2, +2 CIGS)", () => { Spend(2); player?.GetComponent<CairoSnackInventory>()?.AddCig(2); ScamsDodged++; MarkStop(stop, "Cig"); ShowChat("CASPER", "HAHA HE KNEW WE KNEW!! saved $8 & got cigs [3]!", Palette.PropTealLight); });
                     break;
 
                 case CairoStopKind.PerfumeStall:
                     SetChoiceUI("EGYPTIAN PERFUME STALL",
                         "You remember Siri doesn't even like perfume...\nSuddenly enlightenment hits Peter.",
-                        "BUY FOR SIRI (-$20)", () => { Spend(20); MarkStop(stop, "Perfume"); ShowChat("PETER", "bro I have $0 left now... worth it?", Palette.HazardOrange); },
-                        "HOLD CASH (-$5)", () => { Spend(5); ScamsDodged++; MarkStop(stop, "Perfume"); ShowChat("YOU", "smartest decision of the whole Cairo trip.", Palette.PropTealLight); });
+                        "BUY FOR SIRI (-$20, +2 SPRAY)", () => { Spend(20); player?.GetComponent<CairoSnackInventory>()?.AddPerfume(2); MarkStop(stop, "Perfume"); ShowChat("PETER", "broke now, but Siri's perfume [6] repels hustlers!", Palette.HazardOrange); },
+                        "SMALL VIAL (-$5, +1 SPRAY)", () => { Spend(5); player?.GetComponent<CairoSnackInventory>()?.AddPerfume(1); ScamsDodged++; MarkStop(stop, "Perfume"); ShowChat("YOU", "smartest decision of the whole Cairo trip. [6]", Palette.PropTealLight); });
                     break;
 
                 case CairoStopKind.Restaurant:
                     SetChoiceUI("LUXURY-LOOKING RESTAURANT",
                         "Everyone ordered steaks & cocktails.\nMenu says: still water & pita are FREE!",
-                        "SPARKLING WATER (-$12)", () => { Spend(12); MarkStop(stop, "Dinner"); ShowChat("CASPER", "\"don't be ridiculous I'll buy you water\" — bro picked SPARKLING!!", Palette.HazardRed); },
-                        "FREE PITA + STILL WATER", () => { ScamsDodged++; MarkStop(stop, "Dinner"); ShowChat("WAITER", "smart tourist. free pita + still water for you!", Palette.PropTealLight); });
+                        "SPARKLING WATER (-$12, +2 H2O)", () => { Spend(12); player?.GetComponent<CairoSnackInventory>()?.AddSparklingWater(2); MarkStop(stop, "Dinner"); ShowChat("CASPER", "\"don't be ridiculous I'll buy you water\" — bro picked SPARKLING [5]!!", Palette.HazardRed); },
+                        "FREE PITA + STILL WATER (+1 H2O)", () => { player?.GetComponent<CairoSnackInventory>()?.AddSparklingWater(1); ScamsDodged++; MarkStop(stop, "Dinner"); ShowChat("WAITER", "smart tourist. free pita + water [5] for you!", Palette.PropTealLight); });
                     break;
 
                 case CairoStopKind.IceCreamParanoia:

@@ -299,22 +299,24 @@ public static class CharacterRigBuilder
         out Transform outTorso, out Transform outLL, out Transform outRL, out Transform outLA, out Transform outRA)
     {
         EnsureDirs();
-        var toon = Shader.Find("LostPassenger/Toon") ?? Shader.Find("Universal Render Pipeline/Lit");
-        Material T(string key, Color col, Texture2D tex = null, bool outline = true, Color? emission = null)
+        var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("LostPassenger/Toon");
+        Material T(string key, Color col, Texture2D tex = null, bool outline = true, Color? emission = null, float smooth = 0.28f, float metal = 0f)
         {
             string p = $"{TintMatDir}/PeterCC_{key}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
             if (m == null)
             {
-                m = new Material(toon);
+                m = new Material(lit);
                 m.name = $"PeterCC_{key}";
                 AssetDatabase.CreateAsset(m, p);
             }
+            m.shader = lit;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Color")) m.SetColor("_Color", col);
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex != null ? tex : Texture2D.whiteTexture);
             if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex != null ? tex : Texture2D.whiteTexture);
-            if (m.HasProperty("_BaseMap") && tex != null) m.SetTexture("_BaseMap", tex);
-            if (m.HasProperty("_OutlineWidth")) m.SetFloat("_OutlineWidth", outline ? 0.025f : 0f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
             if (emission.HasValue && m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emission.Value); }
             EditorUtility.SetDirty(m);
             return m;
@@ -507,17 +509,19 @@ public static class CharacterRigBuilder
         return applier;
     }
 
-    private static Material CrewMat(string key, Color col, bool outline = true)
+    private static Material CrewMat(string key, Color col, bool outline = true, float smooth = 0.25f, float metal = 0f)
     {
         EnsureDirs();
-        var toon = Shader.Find("LostPassenger/Toon") ?? Shader.Find("Universal Render Pipeline/Lit");
+        var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("LostPassenger/Toon");
         string p = $"{TintMatDir}/Crew_{key}.mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(p);
-        if (m == null) { m = new Material(toon); m.name = $"Crew_{key}"; AssetDatabase.CreateAsset(m, p); }
+        if (m == null) { m = new Material(lit); m.name = $"Crew_{key}"; AssetDatabase.CreateAsset(m, p); }
+        m.shader = lit;
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
         if (m.HasProperty("_Color")) m.SetColor("_Color", col);
-        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", Texture2D.whiteTexture);
-        if (m.HasProperty("_OutlineWidth")) m.SetFloat("_OutlineWidth", outline ? 0.025f : 0f);
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", Texture2D.whiteTexture);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
         EditorUtility.SetDirty(m);
         return m;
     }
@@ -533,176 +537,135 @@ public static class CharacterRigBuilder
     }
 
     /// <summary>
-    /// Supa — NPC selling cigarettes! Beanie, long dark hair, gold-wire shades, chevron mustache,
-    /// purple hoodie w/ white strings, open bright-blue jacket w/ black yoke & red zipper trim, chunky sneakers.
-    /// Styled identically to initial CairoChaos Peter!
+    /// Supa — rigged anatomical humanoid selling cigarettes!
+    /// Beanie, long dark hair, gold-wire tinted shades, chevron mustache,
+    /// blue jacket over purple hoodie, dark pants.
     /// </summary>
     public static GameObject BuildSupaNPC(Transform parent, string name, Vector3 localPos, float yaw)
     {
         var root = new GameObject(name).transform; root.SetParent(parent, false);
         root.localPosition = localPos; root.localRotation = Quaternion.Euler(0f, yaw, 0f);
-        var mSkin = CrewMat("SkinFair", new Color(0.94f, 0.77f, 0.62f));
-        var mHair = CrewMat("SupaHair", new Color(0.20f, 0.14f, 0.10f));
-        var mBeanie = CrewMat("SupaBeanie", new Color(0.20f, 0.21f, 0.23f));
-        var mBlue = CrewMat("SupaBlue", new Color(0.18f, 0.46f, 0.78f));
-        var mPurple = CrewMat("SupaPurple", new Color(0.46f, 0.28f, 0.56f));
-        var mBlack = CrewMat("SupaBlack", new Color(0.13f, 0.14f, 0.17f));
-        var mRed = CrewMat("SupaRedZip", new Color(0.82f, 0.19f, 0.18f), false);
-        var mGold = CrewMat("SupaGold", new Color(0.85f, 0.70f, 0.26f), false);
-        var mTint = CrewMat("SupaLens", new Color(0.75f, 0.68f, 0.46f), false);
-        var mPants = CrewMat("SupaPants", new Color(0.19f, 0.20f, 0.23f));
-        var mWhite = CrewMat("CrewWhite", Color.white, false);
+        var mHair = CrewMat("SupaHair", new Color(0.18f, 0.13f, 0.10f), smooth: 0.22f);
+        var mBeanie = CrewMat("SupaBeanie", new Color(0.18f, 0.19f, 0.22f), smooth: 0.12f);
+        var mBlack = CrewMat("SupaBlack", new Color(0.11f, 0.12f, 0.14f), smooth: 0.18f);
+        var mGold = CrewMat("SupaGold", new Color(0.90f, 0.74f, 0.28f), smooth: 0.85f, metal: 0.92f);
+        var mTint = CrewMat("SupaLens", new Color(0.76f, 0.65f, 0.34f), smooth: 0.95f, metal: 0.2f);
+        var mRed = CrewMat("SupaRedZip", new Color(0.84f, 0.18f, 0.18f), smooth: 0.35f);
 
-        var torso = new GameObject("Torso").transform; torso.SetParent(root, false); torso.localPosition = new Vector3(0f, 0.86f, 0f);
-        CrewPrim(PrimitiveType.Cube, "HoodieCore", torso, new Vector3(0f, 0.16f, 0.04f), new Vector3(0.58f, 0.76f, 0.42f), mPurple);
-        CrewPrim(PrimitiveType.Cube, "HoodBack", torso, new Vector3(0f, 0.52f, -0.22f), new Vector3(0.44f, 0.24f, 0.24f), mPurple, new Vector3(-22f, 0f, 0f));
-        CrewPrim(PrimitiveType.Cylinder, "StringL", torso, new Vector3(-0.10f, 0.36f, 0.26f), new Vector3(0.03f, 0.16f, 0.03f), mWhite);
-        CrewPrim(PrimitiveType.Cylinder, "StringR", torso, new Vector3(0.10f, 0.36f, 0.26f), new Vector3(0.03f, 0.16f, 0.03f), mWhite);
-        // Open blue jacket w/ black shoulder yoke & red zipper trim
-        CrewPrim(PrimitiveType.Cube, "JktBack", torso, new Vector3(0f, 0.17f, -0.17f), new Vector3(0.70f, 0.80f, 0.18f), mBlue);
-        CrewPrim(PrimitiveType.Cube, "JktYoke", torso, new Vector3(0f, 0.44f, -0.01f), new Vector3(0.72f, 0.22f, 0.48f), mBlack);
-        CrewPrim(PrimitiveType.Cube, "JktL", torso, new Vector3(-0.24f, 0.17f, 0.06f), new Vector3(0.22f, 0.80f, 0.46f), mBlue);
-        CrewPrim(PrimitiveType.Cube, "JktR", torso, new Vector3(0.24f, 0.17f, 0.06f), new Vector3(0.22f, 0.80f, 0.46f), mBlue);
-        CrewPrim(PrimitiveType.Cube, "ZipL", torso, new Vector3(-0.135f, 0.17f, 0.295f), new Vector3(0.028f, 0.78f, 0.02f), mRed);
-        CrewPrim(PrimitiveType.Cube, "ZipR", torso, new Vector3(0.135f, 0.17f, 0.295f), new Vector3(0.028f, 0.78f, 0.02f), mRed);
-        CrewPrim(PrimitiveType.Cylinder, "Neck", torso, new Vector3(0f, 0.58f, 0.02f), new Vector3(0.20f, 0.10f, 0.20f), mSkin);
-
-        var head = new GameObject("Head").transform; head.SetParent(torso, false); head.localPosition = new Vector3(0f, 0.64f, 0.02f);
-        CrewPrim(PrimitiveType.Sphere, "Skull", head, new Vector3(0f, 0.20f, 0f), new Vector3(0.54f, 0.54f, 0.52f), mSkin);
-        CrewPrim(PrimitiveType.Sphere, "Nose", head, new Vector3(0f, 0.18f, 0.27f), new Vector3(0.11f, 0.11f, 0.13f), mSkin);
-        // Classic chevron mustache
-        CrewPrim(PrimitiveType.Cube, "Stache", head, new Vector3(0f, 0.095f, 0.26f), new Vector3(0.22f, 0.055f, 0.06f), mHair);
-        // Gold-wire sunglasses
-        CrewPrim(PrimitiveType.Cube, "GL", head, new Vector3(-0.125f, 0.22f, 0.26f), new Vector3(0.19f, 0.12f, 0.036f), mGold);
-        CrewPrim(PrimitiveType.Cube, "GR", head, new Vector3(0.125f, 0.22f, 0.26f), new Vector3(0.19f, 0.12f, 0.036f), mGold);
-        CrewPrim(PrimitiveType.Cube, "LL", head, new Vector3(-0.125f, 0.22f, 0.274f), new Vector3(0.15f, 0.09f, 0.02f), mTint);
-        CrewPrim(PrimitiveType.Cube, "LR", head, new Vector3(0.125f, 0.22f, 0.274f), new Vector3(0.15f, 0.09f, 0.02f), mTint);
-        // Long dark hair flowing behind beanie
-        CrewPrim(PrimitiveType.Cube, "HairL", head, new Vector3(-0.26f, 0.04f, -0.06f), new Vector3(0.11f, 0.42f, 0.28f), mHair);
-        CrewPrim(PrimitiveType.Cube, "HairR", head, new Vector3(0.26f, 0.04f, -0.06f), new Vector3(0.11f, 0.42f, 0.28f), mHair);
-        CrewPrim(PrimitiveType.Cube, "HairB", head, new Vector3(0f, 0.02f, -0.22f), new Vector3(0.50f, 0.46f, 0.14f), mHair);
-        // Charcoal ribbed knit beanie
-        CrewPrim(PrimitiveType.Sphere, "BeanieDome", head, new Vector3(0f, 0.36f, -0.01f), new Vector3(0.58f, 0.46f, 0.57f), mBeanie);
-        CrewPrim(PrimitiveType.Cylinder, "BeanieCuff", head, new Vector3(0f, 0.32f, -0.01f), new Vector3(0.60f, 0.09f, 0.59f), mBlack);
-
-        foreach (float sx in new[] { -0.43f, 0.43f })
+        var tints = new Dictionary<string, Color>
         {
-            CrewPrim(PrimitiveType.Sphere, "Shoulder", torso, new Vector3(sx * 0.94f, 0.42f, 0f), new Vector3(0.23f, 0.21f, 0.23f), mBlack);
-            CrewPrim(PrimitiveType.Cylinder, "Arm", torso, new Vector3(sx, 0.16f, 0f), new Vector3(0.21f, 0.27f, 0.21f), mBlue);
-            CrewPrim(PrimitiveType.Sphere, "Hand", torso, new Vector3(sx, -0.14f, 0f), new Vector3(0.145f, 0.145f, 0.145f), mSkin);
+            { "Skin", new Color(0.94f, 0.77f, 0.62f) },
+            { "Green", new Color(0.18f, 0.46f, 0.78f) },     // bright blue jacket
+            { "LightGreen", new Color(0.46f, 0.28f, 0.56f) },// purple hoodie layer
+            { "Grey", new Color(0.19f, 0.20f, 0.23f) },      // dark charcoal pants
+            { "Black", new Color(0.11f, 0.12f, 0.15f) },
+            { "Brown", new Color(0.14f, 0.15f, 0.17f) },
+            { "Brown2", new Color(0.20f, 0.14f, 0.10f) },
+            { "Hair", new Color(0.18f, 0.13f, 0.10f) }
+        };
+        var rig = SpawnRig("Adventurer", root, 1.04f, tints, periodicWave: true, defaultState: "Idle");
+        var head = FindBone(rig, "Head");
+        var chest = FindBone(rig, "Chest");
+        if (head != null)
+        {
+            // Charcoal ribbed beanie
+            AttachBoneProp(head, PrimitiveType.Sphere, "BeanieDome", new Vector3(0f, 0.235f, -0.008f), new Vector3(0.26f, 0.17f, 0.26f), mBeanie);
+            AttachBoneProp(head, PrimitiveType.Cylinder, "BeanieCuff", new Vector3(0f, 0.195f, -0.005f), new Vector3(0.265f, 0.032f, 0.265f), mBlack);
+            // Long dark hair flowing behind beanie
+            AttachBoneProp(head, PrimitiveType.Cube, "HairBack", new Vector3(0f, 0.08f, -0.10f), new Vector3(0.22f, 0.22f, 0.07f), mHair);
+            // Gold-wire tinted sunglasses
+            AttachBoneProp(head, PrimitiveType.Cube, "GoldL", new Vector3(-0.048f, 0.140f, 0.122f), new Vector3(0.068f, 0.042f, 0.015f), mGold);
+            AttachBoneProp(head, PrimitiveType.Cube, "GoldR", new Vector3(0.048f, 0.140f, 0.122f), new Vector3(0.068f, 0.042f, 0.015f), mGold);
+            AttachBoneProp(head, PrimitiveType.Cube, "LensL", new Vector3(-0.048f, 0.140f, 0.129f), new Vector3(0.056f, 0.032f, 0.008f), mTint);
+            AttachBoneProp(head, PrimitiveType.Cube, "LensR", new Vector3(0.048f, 0.140f, 0.129f), new Vector3(0.056f, 0.032f, 0.008f), mTint);
+            // Chevron mustache
+            AttachBoneProp(head, PrimitiveType.Cube, "Stache", new Vector3(0f, 0.078f, 0.118f), new Vector3(0.085f, 0.022f, 0.026f), mHair);
         }
-        foreach (float lx in new[] { -0.18f, 0.18f })
+        if (chest != null)
         {
-            CrewPrim(PrimitiveType.Cylinder, "Leg", root, new Vector3(lx, 0.37f, 0f), new Vector3(0.21f, 0.30f, 0.21f), mPants);
-            CrewPrim(PrimitiveType.Cube, "Shoe", root, new Vector3(lx, 0.09f, 0.08f), new Vector3(0.22f, 0.12f, 0.35f), mBlack);
-            CrewPrim(PrimitiveType.Cube, "Sole", root, new Vector3(lx, 0.025f, 0.08f), new Vector3(0.23f, 0.045f, 0.36f), mWhite);
+            AttachBoneProp(chest, PrimitiveType.Cube, "RedZipL", new Vector3(-0.055f, 0.05f, 0.128f), new Vector3(0.012f, 0.28f, 0.012f), mRed);
+            AttachBoneProp(chest, PrimitiveType.Cube, "RedZipR", new Vector3(0.055f, 0.05f, 0.128f), new Vector3(0.012f, 0.28f, 0.012f), mRed);
         }
         return root.gameObject;
     }
 
     /// <summary>
-    /// Casper — standing NPC mate! Bald head, blue eyes, friendly smile, full brown beard,
-    /// olive-brown pullover hoodie w/ hood & pocket, dark charcoal pants.
+    /// Casper — rigged anatomical humanoid mate!
+    /// Smooth bald head, olive-brown hoodie w/ back hood, full brown beard & mustache, long dark charcoal pants.
     /// </summary>
     public static GameObject BuildCasperNPC(Transform parent, string name, Vector3 localPos, float yaw)
     {
         var root = new GameObject(name).transform; root.SetParent(parent, false);
         root.localPosition = localPos; root.localRotation = Quaternion.Euler(0f, yaw, 0f);
-        var mSkin = CrewMat("SkinFair", new Color(0.94f, 0.77f, 0.62f));
-        var mBeard = CrewMat("CasperBeard", new Color(0.32f, 0.22f, 0.14f));
-        var mHoodie = CrewMat("CasperOlive", new Color(0.42f, 0.37f, 0.29f));
-        var mPants = CrewMat("CasperPants", new Color(0.22f, 0.23f, 0.25f));
-        var mBlueEye = CrewMat("CasperEye", new Color(0.24f, 0.56f, 0.88f), false);
-        var mWhite = CrewMat("CrewWhite", Color.white, false);
+        var fairSkin = new Color(0.94f, 0.77f, 0.62f);
+        var mSkin = CrewMat("SkinFair", fairSkin, smooth: 0.26f);
+        var mOlive = CrewMat("CasperOlive", new Color(0.42f, 0.37f, 0.29f), smooth: 0.14f);
+        var mBeard = CrewMat("CasperBeard", new Color(0.32f, 0.22f, 0.14f), smooth: 0.15f);
 
-        var torso = new GameObject("Torso").transform; torso.SetParent(root, false); torso.localPosition = new Vector3(0f, 0.86f, 0f);
-        CrewPrim(PrimitiveType.Cube, "HoodieBody", torso, new Vector3(0f, 0.16f, 0.04f), new Vector3(0.68f, 0.78f, 0.48f), mHoodie);
-        CrewPrim(PrimitiveType.Cylinder, "Neck", torso, new Vector3(0f, 0.58f, 0.02f), new Vector3(0.22f, 0.10f, 0.22f), mSkin);
-        CrewPrim(PrimitiveType.Cube, "Pocket", torso, new Vector3(0f, -0.06f, 0.30f), new Vector3(0.46f, 0.22f, 0.06f), mHoodie);
-        CrewPrim(PrimitiveType.Sphere, "HoodBack", torso, new Vector3(0f, 0.48f, -0.24f), new Vector3(0.50f, 0.30f, 0.28f), mHoodie);
-        CrewPrim(PrimitiveType.Cylinder, "StringL", torso, new Vector3(-0.08f, 0.38f, 0.30f), new Vector3(0.025f, 0.14f, 0.025f), mHoodie);
-        CrewPrim(PrimitiveType.Cylinder, "StringR", torso, new Vector3(0.08f, 0.38f, 0.30f), new Vector3(0.025f, 0.14f, 0.025f), mHoodie);
-
-        var head = new GameObject("Head").transform; head.SetParent(torso, false); head.localPosition = new Vector3(0f, 0.64f, 0.02f);
-        CrewPrim(PrimitiveType.Sphere, "BaldSkull", head, new Vector3(0f, 0.22f, 0f), new Vector3(0.54f, 0.58f, 0.53f), mSkin);
-        CrewPrim(PrimitiveType.Sphere, "Nose", head, new Vector3(0f, 0.18f, 0.27f), new Vector3(0.11f, 0.11f, 0.13f), mSkin);
-        CrewPrim(PrimitiveType.Sphere, "EyeWL", head, new Vector3(-0.11f, 0.24f, 0.25f), new Vector3(0.09f, 0.07f, 0.04f), mWhite);
-        CrewPrim(PrimitiveType.Sphere, "EyeWR", head, new Vector3(0.11f, 0.24f, 0.25f), new Vector3(0.09f, 0.07f, 0.04f), mWhite);
-        CrewPrim(PrimitiveType.Sphere, "IrisL", head, new Vector3(-0.11f, 0.24f, 0.272f), new Vector3(0.045f, 0.045f, 0.02f), mBlueEye);
-        CrewPrim(PrimitiveType.Sphere, "IrisR", head, new Vector3(0.11f, 0.24f, 0.272f), new Vector3(0.045f, 0.045f, 0.02f), mBlueEye);
-        CrewPrim(PrimitiveType.Cube, "BrowL", head, new Vector3(-0.11f, 0.31f, 0.245f), new Vector3(0.13f, 0.036f, 0.04f), mBeard);
-        CrewPrim(PrimitiveType.Cube, "BrowR", head, new Vector3(0.11f, 0.31f, 0.245f), new Vector3(0.13f, 0.036f, 0.04f), mBeard);
-        CrewPrim(PrimitiveType.Sphere, "FullBeard", head, new Vector3(0f, 0.01f, 0.15f), new Vector3(0.46f, 0.28f, 0.34f), mBeard);
-        CrewPrim(PrimitiveType.Sphere, "Mustache", head, new Vector3(0f, 0.10f, 0.26f), new Vector3(0.24f, 0.068f, 0.08f), mBeard);
-
-        foreach (float sx in new[] { -0.44f, 0.44f })
+        var tints = new Dictionary<string, Color>
         {
-            CrewPrim(PrimitiveType.Sphere, "Shoulder", torso, new Vector3(sx * 0.94f, 0.42f, 0f), new Vector3(0.24f, 0.22f, 0.24f), mHoodie);
-            CrewPrim(PrimitiveType.Cylinder, "Arm", torso, new Vector3(sx, 0.16f, 0f), new Vector3(0.22f, 0.27f, 0.22f), mHoodie);
-            CrewPrim(PrimitiveType.Sphere, "Hand", torso, new Vector3(sx, -0.14f, 0f), new Vector3(0.15f, 0.15f, 0.15f), mSkin);
+            { "Skin", fairSkin },
+            { "Skin_Darker", new Color(0.88f, 0.70f, 0.56f) },
+            { "Hair", fairSkin },
+            { "LightBrown", new Color(0.42f, 0.37f, 0.29f) }, // olive-brown hoodie!
+            { "Red_Dark", new Color(0.38f, 0.33f, 0.26f) },
+            { "White", new Color(0.22f, 0.23f, 0.25f) },      // long dark charcoal pants!
+            { "LightBlue", new Color(0.22f, 0.23f, 0.25f) },
+            { "Eye", new Color(0.24f, 0.56f, 0.88f) }
+        };
+        var rig = SpawnRig("Casual_2", root, 1.04f, tints, periodicWave: true, defaultState: "Idle");
+        var head = FindBone(rig, "Head");
+        var chest = FindBone(rig, "Chest");
+        if (head != null)
+        {
+            AttachBoneProp(head, PrimitiveType.Sphere, "BaldDome", new Vector3(0f, 0.205f, -0.004f), new Vector3(0.245f, 0.19f, 0.245f), mSkin);
+            AttachBoneProp(head, PrimitiveType.Sphere, "FullBeard", new Vector3(0f, 0.042f, 0.088f), new Vector3(0.15f, 0.11f, 0.11f), mBeard);
+            AttachBoneProp(head, PrimitiveType.Cube, "Mustache", new Vector3(0f, 0.082f, 0.118f), new Vector3(0.086f, 0.024f, 0.028f), mBeard);
         }
-        foreach (float lx in new[] { -0.18f, 0.18f })
+        if (chest != null)
         {
-            CrewPrim(PrimitiveType.Cylinder, "Leg", root, new Vector3(lx, 0.37f, 0f), new Vector3(0.22f, 0.30f, 0.22f), mPants);
-            CrewPrim(PrimitiveType.Cube, "Shoe", root, new Vector3(lx, 0.09f, 0.08f), new Vector3(0.22f, 0.12f, 0.35f), mPants);
-            CrewPrim(PrimitiveType.Cube, "Sole", root, new Vector3(lx, 0.025f, 0.08f), new Vector3(0.23f, 0.045f, 0.36f), mWhite);
+            AttachBoneProp(chest, PrimitiveType.Sphere, "HoodBack", new Vector3(0f, 0.17f, -0.13f), new Vector3(0.24f, 0.14f, 0.13f), mOlive);
         }
         return root.gameObject;
     }
 
     /// <summary>
-    /// Mateusz (YOU!) — standing NPC in CairoChaos toon style (NO BAG!).
-    /// Long straight blonde/golden-brown parted hair, clean-shaven, black tee,
-    /// glossy black leather cargo jacket w/ silver zipper & chest flap pockets, baggy charcoal jeans.
+    /// Mateusz (YOU!) — rigged anatomical humanoid (NO BAG, NO BRIEFCASE!).
+    /// Long straight golden-blonde parted hair, clean-shaven, black tee,
+    /// glossy black leather jacket w/ silver zipper, baggy dark-grey jeans.
     /// </summary>
     public static GameObject BuildMateuszNPC(Transform parent, string name, Vector3 localPos, float yaw)
     {
         var root = new GameObject(name).transform; root.SetParent(parent, false);
         root.localPosition = localPos; root.localRotation = Quaternion.Euler(0f, yaw, 0f);
-        var mSkin = CrewMat("SkinFair", new Color(0.94f, 0.77f, 0.62f));
-        var mBlonde = CrewMat("MateuszHair", new Color(0.66f, 0.50f, 0.30f));
-        var mLeather = CrewMat("MateuszLeather", new Color(0.09f, 0.09f, 0.11f));
-        var mTee = CrewMat("MateuszTee", new Color(0.12f, 0.12f, 0.14f));
-        var mJeans = CrewMat("MateuszJeans", new Color(0.23f, 0.24f, 0.27f));
-        var mZip = CrewMat("MateuszZip", new Color(0.82f, 0.84f, 0.88f), false);
-        var mEye = CrewMat("MateuszEye", new Color(0.22f, 0.20f, 0.18f), false);
+        var mBlonde = CrewMat("MateuszHair", new Color(0.68f, 0.52f, 0.30f), smooth: 0.38f);
+        var mZip = CrewMat("MateuszZip", new Color(0.86f, 0.88f, 0.92f), smooth: 0.9f, metal: 0.95f);
 
-        var torso = new GameObject("Torso").transform; torso.SetParent(root, false); torso.localPosition = new Vector3(0f, 0.88f, 0f);
-        CrewPrim(PrimitiveType.Cube, "TeeCore", torso, new Vector3(0f, 0.16f, 0.04f), new Vector3(0.56f, 0.78f, 0.40f), mTee);
-        // Oversized open black leather cargo jacket w/ chest flap pockets & silver zipper!
-        CrewPrim(PrimitiveType.Cube, "LthBack", torso, new Vector3(0f, 0.18f, -0.17f), new Vector3(0.68f, 0.80f, 0.18f), mLeather);
-        CrewPrim(PrimitiveType.Cube, "LthL", torso, new Vector3(-0.24f, 0.18f, 0.05f), new Vector3(0.20f, 0.80f, 0.46f), mLeather);
-        CrewPrim(PrimitiveType.Cube, "LthR", torso, new Vector3(0.24f, 0.18f, 0.05f), new Vector3(0.20f, 0.80f, 0.46f), mLeather);
-        CrewPrim(PrimitiveType.Cube, "PocketL", torso, new Vector3(-0.24f, 0.18f, 0.29f), new Vector3(0.16f, 0.20f, 0.05f), mLeather);
-        CrewPrim(PrimitiveType.Cube, "PocketR", torso, new Vector3(0.24f, 0.18f, 0.29f), new Vector3(0.16f, 0.20f, 0.05f), mLeather);
-        CrewPrim(PrimitiveType.Cube, "ZipL", torso, new Vector3(-0.14f, 0.18f, 0.285f), new Vector3(0.025f, 0.76f, 0.02f), mZip);
-        CrewPrim(PrimitiveType.Cube, "ZipR", torso, new Vector3(0.14f, 0.18f, 0.285f), new Vector3(0.025f, 0.76f, 0.02f), mZip);
-        CrewPrim(PrimitiveType.Cylinder, "Neck", torso, new Vector3(0f, 0.59f, 0.02f), new Vector3(0.19f, 0.10f, 0.19f), mSkin);
-
-        var head = new GameObject("Head").transform; head.SetParent(torso, false); head.localPosition = new Vector3(0f, 0.65f, 0.02f);
-        CrewPrim(PrimitiveType.Sphere, "Skull", head, new Vector3(0f, 0.20f, 0f), new Vector3(0.50f, 0.54f, 0.48f), mSkin);
-        CrewPrim(PrimitiveType.Sphere, "Nose", head, new Vector3(0f, 0.18f, 0.25f), new Vector3(0.09f, 0.10f, 0.11f), mSkin);
-        CrewPrim(PrimitiveType.Sphere, "EyeL", head, new Vector3(-0.10f, 0.23f, 0.235f), new Vector3(0.05f, 0.05f, 0.03f), mEye);
-        CrewPrim(PrimitiveType.Sphere, "EyeR", head, new Vector3(0.10f, 0.23f, 0.235f), new Vector3(0.05f, 0.05f, 0.03f), mEye);
-        CrewPrim(PrimitiveType.Cube, "BrowL", head, new Vector3(-0.10f, 0.29f, 0.225f), new Vector3(0.12f, 0.028f, 0.03f), mBlonde);
-        CrewPrim(PrimitiveType.Cube, "BrowR", head, new Vector3(0.10f, 0.29f, 0.225f), new Vector3(0.12f, 0.028f, 0.03f), mBlonde);
-        // Long straight golden-blonde hair parted down middle flowing past shoulders!
-        CrewPrim(PrimitiveType.Sphere, "HairTop", head, new Vector3(0f, 0.34f, -0.02f), new Vector3(0.54f, 0.30f, 0.52f), mBlonde);
-        CrewPrim(PrimitiveType.Cube, "HairSideL", head, new Vector3(-0.25f, -0.02f, -0.02f), new Vector3(0.12f, 0.66f, 0.32f), mBlonde);
-        CrewPrim(PrimitiveType.Cube, "HairSideR", head, new Vector3(0.25f, -0.02f, -0.02f), new Vector3(0.12f, 0.66f, 0.32f), mBlonde);
-        CrewPrim(PrimitiveType.Cube, "HairBack", head, new Vector3(0f, -0.04f, -0.22f), new Vector3(0.52f, 0.72f, 0.14f), mBlonde);
-
-        foreach (float sx in new[] { -0.43f, 0.43f })
+        var tints = new Dictionary<string, Color>
         {
-            CrewPrim(PrimitiveType.Sphere, "Shoulder", torso, new Vector3(sx * 0.94f, 0.42f, 0f), new Vector3(0.23f, 0.21f, 0.23f), mLeather);
-            CrewPrim(PrimitiveType.Cylinder, "Arm", torso, new Vector3(sx, 0.16f, 0f), new Vector3(0.21f, 0.27f, 0.21f), mLeather);
-            CrewPrim(PrimitiveType.Sphere, "Hand", torso, new Vector3(sx, -0.14f, 0f), new Vector3(0.145f, 0.145f, 0.145f), mSkin);
+            { "Skin", new Color(0.94f, 0.77f, 0.62f) },
+            { "Skin_Darker", new Color(0.88f, 0.70f, 0.56f) },
+            { "Hair", new Color(0.68f, 0.52f, 0.30f) },
+            { "Eyebrows", new Color(0.56f, 0.42f, 0.24f) },
+            { "LightBrown", new Color(0.08f, 0.08f, 0.10f) }, // glossy black leather jacket!
+            { "Red_Dark", new Color(0.11f, 0.11f, 0.14f) },   // black tee
+            { "White", new Color(0.24f, 0.25f, 0.28f) },      // baggy dark-grey jeans
+            { "LightBlue", new Color(0.24f, 0.25f, 0.28f) }
+        };
+        var rig = SpawnRig("Casual_2", root, 1.04f, tints, periodicWave: true, defaultState: "Idle");
+        var head = FindBone(rig, "Head");
+        var chest = FindBone(rig, "Chest");
+        if (head != null)
+        {
+            AttachBoneProp(head, PrimitiveType.Sphere, "HairCrown", new Vector3(0f, 0.21f, -0.01f), new Vector3(0.245f, 0.15f, 0.24f), mBlonde);
+            AttachBoneProp(head, PrimitiveType.Cube, "HairSideL", new Vector3(-0.108f, 0.07f, -0.02f), new Vector3(0.055f, 0.26f, 0.14f), mBlonde);
+            AttachBoneProp(head, PrimitiveType.Cube, "HairSideR", new Vector3(0.108f, 0.07f, -0.02f), new Vector3(0.055f, 0.26f, 0.14f), mBlonde);
+            AttachBoneProp(head, PrimitiveType.Cube, "HairBack", new Vector3(0f, 0.05f, -0.105f), new Vector3(0.23f, 0.30f, 0.065f), mBlonde);
         }
-        // Baggy dark-grey wide-leg jeans + black sneakers (NO BAG!)
-        foreach (float lx in new[] { -0.18f, 0.18f })
+        if (chest != null)
         {
-            CrewPrim(PrimitiveType.Cylinder, "Leg", root, new Vector3(lx, 0.39f, 0f), new Vector3(0.26f, 0.32f, 0.26f), mJeans);
-            CrewPrim(PrimitiveType.Cube, "Shoe", root, new Vector3(lx, 0.08f, 0.08f), new Vector3(0.23f, 0.12f, 0.35f), mLeather);
+            AttachBoneProp(chest, PrimitiveType.Cube, "ZipL", new Vector3(-0.048f, 0.05f, 0.125f), new Vector3(0.010f, 0.28f, 0.010f), mZip);
+            AttachBoneProp(chest, PrimitiveType.Cube, "ZipR", new Vector3(0.048f, 0.05f, 0.125f), new Vector3(0.010f, 0.28f, 0.010f), mZip);
         }
         return root.gameObject;
     }

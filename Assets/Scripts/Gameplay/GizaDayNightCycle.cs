@@ -69,17 +69,26 @@ namespace LostPassenger.FP
                 sunLight.transform.rotation = Quaternion.Euler(sunPitch, -38f + timeOfDay * 65f, 0f);
             }
 
-            Color skyCol = Color.Lerp(Color.Lerp(Palette.Hex("#99C9FF"), Palette.Hex("#FF9C66"), sunsetBlend), Palette.Hex("#1A2642"), nightBlend);
-            Color eqCol = Color.Lerp(Color.Lerp(Palette.Hex("#F7D49A"), Palette.Hex("#E37652"), sunsetBlend), Palette.Hex("#202940"), nightBlend);
+            Color skyCol = Color.Lerp(Color.Lerp(Palette.Hex("#8FC3F5"), Palette.Hex("#F5A66E"), sunsetBlend), Palette.Hex("#1A2642"), nightBlend);
+            Color eqCol = Color.Lerp(Color.Lerp(Palette.Hex("#E8D6B8"), Palette.Hex("#D9825A"), sunsetBlend), Palette.Hex("#202940"), nightBlend);
             RenderSettings.ambientSkyColor = skyCol;
             RenderSettings.ambientEquatorColor = eqCol;
-            RenderSettings.fogColor = Color.Lerp(Color.Lerp(Palette.Hex("#EDD09E"), Palette.Hex("#D9855D"), sunsetBlend), Palette.Hex("#1A2238"), nightBlend);
+            RenderSettings.fogColor = Color.Lerp(Color.Lerp(Palette.Hex("#E5D1B4"), Palette.Hex("#C9835D"), sunsetBlend), Palette.Hex("#141B2D"), nightBlend);
+
+            if (RenderSettings.skybox != null && RenderSettings.skybox.HasProperty("_Exposure"))
+            {
+                RenderSettings.skybox.SetFloat("_Exposure", Mathf.Lerp(Mathf.Lerp(1.08f, 0.90f, sunsetBlend), 0.16f, nightBlend));
+                if (RenderSettings.skybox.HasProperty("_AtmosphereThickness"))
+                    RenderSettings.skybox.SetFloat("_AtmosphereThickness", Mathf.Lerp(0.82f, 1.85f, sunsetBlend * (1f - nightBlend)));
+                if (RenderSettings.skybox.HasProperty("_SkyTint"))
+                    RenderSettings.skybox.SetColor("_SkyTint", Color.Lerp(Color.Lerp(new Color(0.40f, 0.62f, 0.95f), new Color(0.78f, 0.48f, 0.34f), sunsetBlend), new Color(0.08f, 0.12f, 0.24f), nightBlend));
+            }
 
             if (eveningLights != null)
             {
-                float lampPow = Mathf.Lerp(0.4f, 1.9f, Mathf.Max(sunsetBlend * 0.7f, nightBlend));
+                float lampPow = Mathf.Lerp(0.5f, 2.2f, Mathf.Max(sunsetBlend * 0.7f, nightBlend));
                 foreach (var l in eveningLights)
-                    if (l != null) l.intensity = 6.2f * lampPow;
+                    if (l != null) l.intensity = 9.0f * lampPow;
             }
         }
     }

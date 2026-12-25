@@ -36,7 +36,15 @@ public static class BuildMainMenu
 
         var volGo = new GameObject("Global Volume");
         var vol = volGo.AddComponent<Volume>(); vol.isGlobal = true;
-        vol.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/LostPassengerVolume.asset");
+        vol.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/GizaRealisticVolume.asset");
+
+        var sky = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MatCairo_SkyProcedural.mat");
+        if (sky != null)
+        {
+            RenderSettings.skybox = sky;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            DynamicGI.UpdateEnvironment();
+        }
 
         var camGo = new GameObject("Main Camera");
         camGo.tag = "MainCamera";
@@ -56,8 +64,9 @@ public static class BuildMainMenu
         // Sleek tiled studio floor + glowing rim backlight!
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
         floor.transform.position = new Vector3(0f, -0.1f, 0f);
-        floor.transform.localScale = new Vector3(4f, 1f, 4f);
-        floor.GetComponent<Renderer>().sharedMaterial = Load("FloorTile");
+        floor.transform.localScale = new Vector3(5f, 1f, 5f);
+        var flMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MatCairo_MarbleWhite.mat");
+        floor.GetComponent<Renderer>().sharedMaterial = flMat != null ? flMat : Load("FloorTile");
 
         var rimGo = new GameObject("StudioRimLight");
         rimGo.transform.position = new Vector3(2.8f, 3.2f, 2.8f);

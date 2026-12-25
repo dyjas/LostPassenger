@@ -100,22 +100,61 @@ public static class BuildCairoV2
         return "Built HUGE 520m x 520m MULTI-STREET GIZA OPEN WORLD (6 streets, 11 walk-in stores w/ clerks, Minimap, Pawn Drop-Off, GrabbableLoot, Patience HUD, Asset Store buildings/camel/taxi, 3-skin CairoChaos Peter) at " + ScenePath;
     }
 
-    private static Material Toon(string name, Color col, bool outline = true, float ow = 0.02f, Color? emission = null, Texture2D tex = null, Vector2? tiling = null)
+    private static Material PBR(string name, Color col, string pbrBase = null, Vector2? tiling = null, float smooth = 0.22f, float metal = 0f, float bumpScale = 1.0f, Color? emission = null)
     {
         if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder("Assets", "Materials");
         string path = $"{MatDir}/MatCairo_{name}.mat";
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-        var sh = Shader.Find("LostPassenger/ComicToon") ?? Shader.Find("Universal Render Pipeline/Lit");
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
         if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
         mat.shader = sh;
-        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
-        if (mat.HasProperty("_MainTex"))
+        mat.SetColor("_BaseColor", col);
+        mat.SetFloat("_Smoothness", smooth);
+        mat.SetFloat("_Metallic", metal);
+        if (!string.IsNullOrEmpty(pbrBase))
         {
-            mat.SetTexture("_MainTex", tex != null ? tex : Texture2D.whiteTexture);
-            if (tiling.HasValue) mat.SetTextureScale("_MainTex", tiling.Value);
+            var alb = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Textures/PBR/{pbrBase}.png");
+            var nrm = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Textures/PBR/{pbrBase}_nrm.png");
+            mat.SetTexture("_BaseMap", alb != null ? alb : Texture2D.whiteTexture);
+            if (tiling.HasValue) mat.SetTextureScale("_BaseMap", tiling.Value);
+            if (nrm != null)
+            {
+                mat.SetTexture("_BumpMap", nrm);
+                mat.SetFloat("_BumpScale", bumpScale);
+                if (tiling.HasValue) mat.SetTextureScale("_BumpMap", tiling.Value);
+                mat.EnableKeyword("_NORMALMAP");
+            }
         }
-        if (mat.HasProperty("_OutlineWidth")) mat.SetFloat("_OutlineWidth", outline ? ow : 0f);
-        if (emission.HasValue && mat.HasProperty("_EmissionColor")) { mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor", emission.Value); }
+        else
+        {
+            mat.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            mat.DisableKeyword("_NORMALMAP");
+        }
+        if (emission.HasValue)
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", emission.Value);
+        }
+        else mat.DisableKeyword("_EMISSION");
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static Material Toon(string name, Color col, bool outline = true, float ow = 0.02f, Color? emission = null, Texture2D tex = null, Vector2? tiling = null)
+    {
+        // Route all Cairo materials through true URP/Lit PBR for photorealistic lighting & shadows!
+        string path = $"{MatDir}/MatCairo_{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = sh;
+        mat.SetColor("_BaseColor", col);
+        mat.SetTexture("_BaseMap", tex != null ? tex : Texture2D.whiteTexture);
+        if (tiling.HasValue) mat.SetTextureScale("_BaseMap", tiling.Value);
+        mat.SetFloat("_Smoothness", 0.28f);
+        mat.SetFloat("_Metallic", 0f);
+        if (emission.HasValue) { mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor", emission.Value); }
+        else mat.DisableKeyword("_EMISSION");
         EditorUtility.SetDirty(mat);
         return mat;
     }
@@ -142,13 +181,13 @@ public static class BuildCairoV2
         var tLaysR = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_LaysBagRed.png");
         laysBagMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Data/LaysBagMesh.asset");
 
-        mSand = Toon("Sand", Palette.Hex("#DCBA82"), false);
-        mSandDark = Toon("SandDark", Palette.Hex("#C59E65"), false);
-        mRoadMain = Toon("RoadMain", Palette.Hex("#3E3832"), false);
-        mRoadSide = Toon("RoadSide", Palette.Hex("#584E43"), false);
-        mStone = Toon("Stone", Palette.Hex("#BA9360"), true, 0.018f);
-        mPyramid = Toon("Pyramid", Palette.Hex("#CFA05A"), true, 0.025f);
-        mPlazaTile = Toon("PlazaTile", Palette.Hex("#D9CBB2"), false);
+        mSand = PBR("Sand", new Color(1f, 0.96f, 0.90f), "pbr_sand", new Vector2(46f, 46f), smooth: 0.08f, bumpScale: 1.15f);
+        mSandDark = PBR("SandDark", new Color(0.86f, 0.80f, 0.72f), "pbr_sand", new Vector2(22f, 22f), smooth: 0.06f, bumpScale: 1.1f);
+        mRoadMain = PBR("RoadMain", new Color(0.95f, 0.93f, 0.90f), "pbr_asphalt", new Vector2(2f, 16f), smooth: 0.16f, bumpScale: 1.25f);
+        mRoadSide = PBR("RoadSide", new Color(0.92f, 0.88f, 0.82f), "pbr_asphalt", new Vector2(12f, 2f), smooth: 0.14f, bumpScale: 1.15f);
+        mStone = PBR("Stone", new Color(0.96f, 0.90f, 0.82f), "pbr_plaster", new Vector2(6f, 2f), smooth: 0.12f, bumpScale: 1.1f);
+        mPyramid = PBR("Pyramid", Color.white, "pbr_pyramid", new Vector2(6f, 2f), smooth: 0.09f, bumpScale: 1.35f);
+        mPlazaTile = PBR("PlazaTile", Color.white, "pbr_tile", new Vector2(4f, 4f), smooth: 0.34f, bumpScale: 0.9f);
         mAwningRed = Toon("AwningRed", Palette.Hex("#C63D2F"), true, 0.02f);
         mAwningTeal = Toon("AwningTeal", Palette.Hex("#1E8E8E"), true, 0.02f);
         mAwningPurple = Toon("AwningPurple", Palette.Hex("#7D44A8"), true, 0.02f);
@@ -183,15 +222,15 @@ public static class BuildCairoV2
         mLens = Toon("Lens", Palette.Hex("#AED9F5"), false);
         mOrange = Toon("Orange", Palette.Hex("#EB8A30"));
         mBlue = Toon("Blue", Palette.Hex("#2F7AD6"));
-        mHotelWall = Toon("HotelWall", Palette.Hex("#D2B690"), false);
-        mCarpet = Toon("Carpet", Palette.Hex("#9E2A2B"), false);
-        mWood = Toon("Wood", Palette.Hex("#9E744B"), false, tex: tWood);
-        mGlass = Lit("Glass", new Color(0.76f, 0.90f, 0.98f, 0.45f), smooth: 0.9f);
-        mCamelTan = Toon("CamelTan", Palette.Hex("#C9965B"), true, 0.018f);
-        mBrick = Toon("Brick", Palette.Hex("#A85B3E"), false);
-        mConcrete = Toon("Concrete", Palette.Hex("#8E8A82"), false);
-        mMarbleWhite = Lit("MarbleWhite", Palette.Hex("#F4F1EA"), smooth: 0.82f);
-        mPalaceGold = Lit("PalaceGold", Palette.Hex("#E3B23C"), smooth: 0.78f);
+        mHotelWall = PBR("HotelWall", new Color(0.98f, 0.93f, 0.86f), "pbr_plaster", new Vector2(3f, 1.5f), smooth: 0.16f, bumpScale: 1.0f);
+        mCarpet = PBR("Carpet", Color.white, "pbr_carpet", new Vector2(2f, 8f), smooth: 0.08f, bumpScale: 0.75f);
+        mWood = PBR("Wood", Color.white, "pbr_wood", new Vector2(2f, 2f), smooth: 0.42f, bumpScale: 0.9f);
+        mGlass = Lit("Glass", new Color(0.76f, 0.90f, 0.98f, 0.45f), smooth: 0.94f);
+        mCamelTan = PBR("CamelTan", Palette.Hex("#B88952"), null, null, smooth: 0.14f);
+        mBrick = PBR("Brick", Palette.Hex("#A85B3E"), "pbr_plaster", new Vector2(4f, 2f), smooth: 0.12f, bumpScale: 1.2f);
+        mConcrete = PBR("Concrete", Palette.Hex("#8E8A82"), "pbr_asphalt", new Vector2(3f, 3f), smooth: 0.15f, bumpScale: 0.8f);
+        mMarbleWhite = PBR("MarbleWhite", Color.white, "pbr_marble", new Vector2(4f, 4f), smooth: 0.88f, metal: 0.04f, bumpScale: 0.25f);
+        mPalaceGold = PBR("PalaceGold", Palette.Hex("#E6B84C"), null, null, smooth: 0.86f, metal: 0.92f);
         mRustDrum = Toon("RustDrum", Palette.Hex("#7D422A"), true, 0.02f);
         mSchGlass = Lit("SchGlass", Palette.Hex("#E8AE20"), smooth: 0.92f);
         mSchLabel = Lit("SchLabel", Color.white, tSch, 0.35f);
@@ -216,20 +255,41 @@ public static class BuildCairoV2
         var sun = new GameObject("EgyptianSun");
         var l = sun.AddComponent<Light>();
         l.type = LightType.Directional;
-        l.color = Palette.Hex("#FFF0CF");
-        l.intensity = 2.0f;
+        l.color = Palette.Hex("#FFE9BF");
+        l.intensity = 2.35f;
         l.shadows = LightShadows.Soft;
-        sun.transform.rotation = Quaternion.Euler(42f, -38f, 0f);
+        l.shadowStrength = 0.88f;
+        l.shadowBias = 0.04f;
+        l.shadowNormalBias = 0.35f;
+        sun.transform.rotation = Quaternion.Euler(34f, -38f, 0f);
         RenderSettings.sun = l;
+
+        var sky = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/MatCairo_SkyProcedural.mat");
+        if (sky != null)
+        {
+            sky.SetFloat("_AtmosphereThickness", 0.82f);
+            sky.SetColor("_SkyTint", new Color(0.40f, 0.62f, 0.95f));
+            sky.SetFloat("_Exposure", 1.08f);
+            EditorUtility.SetDirty(sky);
+            RenderSettings.skybox = sky;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            RenderSettings.reflectionIntensity = 1.0f;
+            DynamicGI.UpdateEnvironment();
+        }
+
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = Palette.Hex("#9CC4E8");
+        RenderSettings.ambientSkyColor = Palette.Hex("#8EBBE6");
         RenderSettings.ambientEquatorColor = Palette.Hex("#E6CFA8");
         RenderSettings.ambientGroundColor = Palette.Hex("#7D6344");
         RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogStartDistance = 95f;
-        RenderSettings.fogEndDistance = 320f;
-        RenderSettings.fogColor = Palette.Hex("#E7CEA0");
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = 0.0036f;
+        RenderSettings.fogColor = Palette.Hex("#E2C69C");
+
+        var volGo = new GameObject("GizaGlobalVolume");
+        var vol = volGo.AddComponent<Volume>();
+        vol.isGlobal = true;
+        vol.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/GizaRealisticVolume.asset");
     }
 
     private static GameObject Prim(PrimitiveType t, string name, Transform p, Vector3 pos, Vector3 scale, Material mat, bool collider = false)
@@ -494,6 +554,7 @@ public static class BuildCairoV2
             "SUPA'S CIGS [E]\n$10 SCAM? (2 ZILLA!)", "Casual_2", Palette.Hex("#C24A2E"), addKeffiyeh: false,
             CairoStopKind.CigShop, "[E] SUPA'S CIG SHOP ($10 SCAM?)", skipDefaultClerk: true);
         CharacterRigBuilder.BuildSupaNPC(cigShop.transform, "Clerk_Supa_CigShop", new Vector3(0f, 0.08f, 2.8f), 180f);
+        AddLamp(cigShop.transform, new Vector3(0f, 2.6f, 0.4f), Palette.Hex("#FFF2D8"), 16f, 20f);
 
         // 2. PERFUMES FOR SIRI facing North onto Market Cross Rd (34, 0, 48)
         BuildWalkInStore(blk, "PerfumeShop", new Vector3(34f, 0f, 48f), 180f, 12f, 10f, mAwningPurple,
@@ -929,9 +990,9 @@ public static class BuildCairoV2
         var go = new GameObject("FPPlayer_Cairo"); go.transform.position = new Vector3(0f, 0.15f, -50f);
         var cc = go.AddComponent<CharacterController>(); cc.height = 1.85f; cc.radius = 0.42f; cc.center = new Vector3(0f, 0.92f, 0f);
         var camGo = new GameObject("Main Camera"); camGo.tag = "MainCamera"; camGo.transform.SetParent(go.transform, false); camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
-        cam = camGo.AddComponent<Camera>(); cam.nearClipPlane = 0.08f; cam.farClipPlane = 450f; cam.fieldOfView = 70f;
+        cam = camGo.AddComponent<Camera>(); cam.nearClipPlane = 0.08f; cam.farClipPlane = 500f; cam.fieldOfView = 68f;
         camGo.AddComponent<AudioListener>();
-        var uac = camGo.AddComponent<UniversalAdditionalCameraData>(); uac.renderPostProcessing = false;
+        var uac = camGo.AddComponent<UniversalAdditionalCameraData>(); uac.renderPostProcessing = true;
 
         fp = go.AddComponent<FPPlayerController>(); fp.playerCamera = cam; fp.walkSpeed = 7.8f; fp.sprintSpeed = 13.0f; fp.jumpVelocity = 7.6f;
 
@@ -943,7 +1004,49 @@ public static class BuildCairoV2
         laysVM.transform.localPosition = new Vector3(0.42f, -0.30f, 0.72f); laysVM.transform.localRotation = Quaternion.Euler(-8f, -18f, 10f);
         BuildLaysBag(laysVM.transform, "Bag", Vector3.zero, paprika: false, scale: 1.05f); laysVM.SetActive(false);
 
-        var inv = go.AddComponent<CairoSnackInventory>(); inv.schweppesViewmodel = schVM; inv.laysViewmodel = laysVM;
+        // [3] Cigarette & Brass Lighter (sleek realistic proportions)
+        var cigVM = new GameObject("VM_Cig"); cigVM.transform.SetParent(camGo.transform, false);
+        cigVM.transform.localPosition = new Vector3(0.30f, -0.22f, 0.56f); cigVM.transform.localRotation = Quaternion.Euler(68f, -22f, 8f);
+        cigVM.transform.localScale = Vector3.one * 0.72f;
+        Prim(PrimitiveType.Cylinder, "Filter", cigVM.transform, new Vector3(0f, -0.09f, 0f), new Vector3(0.028f, 0.042f, 0.028f), mOrange);
+        Prim(PrimitiveType.Cylinder, "Paper", cigVM.transform, new Vector3(0f, 0.03f, 0f), new Vector3(0.026f, 0.09f, 0.026f), mWhite);
+        Prim(PrimitiveType.Sphere, "Ember", cigVM.transform, new Vector3(0f, 0.13f, 0f), new Vector3(0.030f, 0.030f, 0.030f), mCigOrange);
+        Prim(PrimitiveType.Cube, "Lighter", cigVM.transform, new Vector3(0.11f, -0.02f, 0.03f), new Vector3(0.052f, 0.105f, 0.024f), mPalaceGold);
+        cigVM.SetActive(false);
+
+        // [4] 2 Zilla Coin (polished Polish 2 złoty decoy!)
+        var coinVM = new GameObject("VM_2Zilla"); coinVM.transform.SetParent(camGo.transform, false);
+        coinVM.transform.localPosition = new Vector3(0.34f, -0.24f, 0.58f); coinVM.transform.localRotation = Quaternion.Euler(65f, -18f, 12f);
+        Prim(PrimitiveType.Cylinder, "OuterRing", coinVM.transform, Vector3.zero, new Vector3(0.16f, 0.018f, 0.16f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "InnerCore", coinVM.transform, Vector3.zero, new Vector3(0.105f, 0.022f, 0.105f), PBR("CoinSilver", new Color(0.86f, 0.88f, 0.92f), null, null, 0.92f, 0.96f));
+        coinVM.SetActive(false);
+
+        // [5] Sparkling Water bottle
+        var waterVM = new GameObject("VM_Water"); waterVM.transform.SetParent(camGo.transform, false);
+        waterVM.transform.localPosition = new Vector3(0.40f, -0.34f, 0.70f); waterVM.transform.localRotation = Quaternion.Euler(-8f, -12f, 8f);
+        var mWatGlass = PBR("SparklingGlass", new Color(0.55f, 0.84f, 0.98f), null, null, 0.95f, 0.12f);
+        Prim(PrimitiveType.Cylinder, "Body", waterVM.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.12f, 0.16f, 0.12f), mWatGlass);
+        Prim(PrimitiveType.Cylinder, "Label", waterVM.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.125f, 0.06f, 0.125f), mWhite);
+        Prim(PrimitiveType.Cylinder, "Neck", waterVM.transform, new Vector3(0f, 0.32f, 0f), new Vector3(0.06f, 0.06f, 0.06f), mWatGlass);
+        Prim(PrimitiveType.Cylinder, "Cap", waterVM.transform, new Vector3(0f, 0.39f, 0f), new Vector3(0.055f, 0.025f, 0.055f), mBlue);
+        waterVM.SetActive(false);
+
+        // [6] Siri's Perfume bottle (luxury gold-trimmed crystal flacon!)
+        var perfVM = new GameObject("VM_Perfume"); perfVM.transform.SetParent(camGo.transform, false);
+        perfVM.transform.localPosition = new Vector3(0.34f, -0.28f, 0.62f); perfVM.transform.localRotation = Quaternion.Euler(-4f, -14f, 6f);
+        var mPerfGlass = PBR("PerfumeGlass", new Color(0.84f, 0.60f, 0.94f), null, null, 0.96f, 0.25f);
+        Prim(PrimitiveType.Cylinder, "BaseGold", perfVM.transform, new Vector3(0f, 0.00f, 0f), new Vector3(0.135f, 0.015f, 0.135f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "Flacon", perfVM.transform, new Vector3(0f, 0.085f, 0f), new Vector3(0.125f, 0.085f, 0.125f), mPerfGlass);
+        Prim(PrimitiveType.Cylinder, "LabelBand", perfVM.transform, new Vector3(0f, 0.085f, 0f), new Vector3(0.129f, 0.028f, 0.129f), mWhite);
+        Prim(PrimitiveType.Cylinder, "Shoulder", perfVM.transform, new Vector3(0f, 0.175f, 0f), new Vector3(0.075f, 0.02f, 0.075f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "Nozzle", perfVM.transform, new Vector3(0f, 0.215f, 0f), new Vector3(0.040f, 0.028f, 0.040f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "Cap", perfVM.transform, new Vector3(0f, 0.265f, 0f), new Vector3(0.056f, 0.028f, 0.056f), mBlack);
+        perfVM.SetActive(false);
+
+        var inv = go.AddComponent<CairoSnackInventory>();
+        inv.schweppesViewmodel = schVM; inv.laysViewmodel = laysVM;
+        inv.cigViewmodel = cigVM; inv.coinViewmodel = coinVM;
+        inv.waterViewmodel = waterVM; inv.perfumeViewmodel = perfVM;
         return go;
     }
 
@@ -1032,12 +1135,18 @@ public static class BuildCairoV2
         dir.promptPillText = UIText("PT", pp, "", 17f, Palette.AccentGold); dir.promptPillText.rectTransform.anchorMin = Vector2.zero; dir.promptPillText.rectTransform.anchorMax = Vector2.one; dir.promptPillText.rectTransform.sizeDelta = Vector2.zero;
         pp.gameObject.SetActive(false); dir.promptPill = pp.gameObject;
 
-        var bot = UIPanel("BottomBar", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(940f, 34f), new Color(0.08f, 0.11f, 0.16f, 0.80f));
-        var bt = UIText("BT", bot, "WASD: WALK • E: INTERACT • G: GRAB/DROP LOOT • F: SHOVE (RAGDOLL) • P: PETER SKIN • TAB: MAP • 1-2: SNACKS • 4: CAM • T: TIME", 11.2f, Color.white);
+        var itemBar = UIPanel("ItemBelt", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(1040f, 32f), new Color(0.06f, 0.08f, 0.12f, 0.86f));
+        var itemTxt = UIText("IT", itemBar, "", 12.2f, Color.white);
+        itemTxt.rectTransform.anchorMin = Vector2.zero; itemTxt.rectTransform.anchorMax = Vector2.one; itemTxt.rectTransform.sizeDelta = Vector2.zero;
+        var inv = playerGo.GetComponent<CairoSnackInventory>();
+        if (inv != null) inv.snackHudText = itemTxt;
+
+        var bot = UIPanel("BottomBar", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(960f, 30f), new Color(0.08f, 0.11f, 0.16f, 0.78f));
+        var bt = UIText("BT", bot, "WASD: WALK • E: INTERACT • 1-6: USABLE ITEMS • LMB: USE • G: GRAB/DROP LOOT • F: SHOVE • P: PETER SKIN • TAB: MAP • C: CAM • T: TIME", 10.6f, Color.white);
         bt.rectTransform.anchorMin = Vector2.zero; bt.rectTransform.anchorMax = Vector2.one; bt.rectTransform.sizeDelta = Vector2.zero;
 
-        // Chat Toast
-        var ch = UIPanel("ChatBubble", hud, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(220f, 84f), new Vector2(400f, 70f), new Color(0.08f, 0.11f, 0.16f, 0.90f));
+        // Chat Toast (lifted cleanly above the ItemBelt bar!)
+        var ch = UIPanel("ChatBubble", hud, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(220f, 126f), new Vector2(400f, 70f), new Color(0.08f, 0.11f, 0.16f, 0.90f));
         dir.chatSenderText = UIText("CS", ch, "", 13f, Palette.AccentGold, TextAlignmentOptions.Left); dir.chatSenderText.rectTransform.anchoredPosition = new Vector2(0f, 18f); dir.chatSenderText.rectTransform.sizeDelta = new Vector2(370f, 22f);
         dir.chatMessageText = UIText("CM", ch, "", 14f, Color.white, TextAlignmentOptions.Left); dir.chatMessageText.rectTransform.anchoredPosition = new Vector2(0f, -10f); dir.chatMessageText.rectTransform.sizeDelta = new Vector2(370f, 36f);
         ch.gameObject.SetActive(false); dir.chatBubble = ch.gameObject;

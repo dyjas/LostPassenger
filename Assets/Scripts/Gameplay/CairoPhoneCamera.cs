@@ -9,7 +9,7 @@ using LostPassenger.Core;
 namespace LostPassenger.FP
 {
     /// <summary>
-    /// First-person Trip Photo Camera ([4] hotkey, LMB snaps)!
+    /// First-person Trip Photo Camera ([C] hotkey, LMB snaps)!
     /// Shows a smartphone viewfinder, fires a white flash + shutter click, saves real PNGs
     /// to persistentDataPath/TripPhotos, and rewards +$4 USD for each unique Giza landmark photo!
     /// </summary>
@@ -43,9 +43,9 @@ namespace LostPassenger.FP
 
         private void Awake()
         {
-            camToggleKey = new InputAction("PhoneCamToggle", InputActionType.Button, "<Keyboard>/4");
+            camToggleKey = new InputAction("PhoneCamToggle", InputActionType.Button, "<Keyboard>/c");
             snapKey = new InputAction("PhoneCamSnap", InputActionType.Button, "<Mouse>/leftButton");
-            lowerKey = new InputAction("PhoneCamLower", InputActionType.Button, "<Keyboard>/3");
+            lowerKey = new InputAction("PhoneCamLower", InputActionType.Button, "<Keyboard>/0");
         }
 
         private void OnEnable() { camToggleKey?.Enable(); snapKey?.Enable(); lowerKey?.Enable(); }
@@ -67,7 +67,7 @@ namespace LostPassenger.FP
         private void RefreshUI()
         {
             if (albumHudText != null)
-                albumHudText.text = $"[4] CAM  {UniquePhotosCount}/5";
+                albumHudText.text = $"[C] CAM  {UniquePhotosCount}/5";
         }
 
         private string DetectSubject()
