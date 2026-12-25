@@ -482,11 +482,14 @@ namespace LostPassenger.FP
         public void GetHustled(int amount, string line)
         {
             if (!IsRunning || ended || IsModalOpen) return;
+            var inv = player != null ? player.GetComponent<CairoSnackInventory>() : null;
+            bool hat = inv != null && inv.IsWearingEgyptHat;
+            int finalAmt = hat ? Mathf.Max(1, amount / 2) : amount;
             AirportAudio.Instance?.PlayBonk();
-            Spend(amount);
-            FriendsPatienceHUD.Instance?.AddPatience(-12f, "GOT SCAMMED");
-            ShowBanner($"SCAMMED! -${amount} USD", Palette.HazardRed);
-            ShowChat("STREET HUSTLER", line, Palette.HazardRed);
+            Spend(finalAmt);
+            FriendsPatienceHUD.Instance?.AddPatience(hat ? -6f : -12f, hat ? "EGYPT HAT DISCOUNT!" : "GOT SCAMMED");
+            ShowBanner(hat ? $"EGYPT HAT! -${finalAmt} (HALF!)" : $"SCAMMED! -${finalAmt} USD", hat ? Palette.AccentGold : Palette.HazardRed);
+            ShowChat("STREET HUSTLER", hat ? "nice white EGYPT hat bro — half price! " + line : line, hat ? Palette.AccentGold : Palette.HazardRed);
         }
 
         public void TriggerParanoia(float duration)

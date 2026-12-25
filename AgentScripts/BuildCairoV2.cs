@@ -1044,10 +1044,24 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cylinder, "Cap", perfVM.transform, new Vector3(0f, 0.265f, 0f), new Vector3(0.056f, 0.028f, 0.056f), mBlack);
         perfVM.SetActive(false);
 
+        // [7] White Bucket Hat with bold red "EGYPT" text!
+        var hatVM = new GameObject("VM_EgyptHat"); hatVM.transform.SetParent(camGo.transform, false);
+        hatVM.transform.localPosition = new Vector3(0.32f, -0.24f, 0.62f); hatVM.transform.localRotation = Quaternion.Euler(14f, -24f, 10f);
+        var tHat = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_EgyptBucketHat.png");
+        var mHatText = Lit("EgyptHatBand", Color.white, tHat, smooth: 0.14f);
+        var mHatWhite = PBR("EgyptHatWhite", new Color(0.96f, 0.96f, 0.94f), null, null, smooth: 0.12f);
+        var mHatRed = PBR("EgyptHatRed", new Color(0.82f, 0.12f, 0.12f), null, null, smooth: 0.18f);
+        Prim(PrimitiveType.Cylinder, "Brim", hatVM.transform, new Vector3(0f, -0.04f, 0f), new Vector3(0.34f, 0.012f, 0.34f), mHatWhite);
+        Prim(PrimitiveType.Cylinder, "BrimTrim", hatVM.transform, new Vector3(0f, -0.04f, 0f), new Vector3(0.346f, 0.008f, 0.346f), mHatRed);
+        Prim(PrimitiveType.Cylinder, "Crown", hatVM.transform, new Vector3(0f, 0.045f, 0f), new Vector3(0.21f, 0.085f, 0.21f), mHatText);
+        Prim(PrimitiveType.Cylinder, "Top", hatVM.transform, new Vector3(0f, 0.125f, 0f), new Vector3(0.195f, 0.015f, 0.195f), mHatWhite);
+        hatVM.SetActive(false);
+
         var inv = go.AddComponent<CairoSnackInventory>();
         inv.schweppesViewmodel = schVM; inv.laysViewmodel = laysVM;
         inv.cigViewmodel = cigVM; inv.coinViewmodel = coinVM;
         inv.waterViewmodel = waterVM; inv.perfumeViewmodel = perfVM;
+        inv.hatViewmodel = hatVM;
         return go;
     }
 
@@ -1136,14 +1150,20 @@ public static class BuildCairoV2
         dir.promptPillText = UIText("PT", pp, "", 17f, Palette.AccentGold); dir.promptPillText.rectTransform.anchorMin = Vector2.zero; dir.promptPillText.rectTransform.anchorMax = Vector2.one; dir.promptPillText.rectTransform.sizeDelta = Vector2.zero;
         pp.gameObject.SetActive(false); dir.promptPill = pp.gameObject;
 
-        var itemBar = UIPanel("ItemBelt", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(1040f, 32f), new Color(0.06f, 0.08f, 0.12f, 0.86f));
-        var itemTxt = UIText("IT", itemBar, "", 12.2f, Color.white);
+        // Subtle white-cotton bucket hat sun-brim overlay along top edge when worn ([7])!
+        var brim = UIPanel("HatBrimOverlay", cGo.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -14f), new Vector2(0f, 28f), new Color(0.95f, 0.94f, 0.91f, 0.72f));
+        brim.GetComponent<Image>().raycastTarget = false;
+        UIPanel("HatRedLine", brim, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 2f), new Vector2(0f, 4f), new Color(0.80f, 0.12f, 0.12f, 0.92f)).GetComponent<Image>().raycastTarget = false;
+        brim.gameObject.SetActive(false);
+
+        var itemBar = UIPanel("ItemBelt", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(1140f, 32f), new Color(0.06f, 0.08f, 0.12f, 0.86f));
+        var itemTxt = UIText("IT", itemBar, "", 11.4f, Color.white);
         itemTxt.rectTransform.anchorMin = Vector2.zero; itemTxt.rectTransform.anchorMax = Vector2.one; itemTxt.rectTransform.sizeDelta = Vector2.zero;
         var inv = playerGo.GetComponent<CairoSnackInventory>();
-        if (inv != null) inv.snackHudText = itemTxt;
+        if (inv != null) { inv.snackHudText = itemTxt; inv.hatBrimOverlay = brim.gameObject; }
 
-        var bot = UIPanel("BottomBar", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(960f, 30f), new Color(0.08f, 0.11f, 0.16f, 0.78f));
-        var bt = UIText("BT", bot, "WASD: WALK • E: INTERACT • 1-6: USABLE ITEMS • LMB: USE • G: GRAB/DROP LOOT • F: SHOVE • P: PETER SKIN • TAB: MAP • C: CAM • T: TIME", 10.6f, Color.white);
+        var bot = UIPanel("BottomBar", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(990f, 30f), new Color(0.08f, 0.11f, 0.16f, 0.78f));
+        var bt = UIText("BT", bot, "WASD: WALK • E: INTERACT • 1-7: USABLE ITEMS • LMB: USE • G: GRAB/DROP LOOT • F: SHOVE • P: PETER SKIN • TAB: MAP • C: CAM • T: TIME", 10.6f, Color.white);
         bt.rectTransform.anchorMin = Vector2.zero; bt.rectTransform.anchorMax = Vector2.one; bt.rectTransform.sizeDelta = Vector2.zero;
 
         // Chat Toast (lifted cleanly above the ItemBelt bar!)

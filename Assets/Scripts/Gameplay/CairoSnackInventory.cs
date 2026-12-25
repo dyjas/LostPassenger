@@ -24,6 +24,8 @@ namespace LostPassenger.FP
         public GameObject coinViewmodel;
         public GameObject waterViewmodel;
         public GameObject perfumeViewmodel;
+        public GameObject hatViewmodel;
+        public GameObject hatBrimOverlay;
         public TextMeshProUGUI snackHudText;
 
         public int SchweppesCount { get; private set; } = 2;
@@ -32,13 +34,16 @@ namespace LostPassenger.FP
         public int CoinCount { get; private set; } = 3;
         public int WaterCount { get; private set; } = 1;
         public int PerfumeCount { get; private set; } = 1;
-        public int SelectedSlot { get; private set; } // 0=hands, 1..6=items
+        public bool HasEgyptHat { get; private set; } = true;
+        public bool IsWearingEgyptHat { get; private set; }
+        public int SelectedSlot { get; private set; } // 0=hands, 1..7=items
 
-        private InputAction k0, k1, k2, k3, k4, k5, k6, useKey;
+        private InputAction k0, k1, k2, k3, k4, k5, k6, k7, useKey;
         private float useAnim;
         private int animatingSlot;
-        private readonly Vector3[] baseLocalPos = new Vector3[7];
+        private readonly Vector3[] baseLocalPos = new Vector3[8];
         private bool baseCaptured;
+        private bool hatPatienceGiven;
 
         private void Awake()
         {
@@ -49,6 +54,7 @@ namespace LostPassenger.FP
             k4 = new InputAction("Slot4", InputActionType.Button, "<Keyboard>/4");
             k5 = new InputAction("Slot5", InputActionType.Button, "<Keyboard>/5");
             k6 = new InputAction("Slot6", InputActionType.Button, "<Keyboard>/6");
+            k7 = new InputAction("Slot7", InputActionType.Button, "<Keyboard>/7");
             useKey = new InputAction("ItemUse", InputActionType.Button, "<Mouse>/leftButton");
         }
 
@@ -61,7 +67,7 @@ namespace LostPassenger.FP
         private void CaptureBases()
         {
             if (baseCaptured) return;
-            for (int i = 1; i <= 6; i++)
+            for (int i = 1; i <= 7; i++)
             {
                 var vm = GetVM(i);
                 if (vm != null) baseLocalPos[i] = vm.transform.localPosition;
@@ -72,18 +78,18 @@ namespace LostPassenger.FP
         private void OnEnable()
         {
             k0?.Enable(); k1?.Enable(); k2?.Enable(); k3?.Enable();
-            k4?.Enable(); k5?.Enable(); k6?.Enable(); useKey?.Enable();
+            k4?.Enable(); k5?.Enable(); k6?.Enable(); k7?.Enable(); useKey?.Enable();
             RefreshUI();
         }
         private void OnDisable()
         {
             k0?.Disable(); k1?.Disable(); k2?.Disable(); k3?.Disable();
-            k4?.Disable(); k5?.Disable(); k6?.Disable(); useKey?.Disable();
+            k4?.Disable(); k5?.Disable(); k6?.Disable(); k7?.Disable(); useKey?.Disable();
         }
         private void OnDestroy()
         {
             k0?.Dispose(); k1?.Dispose(); k2?.Dispose(); k3?.Dispose();
-            k4?.Dispose(); k5?.Dispose(); k6?.Dispose(); useKey?.Dispose();
+            k4?.Dispose(); k5?.Dispose(); k6?.Dispose(); k7?.Dispose(); useKey?.Dispose();
         }
 
         private GameObject GetVM(int slot) => slot switch
@@ -94,6 +100,7 @@ namespace LostPassenger.FP
             4 => coinViewmodel,
             5 => waterViewmodel,
             6 => perfumeViewmodel,
+            7 => hatViewmodel,
             _ => null
         };
 
@@ -105,6 +112,7 @@ namespace LostPassenger.FP
             4 => CoinCount,
             5 => WaterCount,
             6 => PerfumeCount,
+            7 => HasEgyptHat ? 1 : 0,
             _ => 0
         };
 
@@ -119,15 +127,17 @@ namespace LostPassenger.FP
         {
             CaptureBases();
             SelectedSlot = slot;
-            for (int i = 1; i <= 6; i++)
+            for (int i = 1; i <= 7; i++)
             {
                 var vm = GetVM(i);
                 if (vm != null)
                 {
-                    vm.SetActive(slot == i && GetCount(i) > 0);
+                    bool show = slot == i && GetCount(i) > 0 && !(i == 7 && IsWearingEgyptHat);
+                    vm.SetActive(show);
                     if (baseCaptured) vm.transform.localPosition = baseLocalPos[i];
                 }
             }
+            if (hatBrimOverlay != null) hatBrimOverlay.SetActive(IsWearingEgyptHat);
             if (slot != 0)
             {
                 var phone = GetComponent<CairoPhoneCamera>();
@@ -141,9 +151,11 @@ namespace LostPassenger.FP
             if (snackHudText == null) return;
             string Tag(int s, string name, int cnt)
                 => SelectedSlot == s ? $"<color=#F5C438>[{s}] {name} x{cnt}</color>" : $"[{s}] {name} x{cnt}";
+            string hatState = IsWearingEgyptHat ? "ON" : "OFF";
+            string hatTag = SelectedSlot == 7 ? $"<color=#F5C438>[7] EGYPT HAT ({hatState})</color>" : $"[7] EGYPT HAT ({hatState})";
             snackHudText.text =
                 $"{Tag(1, "SCHWEPPES", SchweppesCount)}  •  {Tag(2, "LAY'S", LaysCount)}  •  {Tag(3, "CIG", CigCount)}  •  " +
-                $"{Tag(4, "2 ZILLA", CoinCount)}  •  {Tag(5, "H2O", WaterCount)}  •  {Tag(6, "PERFUME", PerfumeCount)}  •  [LMB] USE  •  [C] CAM";
+                $"{Tag(4, "2 ZILLA", CoinCount)}  •  {Tag(5, "H2O", WaterCount)}  •  {Tag(6, "PERFUME", PerfumeCount)}  •  {hatTag}";
         }
 
         private void SpawnBurst(Vector3 pos, Color col, int count, float speed, float size)
@@ -240,6 +252,7 @@ namespace LostPassenger.FP
             if (k4.WasPressedThisFrame()) Select(4);
             if (k5.WasPressedThisFrame()) Select(5);
             if (k6.WasPressedThisFrame()) Select(6);
+            if (k7.WasPressedThisFrame()) Select(7);
 
             if (useAnim > 0f)
             {
@@ -306,6 +319,25 @@ namespace LostPassenger.FP
                         AirportAudio.Instance?.PlayFlashlight();
                         SprayPerfume(dir);
                         break;
+                    case 7:
+                        IsWearingEgyptHat = !IsWearingEgyptHat;
+                        AirportAudio.Instance?.PlayPickup();
+                        if (IsWearingEgyptHat)
+                        {
+                            if (!hatPatienceGiven)
+                            {
+                                hatPatienceGiven = true;
+                                FriendsPatienceHUD.Instance?.AddPatience(10f, "White EGYPT bucket hat drip!");
+                            }
+                            dir.ShowBanner("EGYPT HAT ON! -50% SCAM COST", Palette.AccentGold);
+                            dir.ShowChat("PETER", "yo that white EGYPT bucket hat goes HARD in Giza!!", Palette.AccentGold);
+                        }
+                        else
+                        {
+                            dir.ShowBanner("EGYPT HAT OFF", Palette.PropTealLight);
+                        }
+                        Select(7);
+                        return;
                 }
 
                 if (GetCount(SelectedSlot) <= 0)
