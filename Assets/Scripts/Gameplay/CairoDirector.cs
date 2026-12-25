@@ -219,6 +219,8 @@ namespace LostPassenger.FP
             if (sphinxModal != null) sphinxModal.SetActive(false);
             if (CairoJournal.Instance != null && CairoJournal.Instance.journalModal != null)
                 CairoJournal.Instance.journalModal.SetActive(false);
+            if (CairoHaggleMinigame.Instance != null && CairoHaggleMinigame.Instance.IsPlaying)
+                CairoHaggleMinigame.Instance.Close();
             if (IsRunning && !ended && player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
         }
 
@@ -647,6 +649,13 @@ namespace LostPassenger.FP
                         foreach (var sp in FindObjectsByType<GizaSphinxPuzzle>())
                             if (!sp.IsSolved && Vector3.Distance(pp, sp.transform.position) <= sp.interactRadius)
                             { near = "[E] SPHINX RUNE PEDESTAL"; break; }
+                    if (near == null && CairoHaggleMinigame.Instance != null && !CairoHaggleMinigame.Instance.IsPlaying &&
+                        Vector3.Distance(pp, CairoHaggleMinigame.Instance.transform.position) <= CairoHaggleMinigame.Instance.interactRadius)
+                        near = "[E] 2 ZILLA HAGGLE MINIGAME";
+                    if (near == null)
+                        foreach (var rc in FindObjectsByType<GizaCheckpointRace>())
+                            if (!rc.IsRacing && Vector3.Distance(pp, rc.transform.position) <= rc.triggerRadius)
+                            { near = "[E] START PYRAMID DASH RACE"; break; }
                     if (near == null && GrabbableLoot.CurrentlyHeld == null)
                         foreach (var lt in FindObjectsByType<GrabbableLoot>())
                             if (!lt.Delivered && Vector3.Distance(pp, lt.transform.position) <= lt.grabDistance)

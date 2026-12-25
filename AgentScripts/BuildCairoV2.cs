@@ -61,6 +61,7 @@ public static class BuildCairoV2
         BuildNorth_GizaPlateau(world);
         BuildStreetPropsAndSignage(world);
         BuildGizaPuzzles(world);
+        BuildGizaMinigames(world);
         BuildGizaChests(world);
         BuildGrabbableLootItems(world);
         BuildCollectibles(world);
@@ -837,6 +838,48 @@ public static class BuildCairoV2
         BuildSign("SphinxSign", pz, new Vector3(-36f, 3.3f, 196f), "SPHINX RUNES [E]\n(3 TABLETS -> MEDALLION)", Color.white, mAwningPurple, new Vector3(4.6f, 1.1f, 0.2f), 0f);
     }
 
+    private static void BuildGizaMinigames(Transform w)
+    {
+        var mg = new GameObject("GizaMinigames").transform; mg.SetParent(w, false);
+
+        // 1. 2-ZILLA HAGGLE TIMING STALL on Al Mansoureya Rd (right opposite Mini-Mart!)
+        var hs = new GameObject("HaggleStall").transform; hs.SetParent(mg, false); hs.position = new Vector3(15.5f, 0.04f, 12f);
+        Prim(PrimitiveType.Cube, "Table", hs, new Vector3(0f, 0.5f, 0f), new Vector3(2.8f, 1.0f, 1.4f), mWood, true);
+        Prim(PrimitiveType.Cube, "Canopy", hs, new Vector3(0f, 2.8f, 0f), new Vector3(3.2f, 0.22f, 2.2f), mAwningGold);
+        Prim(PrimitiveType.Cylinder, "PostL", hs, new Vector3(-1.3f, 1.4f, 0.5f), new Vector3(0.14f, 1.4f, 0.14f), mBlack);
+        Prim(PrimitiveType.Cylinder, "PostR", hs, new Vector3(1.3f, 1.4f, 0.5f), new Vector3(0.14f, 1.4f, 0.14f), mBlack);
+        BuildSign("HaggleSign", hs, new Vector3(0f, 3.55f, 0f), "HAGGLE MINIGAME [E]\nWIN $15-$25!", Palette.ShadowDark, mAwningGold, new Vector3(4.0f, 1.05f, 0.2f), 90f);
+        SpawnEgyptianNPC(hs, "HaggleMerchant", new Vector3(0.9f, 0.0f, 0f), -90f, "Casual_2", Palette.Hex("#2F8A6B"), keffiyeh: true, wave: true);
+        hs.gameObject.AddComponent<CairoHaggleMinigame>();
+
+        // 2. PYRAMID DASH 5-RING CHECKPOINT RACE (walk, drive Taxi, or ride Camel!)
+        var startArch = new GameObject("RaceStartArch").transform; startArch.SetParent(mg, false); startArch.position = new Vector3(0f, 0.04f, 16f);
+        Prim(PrimitiveType.Cylinder, "PilL", startArch, new Vector3(-10.5f, 3.0f, 0f), new Vector3(0.5f, 3.0f, 0.5f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "PilR", startArch, new Vector3(10.5f, 3.0f, 0f), new Vector3(0.5f, 3.0f, 0.5f), mPalaceGold);
+        BuildSign("RaceBanner", startArch, new Vector3(0f, 6.2f, 0f), "★ PYRAMID DASH RACE [E] • 5 RINGS • WIN $35! ★", Palette.ShadowDark, mAwningTeal, new Vector3(16f, 1.3f, 0.25f), 0f);
+
+        var mRing = PBR("RaceRingGlow", new Color(0.98f, 0.80f, 0.22f), null, null, 0.85f, 0.6f, 0f, new Color(1.5f, 1.0f, 0.1f));
+        Vector3[] ringPositions =
+        {
+            new Vector3(0f, 2.2f, 48f),
+            new Vector3(0f, 2.2f, 84f),
+            new Vector3(0f, 2.2f, 118f),
+            new Vector3(0f, 2.2f, 152f),
+            new Vector3(0f, 2.2f, 186f),
+        };
+        var ringObjs = new GameObject[ringPositions.Length];
+        for (int i = 0; i < ringPositions.Length; i++)
+        {
+            var r = Prim(PrimitiveType.Cylinder, $"RaceRing_{i + 1}", mg, ringPositions[i], new Vector3(7.5f, 0.18f, 7.5f), mRing);
+            r.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            r.SetActive(false);
+            ringObjs[i] = r;
+        }
+        var race = startArch.gameObject.AddComponent<GizaCheckpointRace>();
+        race.rings = ringObjs;
+        race.timeLimit = 45f;
+    }
+
     private static void BuildGizaChests(Transform w)
     {
         var ch = new GameObject("GizaChests").transform; ch.SetParent(w, false);
@@ -1160,6 +1203,60 @@ public static class BuildCairoV2
 
         // Center Banner + Prompt Pill + Bottom Controls
         var bn = UIText("Banner", hud, "", 24f, Palette.AccentGold); bn.rectTransform.anchoredPosition = new Vector2(0f, 150f); bn.rectTransform.sizeDelta = new Vector2(960f, 44f); bn.gameObject.SetActive(false); dir.bannerText = bn;
+
+        // Top-Center Objective Compass Readout + 3D Golden Beacon Pillar!
+        var cmpBg = UIPanel("CompassBar", hud, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(460f, 26f), new Color(0.06f, 0.08f, 0.12f, 0.84f));
+        var cmpTxt = UIText("CmpTxt", cmpBg, "▲ TARGET", 13.5f, Palette.AccentGold);
+        cmpTxt.rectTransform.anchorMin = Vector2.zero; cmpTxt.rectTransform.anchorMax = Vector2.one; cmpTxt.rectTransform.sizeDelta = Vector2.zero;
+        string bp = $"{MatDir}/MatCairo_ObjectiveBeacon.mat";
+        var beaconMat = AssetDatabase.LoadAssetAtPath<Material>(bp);
+        if (beaconMat == null)
+        {
+            beaconMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+            AssetDatabase.CreateAsset(beaconMat, bp);
+        }
+        beaconMat.SetColor("_BaseColor", new Color(0.98f, 0.80f, 0.24f, 0.22f));
+        beaconMat.renderQueue = 3000;
+        EditorUtility.SetDirty(beaconMat);
+        var beacon = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        beacon.name = "ObjectiveBeacon";
+        Object.DestroyImmediate(beacon.GetComponent<Collider>());
+        beacon.GetComponent<Renderer>().sharedMaterial = beaconMat;
+        beacon.SetActive(false);
+        var wp = dir.gameObject.AddComponent<CairoObjectiveWaypoint>();
+        wp.beaconPillar = beacon;
+        wp.compassText = cmpTxt;
+
+        // Race Timer HUD pill
+        var raceTxt = UIText("RaceHud", hud, "", 24f, Palette.PropTealLight);
+        raceTxt.rectTransform.anchorMin = new Vector2(0.5f, 1f); raceTxt.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+        raceTxt.rectTransform.anchoredPosition = new Vector2(0f, -94f); raceTxt.rectTransform.sizeDelta = new Vector2(480f, 36f);
+        var raceComp = Object.FindAnyObjectByType<GizaCheckpointRace>();
+        if (raceComp != null) raceComp.raceHudText = raceTxt;
+
+        // 2-Zilla Haggle Timing Minigame Modal
+        var hm = UIPanel("HaggleModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540f, 220f), new Color(0.08f, 0.11f, 0.16f, 0.96f));
+        UIPanel("HGoldTop", hm, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -3f), new Vector2(0f, 6f), Palette.AccentGold).GetComponent<Image>().raycastTarget = false;
+        var hTitle = UIText("HT", hm, "2 ZILLA HAGGLE • ROUND 1/3", 21f, Palette.AccentGold);
+        hTitle.rectTransform.anchoredPosition = new Vector2(0f, 74f); hTitle.rectTransform.sizeDelta = new Vector2(500f, 34f);
+        var hStat = UIText("HS", hm, "HIT [SPACE] IN THE GREEN SWEET SPOT!", 15f, Color.white);
+        hStat.rectTransform.anchoredPosition = new Vector2(0f, 38f); hStat.rectTransform.sizeDelta = new Vector2(500f, 28f);
+        var hBar = UIPanel("HBar", hm, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -12f), new Vector2(440f, 38f), new Color(0.20f, 0.22f, 0.26f, 1f));
+        var hSweet = UIPanel("HSweet", hBar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110f, 38f), new Color(0.20f, 0.84f, 0.44f, 0.95f));
+        var hNeedle = UIPanel("HNeedle", hBar, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(10f, 54f), Palette.AccentGold);
+        var hClose = UIBtn("HClose", hm, "CANCEL [ESC]", Palette.WallPanel, Color.white, new Vector2(0f, -76f), new Vector2(180f, 34f), out _);
+        hm.gameObject.SetActive(false);
+        var haggleComp = Object.FindAnyObjectByType<CairoHaggleMinigame>();
+        if (haggleComp != null)
+        {
+            haggleComp.modal = hm.gameObject;
+            haggleComp.barArea = hBar;
+            haggleComp.sweetSpot = hSweet;
+            haggleComp.needle = hNeedle;
+            haggleComp.titleText = hTitle;
+            haggleComp.statusText = hStat;
+            haggleComp.closeBtn = hClose;
+        }
         var pp = UIPanel("PromptPill", hud, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -155f), new Vector2(400f, 42f), new Color(0.08f, 0.11f, 0.16f, 0.90f));
         dir.promptPillText = UIText("PT", pp, "", 17f, Palette.AccentGold); dir.promptPillText.rectTransform.anchorMin = Vector2.zero; dir.promptPillText.rectTransform.anchorMax = Vector2.one; dir.promptPillText.rectTransform.sizeDelta = Vector2.zero;
         pp.gameObject.SetActive(false); dir.promptPill = pp.gameObject;
