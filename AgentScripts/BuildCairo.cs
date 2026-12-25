@@ -723,38 +723,69 @@ public static class BuildCairo
         BuildChestObj(ch, "Chest_EastAlleyLocked", new Vector3(49.5f, 0.02f, 24.0f), -90f, 18, 2, 1, locked: true, givesKey: false);
     }
 
+    private static GameObject SpawnAsset(string path, Transform p, Vector3 pos, float yaw, float scale = 1f, bool addBoxCollider = false)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (prefab == null) return null;
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, p);
+        if (go == null) go = Object.Instantiate(prefab, p);
+        go.transform.position = pos;
+        go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        go.transform.localScale = Vector3.one * scale;
+        if (addBoxCollider && go.GetComponent<Collider>() == null)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>(true);
+            if (rs.Length > 0)
+            {
+                var b = rs[0].bounds;
+                for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+                var bc = go.AddComponent<BoxCollider>();
+                bc.center = go.transform.InverseTransformPoint(b.center);
+                bc.size = new Vector3(b.size.x / scale, b.size.y / scale, b.size.z / scale);
+            }
+        }
+        return go;
+    }
+
     private static void BuildDrivableTaxi(Transform p, string name, Vector3 pos, float yaw)
     {
         var t = new GameObject(name).transform; t.SetParent(p, false); t.position = pos; t.rotation = Quaternion.Euler(0f, yaw, 0f);
         var body = new GameObject("BodyBob").transform; body.SetParent(t, false);
-        Prim(PrimitiveType.Cube, "Base", body, new Vector3(0f, 0.65f, 0f), new Vector3(2.2f, 0.9f, 4.4f), mTaxiBlack, true);
-        Prim(PrimitiveType.Cube, "Cab", body, new Vector3(0f, 1.35f, -0.2f), new Vector3(2.0f, 0.8f, 2.4f), mWhite, true);
-        Prim(PrimitiveType.Cube, "TaxiSign", body, new Vector3(0f, 1.88f, -0.2f), new Vector3(0.7f, 0.22f, 0.35f), mGold);
-        Prim(PrimitiveType.Cube, "HeadL", body, new Vector3(-0.75f, 0.68f, 2.22f), new Vector3(0.4f, 0.25f, 0.08f), mGold);
-        Prim(PrimitiveType.Cube, "HeadR", body, new Vector3(0.75f, 0.68f, 2.22f), new Vector3(0.4f, 0.25f, 0.08f), mGold);
-        var hl = new GameObject("TaxiHeadlight"); hl.transform.SetParent(body, false); hl.transform.localPosition = new Vector3(0f, 0.72f, 2.4f);
+        var realTaxi = SpawnAsset("Assets/DavidJalbert/TinyLowPolyCars/prefabs/taxi sedan.prefab", body, pos, yaw, 1.08f, addBoxCollider: true);
+        if (realTaxi == null)
+        {
+            Prim(PrimitiveType.Cube, "Base", body, new Vector3(0f, 0.65f, 0f), new Vector3(2.2f, 0.9f, 4.4f), mTaxiBlack, true);
+            Prim(PrimitiveType.Cube, "Cab", body, new Vector3(0f, 1.35f, -0.2f), new Vector3(2.0f, 0.8f, 2.4f), mWhite, true);
+        }
+        else { realTaxi.transform.localPosition = Vector3.zero; realTaxi.transform.localRotation = Quaternion.identity; }
+        var hl = new GameObject("TaxiHeadlight"); hl.transform.SetParent(body, false); hl.transform.localPosition = new Vector3(0f, 0.85f, 2.1f);
         var sp = hl.AddComponent<Light>(); sp.type = LightType.Spot; sp.range = 26f; sp.spotAngle = 52f; sp.intensity = 16f; sp.color = Palette.Hex("#FFF3C2");
 
         var gv = t.gameObject.AddComponent<GizaVehicle>();
-        gv.vehicleKind = GizaVehicleKind.CairoTaxi; gv.maxSpeed = 22f; gv.turnSpeed = 95f; gv.mountHeight = 1.95f; gv.headOrBodyBob = body;
-        BuildSign("TaxiTag", body, new Vector3(0f, 2.55f, 0f), "DRIVE TAXI [E]", Palette.ShadowDark, mGold, new Vector3(2.6f, 0.62f, 0.14f));
+        gv.vehicleKind = GizaVehicleKind.CairoTaxi; gv.maxSpeed = 22f; gv.turnSpeed = 95f; gv.mountHeight = 2.05f; gv.headOrBodyBob = body;
+        BuildSign("TaxiTag", body, new Vector3(0f, 3.05f, 0f), "DRIVE TAXI [E]", Palette.ShadowDark, mGold, new Vector3(2.6f, 0.62f, 0.14f));
     }
 
     private static void BuildRideableCamel(Transform p, string name, Vector3 pos, float yaw)
     {
         var c = new GameObject(name).transform; c.SetParent(p, false); c.position = pos; c.rotation = Quaternion.Euler(0f, yaw, 0f);
         var body = new GameObject("BodyBob").transform; body.SetParent(c, false);
-        Prim(PrimitiveType.Cube, "Body", body, new Vector3(0f, 1.6f, 0f), new Vector3(1.2f, 1.2f, 2.8f), mCamelTan, true);
-        Prim(PrimitiveType.Cube, "Saddle", body, new Vector3(0f, 2.22f, -0.1f), new Vector3(1.32f, 0.28f, 1.35f), mAwningRed);
-        Prim(PrimitiveType.Sphere, "Hump", body, new Vector3(0f, 2.38f, 0f), new Vector3(0.95f, 1.0f, 1.2f), mCamelTan);
-        Prim(PrimitiveType.Cube, "Neck", body, new Vector3(0f, 2.2f, 1.4f), new Vector3(0.55f, 1.4f, 0.6f), mCamelTan);
-        Prim(PrimitiveType.Sphere, "Head", body, new Vector3(0f, 2.95f, 1.75f), new Vector3(0.62f, 0.56f, 0.9f), mCamelTan);
-        for (int i = -1; i <= 1; i += 2)
-            for (int j = -1; j <= 1; j += 2)
-                Prim(PrimitiveType.Cylinder, "Leg", body, new Vector3(i * 0.42f, 0.6f, j * 0.95f), new Vector3(0.24f, 0.6f, 0.24f), mCamelTan);
+        var realCamel = SpawnAsset("Assets/LowPoly Nature Pack/Prefabs/Animals/Camel_1.prefab", body, pos, yaw, 0.85f, addBoxCollider: true);
+        if (realCamel != null)
+        {
+            realCamel.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            realCamel.transform.localRotation = Quaternion.identity;
+            foreach (var r in realCamel.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = mCamelTan;
+        }
+        else
+        {
+            Prim(PrimitiveType.Cube, "Body", body, new Vector3(0f, 1.6f, 0f), new Vector3(1.2f, 1.2f, 2.8f), mCamelTan, true);
+        }
+        // Colorful red woven Egyptian saddle blanket sitting right across the hump!
+        Prim(PrimitiveType.Cube, "Saddle", body, new Vector3(0f, 3.05f, -0.05f), new Vector3(0.95f, 0.18f, 1.05f), mAwningRed);
 
         var gv = c.gameObject.AddComponent<GizaVehicle>();
-        gv.vehicleKind = GizaVehicleKind.Camel; gv.maxSpeed = 14.5f; gv.turnSpeed = 88f; gv.mountHeight = 3.50f; gv.headOrBodyBob = body;
+        gv.vehicleKind = GizaVehicleKind.Camel; gv.maxSpeed = 14.5f; gv.turnSpeed = 88f; gv.mountHeight = 3.25f; gv.headOrBodyBob = body;
         BuildSign("CamelTag", body, new Vector3(0f, 3.65f, 0f), "RIDE CAMEL [E]", Color.white, mAwningRed, new Vector3(2.8f, 0.65f, 0.14f));
     }
 
@@ -801,6 +832,21 @@ public static class BuildCairo
             Prim(PrimitiveType.Cube, "WinBand1", bld.transform, new Vector3(0f, 0.22f, 0f), new Vector3(1.01f, 0.09f, 0.65f), mBlack);
             Prim(PrimitiveType.Cube, "WinBand2", bld.transform, new Vector3(0f, -0.05f, 0f), new Vector3(1.01f, 0.09f, 0.65f), mBlack);
         }
+
+        // Authentic Unity Asset Store Desert Village Houses & Textured Desert Buildings framing Giza!
+        SpawnAsset("Assets/Desert Buildings/Prefabs/Desert_Building_V5.prefab", sky, new Vector3(-28f, 1.75f, 44f), 90f, 1.25f, addBoxCollider: true);
+        SpawnAsset("Assets/Desert Buildings/Prefabs/Desert_Building_V1.prefab", sky, new Vector3(28f, 0.0f, 44f), -90f, 1.35f, addBoxCollider: true);
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_1.prefab", sky, new Vector3(-34f, 0.04f, -22f), 90f, 1.3f, addBoxCollider: true);
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_2.prefab", sky, new Vector3(34f, 0.04f, -20f), -90f, 1.25f, addBoxCollider: true);
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_3.prefab", sky, new Vector3(-48f, 0.25f, -4f), 0f, 1.3f, addBoxCollider: true);
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_4.prefab", sky, new Vector3(48f, 0.06f, -4f), 180f, 1.2f, addBoxCollider: true);
+        SpawnAsset("Assets/Low Poly Arabian City Pack/Prefabs/Pieces/Others/big_tent.prefab", sky, new Vector3(-38f, 0.0f, 54f), 15f, 0.90f);
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_Tent_1.prefab", sky, new Vector3(24f, -2.53f, 56f), -25f, 1.15f);
+        SpawnAsset("Assets/Low Poly Pack - Environment Lite/Prefabs/Market_stall_1_2.prefab", sky, new Vector3(-13.5f, 0f, 16f), 90f, 1.35f, addBoxCollider: true);
+        SpawnAsset("Assets/Low Poly Pack - Environment Lite/Prefabs/Market_stall_1_2.prefab", sky, new Vector3(13.5f, 0f, 38f), -90f, 1.35f, addBoxCollider: true);
+        SpawnAsset("Assets/Low Poly Arabian City Pack/Prefabs/Pieces/Trees/date_tree0.prefab", sky, new Vector3(-20f, 0f, 10f), 20f, 2.2f);
+        SpawnAsset("Assets/Low Poly Arabian City Pack/Prefabs/Pieces/Trees/date_tree0.prefab", sky, new Vector3(20f, 0f, 10f), -45f, 2.1f);
+        SpawnAsset("Assets/Low Poly Arabian City Pack/Prefabs/Pieces/Trees/date_tree0.prefab", sky, new Vector3(-28f, 0f, 68f), 110f, 2.35f);
 
         // 2 Graceful Mosque Minaret Silhouettes on West & East Giza skyline
         foreach (float mx in new[] { -68f, 68f })
@@ -891,29 +937,47 @@ public static class BuildCairo
         BuildSign("LaysSign", mm, new Vector3(-4.4f, 3.1f, -3.4f), "LAY'S CHIPS [E]\n$2 BAG", Palette.AccentGold, mRed, new Vector3(2.8f, 0.9f, 0.18f), -90f);
         lays.AddComponent<CairoStoreShelf>().snackKind = CairoSnackKind.Lays;
 
-        // Checkout Counter + Smiling Cashier NPC
+        // Real Asset Store supermarket shelf beside the glowing snack walls!
+        SpawnAsset("Assets/Polygon zombie package/Supermarket prefab/shop shelf prefab.prefab", mm, mm.position + new Vector3(4.8f, 0.02f, -2.2f), -90f, 1.25f, addBoxCollider: true);
+
+        // Checkout Counter + Smiling Egyptian Cashier NPC
         Prim(PrimitiveType.Cube, "Counter", mm, new Vector3(1.6f, 0.55f, 4.2f), new Vector3(3.6f, 1.1f, 1.2f), mWood, true);
         BuildNiceNPC(mm, "MartCashier", new Vector3(1.6f, 0.02f, 5.4f), 180f, mAwningTeal, mJeans, mSkinOlive, mBlack, holdSchweppes: false);
     }
 
     private static void BuildNiceNPC(Transform p, string name, Vector3 pos, float yaw, Material shirt, Material pants, Material skin, Material hair, bool holdSchweppes)
     {
+        // Authentic Egyptian/Giza cast — NO construction workers / yellow hard hats!
         var r = new GameObject(name).transform; r.SetParent(p, false); r.position = pos; r.rotation = Quaternion.Euler(0f, yaw, 0f);
         string model = "Casual_2";
         bool wave = false;
+        bool addKeffiyeh = false;
         var tints = new System.Collections.Generic.Dictionary<string, Color>();
-        if (name.Contains("Casper")) { model = "Casual_2"; tints["Blue"] = Palette.Hex("#2F7AD6"); tints["LightBlue"] = Palette.Hex("#2F7AD6"); wave = true; }
+        if (name.Contains("Casper")) { model = "Casual_2"; tints["LightBrown"] = Palette.Hex("#2F7AD6"); tints["White"] = Palette.Hex("#2C3E50"); wave = true; }
         else if (name.Contains("Mate")) { model = "Casual_Hoodie"; tints["Purple"] = Palette.Hex("#1E9E89"); wave = true; }
-        else if (name.Contains("Cashier")) { model = "Worker"; tints["Worker_Vest"] = Palette.Hex("#1E8A8A"); }
-        else if (name.Contains("CamelHandler")) { model = "Farmer"; tints["LightBlue"] = Palette.Hex("#C9965B"); }
-        else if (name.Contains("Tea1")) { model = "Beach"; tints["Red_Dark"] = Palette.Hex("#5AA7E8"); }
-        else if (name.Contains("Tea2")) { model = "Female_Casual"; tints["Orange"] = Palette.Hex("#8E4EC6"); }
+        else if (name.Contains("Cashier")) { model = "Casual_2"; tints["LightBrown"] = Palette.Hex("#1E8A8A"); tints["Skin"] = Palette.Hex("#B87E52"); addKeffiyeh = true; }
+        else if (name.Contains("CamelHandler")) { model = "Casual_2"; tints["LightBrown"] = Palette.Hex("#D9C39E"); tints["White"] = Palette.Hex("#7D5A3B"); tints["Skin"] = Palette.Hex("#A96E44"); addKeffiyeh = true; }
+        else if (name.Contains("Tea1")) { model = "Beach"; tints["Red_Dark"] = Palette.Hex("#E8D8B8"); tints["Skin"] = Palette.Hex("#B87E52"); addKeffiyeh = true; }
+        else if (name.Contains("Tea2")) { model = "Female_Casual"; tints["Orange"] = Palette.Hex("#8E4EC6"); tints["Skin"] = Palette.Hex("#C28A60"); }
         else if (name.Contains("Tourist_A")) { model = "Adventurer"; wave = true; }
         else if (name.Contains("Tourist_B")) { model = "Casual_2"; tints["LightBrown"] = Palette.Hex("#229999"); }
-        else if (name.Contains("Vendor")) { model = "Worker"; if (shirt != null && shirt.HasProperty("_BaseColor")) tints["Worker_Vest"] = shirt.GetColor("_BaseColor"); wave = true; }
+        else if (name.Contains("Vendor"))
+        {
+            model = "Casual_2";
+            Color robeCol = Palette.Hex("#D8B98A");
+            if (shirt != null && shirt.HasProperty("_BaseColor")) robeCol = shirt.GetColor("_BaseColor");
+            tints["LightBrown"] = robeCol;
+            tints["White"] = Palette.Hex("#2F2B28");
+            tints["Skin"] = Palette.Hex("#B57B4E");
+            addKeffiyeh = true;
+            wave = true;
+        }
 
-        if (skin != null && skin.HasProperty("_BaseColor")) tints["Skin"] = skin.GetColor("_BaseColor");
+        if (!tints.ContainsKey("Skin") && skin != null && skin.HasProperty("_BaseColor"))
+            tints["Skin"] = skin.GetColor("_BaseColor");
         var rig = CharacterRigBuilder.SpawnRig(model, r, 1.0f, tints, periodicWave: wave, defaultState: "Idle");
+        if (addKeffiyeh && rig != null)
+            CharacterRigBuilder.AttachEgyptianKeffiyeh(rig, mWhite, mBlack);
         if (holdSchweppes && rig != null)
         {
             var rHand = CharacterRigBuilder.FindBone(rig, "LowerArm.R");
@@ -1026,7 +1090,7 @@ public static class BuildCairo
         sm.GetComponent<ParticleSystemRenderer>().sharedMaterial = mWhite;
 
         var comp = hl.AddComponent<HookahLounge>(); comp.smokeBurst = ps;
-        BuildSign("HookahSign", hl.transform, new Vector3(0f, 2.55f, 0f), "SHISHA LOUNGE [E]\nAPPLE HOOKAH", Color.white, mAwningTeal, new Vector3(2.9f, 0.82f, 0.16f), -90f);
+        BuildSign("HookahSign", hl.transform, new Vector3(0f, 2.95f, 0.85f), "SHISHA LOUNGE [E]\nAPPLE HOOKAH", Color.white, mAwningTeal, new Vector3(2.9f, 0.82f, 0.16f), -90f);
     }
 
     private static void BuildBazaarDistricts(Transform p)
@@ -1087,22 +1151,22 @@ public static class BuildCairo
 
     private static void BuildCamel(Transform p, Vector3 pos, float yaw)
     {
+        var realCamel = SpawnAsset("Assets/LowPoly Nature Pack/Prefabs/Animals/Camel_1.prefab", p, pos + new Vector3(0f, 0.72f, 0f), yaw, 0.85f, addBoxCollider: true);
+        if (realCamel != null)
+        {
+            foreach (var r in realCamel.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = mCamelTan;
+            return;
+        }
         var c = new GameObject("Camel").transform; c.SetParent(p, false); c.position = pos; c.rotation = Quaternion.Euler(0f, yaw, 0f);
         Prim(PrimitiveType.Cube, "Body", c, new Vector3(0f, 1.6f, 0f), new Vector3(1.2f, 1.2f, 2.8f), mCamelTan, true);
-        Prim(PrimitiveType.Sphere, "Hump", c, new Vector3(0f, 2.4f, 0f), new Vector3(1.0f, 1.1f, 1.3f), mCamelTan);
-        Prim(PrimitiveType.Cube, "Neck", c, new Vector3(0f, 2.2f, 1.4f), new Vector3(0.55f, 1.4f, 0.6f), mCamelTan);
-        Prim(PrimitiveType.Sphere, "Head", c, new Vector3(0f, 2.95f, 1.75f), new Vector3(0.62f, 0.56f, 0.9f), mCamelTan);
-        for (int i = -1; i <= 1; i += 2)
-            for (int j = -1; j <= 1; j += 2)
-                Prim(PrimitiveType.Cylinder, "Leg", c, new Vector3(i * 0.42f, 0.6f, j * 0.95f), new Vector3(0.24f, 0.6f, 0.24f), mCamelTan);
     }
 
     private static void BuildTaxi(Transform p, Vector3 pos, float yaw)
     {
+        var realTaxi = SpawnAsset("Assets/DavidJalbert/TinyLowPolyCars/prefabs/taxi sedan.prefab", p, pos, yaw, 1.08f, addBoxCollider: true);
+        if (realTaxi != null) return;
         var t = new GameObject("CairoTaxi").transform; t.SetParent(p, false); t.position = pos; t.rotation = Quaternion.Euler(0f, yaw, 0f);
         Prim(PrimitiveType.Cube, "Base", t, new Vector3(0f, 0.65f, 0f), new Vector3(2.2f, 0.9f, 4.4f), mTaxiBlack, true);
-        Prim(PrimitiveType.Cube, "Cab", t, new Vector3(0f, 1.35f, -0.2f), new Vector3(2.0f, 0.8f, 2.4f), mWhite, true);
-        Prim(PrimitiveType.Cube, "TaxiSign", t, new Vector3(0f, 1.88f, -0.2f), new Vector3(0.7f, 0.22f, 0.35f), mGold);
     }
 
     private static void BuildPalm(Transform p, Vector3 pos)
@@ -1271,19 +1335,20 @@ public static class BuildCairo
 
     private static void BuildHustlerUnit(Transform p, string name, Vector3 a, Vector3 b, float spd, int amt, string line)
     {
-        // Real rigged CC0 Quaternius humanoid + Animator Walk/Idle + REAL jointed bone RAGDOLL ([F] shove or Taxi ram)!
+        // Authentic Egyptian desert hustlers (keffiyeh + bold robes, NO straw hats / NO construction hard hats!)
         var g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = a;
-        string[] models = { "Farmer", "Adventurer", "Beach", "Casual_2" };
+        string[] models = { "Casual_2", "Beach", "Adventurer" };
         string model = models[Mathf.Abs(name.GetHashCode()) % models.Length];
         var tints = new System.Collections.Generic.Dictionary<string, Color>
         {
-            { "Skin", Palette.Hex("#BA8559") },
-            { "LightBlue", Palette.Hex("#C93A2B") },
+            { "Skin", Palette.Hex("#B3794D") },
             { "LightBrown", Palette.Hex("#C93A2B") },
             { "Green", Palette.Hex("#B83227") },
             { "Red_Dark", Palette.Hex("#B83227") }
         };
         var rig = CharacterRigBuilder.SpawnRig(model, g.transform, 1.0f, tints, defaultState: "Walk", runThreshold: 5.5f);
+        if (rig != null)
+            CharacterRigBuilder.AttachEgyptianKeffiyeh(rig, mWhite, mBlack);
 
         var ai = g.AddComponent<CairoHustlerAI>();
         ai.pointA = a; ai.pointB = b; ai.speed = spd; ai.scamDollars = amt; ai.scamLine = line;
@@ -1292,17 +1357,11 @@ public static class BuildCairo
 
     private static void BuildFriendsOutside(Transform p)
     {
+        // EXACT Peter Rubclub from Cairo Chaos with ALL 3 skins ([P] cycles Pyramid Drip / Keffiyeh Legend / Cairo Tank!)
         var r = new GameObject("PeterReunited").transform; r.SetParent(p, false);
         r.position = new Vector3(3.8f, 0.02f, -6.0f); r.rotation = Quaternion.Euler(0f, -155f, 0f);
-        var tints = new System.Collections.Generic.Dictionary<string, Color>
-        {
-            { "Purple", Palette.Hex("#4A3A59") },
-            { "LightBlue", Palette.Hex("#4D7599") },
-            { "Skin", Palette.Hex("#F0C8A8") }
-        };
-        var rig = CharacterRigBuilder.SpawnRig("Casual_Hoodie", r, 1.02f, tints, periodicWave: true);
-        if (rig != null)
-            CharacterRigBuilder.DressPeterAccessories(rig, mCap, mCapPatch, mBagTrim, mLens, mBeard, mBag, mBagTrim, mCig: mWhite);
+        CharacterRigBuilder.BuildCairoChaosPeter(r, PeterSkinVariant.PyramidDrip, allowHotkeyCycle: true,
+            out _, out _, out _, out _, out _);
     }
 
     private static void BuildKeffiyehSeller(Transform p, Vector3 pos)

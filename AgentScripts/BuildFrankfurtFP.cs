@@ -504,15 +504,8 @@ public static class BuildFrankfurtFP
     private static GameObject BuildPeter(out PeterFollower pf)
     {
         var root = new GameObject("PeterRubclub");
-        var tints = new System.Collections.Generic.Dictionary<string, Color>
-        {
-            { "Purple", Palette.Hex("#4A3A59") },
-            { "LightBlue", Palette.Hex("#4D7599") },
-            { "Skin", Palette.Hex("#F0C8A8") }
-        };
-        var rig = CharacterRigBuilder.SpawnRig("Casual_Hoodie", root.transform, 1.0f, tints, periodicWave: false, defaultState: "Idle", runThreshold: 4.5f);
-        if (rig != null)
-            CharacterRigBuilder.DressPeterAccessories(rig, mCap, mCapPatch, mBagTrim, mLens, mBeard, mBag, mBagTrim, mCig: mWhite);
+        CharacterRigBuilder.BuildCairoChaosPeter(root.transform, PeterSkinVariant.PyramidDrip, allowHotkeyCycle: true,
+            out Transform torso, out Transform ll, out Transform rl, out Transform la, out Transform ra);
 
         // Soft trigger collider on Peter so slow-spill gag fires when he walks across spills
         var cap = root.AddComponent<CapsuleCollider>();
@@ -521,6 +514,11 @@ public static class BuildFrankfurtFP
         cap.center = new Vector3(0f, 0.9f, 0f);
 
         pf = root.AddComponent<PeterFollower>();
+        pf.torsoPivot = torso;
+        pf.leftLeg = ll;
+        pf.rightLeg = rl;
+        pf.leftArm = la;
+        pf.rightArm = ra;
         return root;
     }
 

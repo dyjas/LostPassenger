@@ -811,22 +811,9 @@ public static class BuildLevel2Night
     private static void BuildPeterNpc(Transform p, string name, Vector3 pos, float yaw, bool keffiyeh, bool tank)
     {
         var r = new GameObject(name).transform; r.SetParent(p, false); r.position = pos; r.rotation = Quaternion.Euler(0f, yaw, 0f);
-        string model = tank ? "Beach" : "Casual_Hoodie";
-        var tints = new System.Collections.Generic.Dictionary<string, Color>
-        {
-            { "Skin", Palette.Hex("#F0C8A8") },
-            { "Purple", Palette.Hex("#4A3A59") },
-            { "Red_Dark", Palette.Hex("#A5B0BD") },
-            { "LightBlue", Palette.Hex("#4D7599") }
-        };
-        var rig = CharacterRigBuilder.SpawnRig(model, r, 1.0f, tints, periodicWave: true);
-        if (rig != null)
-        {
-            CharacterRigBuilder.DressPeterAccessories(
-                rig, mCap, mCapPatch, mBagTrim, mLens, mBeard, mBag, mBagTrim,
-                mKeff: keffiyeh ? mKeff : null,
-                mCig: mWhite);
-        }
+        PeterSkinVariant variant = keffiyeh ? PeterSkinVariant.KeffiyehLegend : (tank ? PeterSkinVariant.CairoTank : PeterSkinVariant.PyramidDrip);
+        CharacterRigBuilder.BuildCairoChaosPeter(r, variant, allowHotkeyCycle: false,
+            out _, out _, out _, out _, out _);
     }
 
     private static void BuildDustMotes(Transform p)
