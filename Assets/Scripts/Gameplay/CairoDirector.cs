@@ -107,6 +107,7 @@ namespace LostPassenger.FP
         private float chatTimer;
         private float bannerTimer;
         private float paranoiaTimer;
+        private float hudRefreshTimer;
         private float baseFov = 70f;
         private bool ended;
         private System.Action pendingChoiceA;
@@ -204,6 +205,11 @@ namespace LostPassenger.FP
             RefreshHUD();
         }
 
+        public void SetJournalOpenState(bool open)
+        {
+            IsModalOpen = open;
+        }
+
         public void CloseAllModals()
         {
             IsModalOpen = false;
@@ -211,6 +217,8 @@ namespace LostPassenger.FP
             if (noteModal != null) noteModal.SetActive(false);
             if (vaultModal != null) vaultModal.SetActive(false);
             if (sphinxModal != null) sphinxModal.SetActive(false);
+            if (CairoJournal.Instance != null && CairoJournal.Instance.journalModal != null)
+                CairoJournal.Instance.journalModal.SetActive(false);
             if (IsRunning && !ended && player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
         }
 
@@ -222,9 +230,16 @@ namespace LostPassenger.FP
             noteModal.SetActive(true);
             string val = note.noteKind == GizaNoteKind.VaultDigit
                 ? VaultCode[Mathf.Clamp(note.index, 0, VaultCode.Length - 1)].ToString()
-                : SphinxOrder[Mathf.Clamp(note.index, 0, SphinxOrder.Length - 1)];
+                : (note.noteKind == GizaNoteKind.SphinxOrder
+                    ? SphinxOrder[Mathf.Clamp(note.index, 0, SphinxOrder.Length - 1)]
+                    : "");
+            string resolved = note.noteKind == GizaNoteKind.DiaryLore
+                ? note.bodyTemplate
+                : string.Format(note.bodyTemplate, note.index + 1, val);
             if (noteTitleText != null) noteTitleText.text = note.title;
-            if (noteBodyText != null) noteBodyText.text = string.Format(note.bodyTemplate, note.index + 1, val);
+            if (noteBodyText != null) noteBodyText.text = resolved;
+            CairoJournal.Instance?.RecordNote(note, resolved);
+            RefreshHUD();
             if (player != null) { player.ControlsActive = false; player.SetCursorLocked(false); }
         }
 
@@ -536,17 +551,23 @@ namespace LostPassenger.FP
             }
             if (checklistText != null)
             {
-                string sV = HasEgpPack ? "[X]" : "[ ]";
-                string sS = HasSphinxMedallion ? "[X]" : "[ ]";
-                string sB = StopsDone >= totalStops ? "[X]" : "[ ]";
-                string sK = KeffiyehUnlocked ? "[!]" : "[ ]";
-                checklistText.text =
-                    $"THE LOST PASSPORT (HARD)\n" +
-                    $"{sV} Exchange Vault (4 Notes)\n" +
-                    $"{sS} Sphinx Runes (3 Tablets)\n" +
-                    $"{sB} Bazaar Stops ({StopsDone}/{totalStops})\n" +
-                    $"{sK} Keffiyeh Seller Finale!\n" +
-                    $"Chests: {ChestsOpened}/{totalChests}  •  Clues: {MemoriesFound}/{totalMemories}";
+                if (CairoJournal.Instance != null)
+                {
+                    checklistText.text = CairoJournal.Instance.BuildActiveTaskSummary(this);
+                }
+                else
+                {
+                    string sV = HasEgpPack ? "[X]" : "[ ]";
+                    string sS = HasSphinxMedallion ? "[X]" : "[ ]";
+                    string sB = StopsDone >= totalStops ? "[X]" : "[ ]";
+                    string sK = KeffiyehUnlocked ? "[!]" : "[ ]";
+                    checklistText.text =
+                        $"THE LOST PASSPORT\n" +
+                        $"{sV} Exchange Vault (4 Notes)\n" +
+                        $"{sS} Sphinx Runes (3 Tablets)\n" +
+                        $"{sB} Bazaar Stops ({StopsDone}/{totalStops})\n" +
+                        $"{sK} Keffiyeh Seller Finale!";
+                }
             }
         }
 
@@ -572,6 +593,15 @@ namespace LostPassenger.FP
 
         private void Update()
         {
+            if (IsRunning && !IsModalOpen)
+            {
+                hudRefreshTimer -= Time.deltaTime;
+                if (hudRefreshTimer <= 0f)
+                {
+                    hudRefreshTimer = 0.4f;
+                    RefreshHUD();
+                }
+            }
             if (IsModalOpen && escKey != null && escKey.WasPressedThisFrame())
             {
                 CloseAllModals();

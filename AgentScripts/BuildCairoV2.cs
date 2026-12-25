@@ -812,6 +812,18 @@ public static class BuildCairoV2
         BuildNoteProp(pz, "Tablet3_SpiceShop", new Vector3(-57f, 1.1f, 107f), GizaNoteKind.SphinxOrder, 2,
             "ANCIENT TABLET III", "Inside Spice Merchant shop:\n\nRUNE #{0}: {1}");
 
+        // 5 Bonus Story Diary Pages (Resident Evil-style files filed automatically in [J] Journal!)
+        BuildNoteProp(pz, "Diary1_PetersWallet", new Vector3(0f, 7.85f, -31f), GizaNoteKind.DiaryLore, 0,
+            "PETER'S WALLET NOTE", "Exchanged ALL Polish zloty into USD!\nNobody in Giza takes USD except duty free.\nTIP: Collect 4 Vault Notes to unlock EGP!");
+        BuildNoteProp(pz, "Diary2_SupasBackroom", new Vector3(29f, 1.25f, 20f), GizaNoteKind.DiaryLore, 1,
+            "SUPA'S CIG LEDGER", "Real cig price: $2.\nTourist price: $10 (if they don't know!).\nTIP: Flex 2 Zilla [4] to save cash & grab cigs [3]!");
+        BuildNoteProp(pz, "Diary3_BakeryNote", new Vector3(56f, 1.25f, 36f), GizaNoteKind.DiaryLore, 2,
+            "BAKERY PITA RECEIPT", "Pita & still water were literally FREE.\nCasper offered water — Peter chose SPARKLING [5]!\nTIP: Keep Lay's [2] for Hashish Paranoia!");
+        BuildNoteProp(pz, "Diary4_CasperDiary", new Vector3(-40f, 1.0f, 14f), GizaNoteKind.DiaryLore, 3,
+            "CASPER'S TRIP DIARY", "Day 1 without Peter: thought Giza would kill us.\nDay 2: Peter arrived with all our bags!\nTIP: Press [7] for the White EGYPT Bucket Hat (-50% scams)!");
+        BuildNoteProp(pz, "Diary5_KeffiyehHint", new Vector3(-44f, 1.1f, 200f), GizaNoteKind.DiaryLore, 4,
+            "KEFFIYEH SELLER'S NOTE", "To recover Peter's passport at the Great Pyramid:\n1) Crack Exchange Vault (NE District)\n2) Solve Sphinx Pedestal (North Plateau)\n3) Complete all 4 Bazaar Story Stops!");
+
         // Exchange Vault (NE district)
         var vault = Prim(PrimitiveType.Cube, "ExchangeVault", pz, new Vector3(44f, 1.0f, 92f), new Vector3(1.8f, 2.0f, 1.6f), mBlack, true);
         var vLed = Prim(PrimitiveType.Sphere, "LED", vault.transform, new Vector3(0f, 0.35f, -0.58f), Vector3.one * 0.25f, mRed).GetComponent<Renderer>();
@@ -1108,14 +1120,16 @@ public static class BuildCairoV2
         hud.GetComponent<Image>().raycastTarget = false;
         dir.hudPanel = hud.gameObject;
 
-        // Top-Left Checklist
-        var cl = UIPanel("Checklist", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(162f, -66f), new Vector2(300f, 112f), new Color(0.08f, 0.11f, 0.16f, 0.80f));
-        dir.checklistText = UIText("Chk", cl, "", 13.5f, Palette.AccentGold, TextAlignmentOptions.TopLeft);
+        // Top-Left ONE-AT-A-TIME Resident Evil Objective Card!
+        var cl = UIPanel("Checklist", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(182f, -56f), new Vector2(340f, 92f), new Color(0.06f, 0.09f, 0.14f, 0.88f));
+        UIPanel("TaskGoldBar", cl, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(2f, 0f), new Vector2(4f, 0f), Palette.AccentGold).GetComponent<Image>().raycastTarget = false;
+        dir.checklistText = UIText("Chk", cl, "", 13.0f, Palette.LightText, TextAlignmentOptions.TopLeft);
+        dir.checklistText.richText = true;
         dir.checklistText.rectTransform.anchorMin = Vector2.zero; dir.checklistText.rectTransform.anchorMax = Vector2.one;
-        dir.checklistText.rectTransform.offsetMin = new Vector2(10f, 6f); dir.checklistText.rectTransform.offsetMax = new Vector2(-10f, -8f);
+        dir.checklistText.rectTransform.offsetMin = new Vector2(14f, 8f); dir.checklistText.rectTransform.offsetMax = new Vector2(-10f, -10f);
 
-        // Squad Patience Meter right under Checklist!
-        var patBox = UIPanel("PatienceBox", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(162f, -142f), new Vector2(300f, 28f), new Color(0.08f, 0.11f, 0.16f, 0.85f));
+        // Squad Patience Meter right under Active Task!
+        var patBox = UIPanel("PatienceBox", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(182f, -124f), new Vector2(340f, 26f), new Color(0.08f, 0.11f, 0.16f, 0.85f));
         var patFillRt = UIPanel("Fill", patBox, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.24f, 0.84f, 0.48f));
         var patFill = patFillRt.GetComponent<Image>(); patFill.type = Image.Type.Filled; patFill.fillMethod = Image.FillMethod.Horizontal; patFill.fillAmount = 0.85f;
         var patTxt = UIText("Lbl", patBox, "PATIENCE 85%  •  VIBING", 12.5f, Color.white);
@@ -1162,8 +1176,8 @@ public static class BuildCairoV2
         var inv = playerGo.GetComponent<CairoSnackInventory>();
         if (inv != null) { inv.snackHudText = itemTxt; inv.hatBrimOverlay = brim.gameObject; }
 
-        var bot = UIPanel("BottomBar", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(990f, 30f), new Color(0.08f, 0.11f, 0.16f, 0.78f));
-        var bt = UIText("BT", bot, "WASD: WALK • E: INTERACT • 1-7: USABLE ITEMS • LMB: USE • G: GRAB/DROP LOOT • F: SHOVE • P: PETER SKIN • TAB: MAP • C: CAM • T: TIME", 10.6f, Color.white);
+        var bot = UIPanel("BottomBar", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(1060f, 30f), new Color(0.08f, 0.11f, 0.16f, 0.78f));
+        var bt = UIText("BT", bot, "WASD: WALK • E: INSPECT • J: JOURNAL • 1-7: ITEMS • LMB: USE • G: LOOT • F: SHOVE • P: PETER SKIN • TAB: MAP • C: CAM • T: TIME", 10.6f, Color.white);
         bt.rectTransform.anchorMin = Vector2.zero; bt.rectTransform.anchorMax = Vector2.one; bt.rectTransform.sizeDelta = Vector2.zero;
 
         // Chat Toast (lifted cleanly above the ItemBelt bar!)
@@ -1188,8 +1202,44 @@ public static class BuildCairoV2
         var nm = UIPanel("NoteModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 260f), new Color(0.95f, 0.90f, 0.78f, 0.98f));
         dir.noteTitleText = UIText("NT", nm, "", 21f, Palette.ShadowDark); dir.noteTitleText.rectTransform.anchoredPosition = new Vector2(0f, 88f); dir.noteTitleText.rectTransform.sizeDelta = new Vector2(420f, 36f);
         dir.noteBodyText = UIText("NB", nm, "", 16f, Palette.ShadowDark); dir.noteBodyText.rectTransform.anchoredPosition = new Vector2(0f, 8f); dir.noteBodyText.rectTransform.sizeDelta = new Vector2(420f, 110f);
-        dir.noteCloseBtn = UIBtn("Close", nm, "CLOSE [ESC]", Palette.ShadowDark, Palette.AccentGold, new Vector2(0f, -86f), new Vector2(200f, 40f), out _);
+        dir.noteCloseBtn = UIBtn("Close", nm, "SAVED TO JOURNAL [ESC]", Palette.ShadowDark, Palette.AccentGold, new Vector2(0f, -86f), new Vector2(260f, 40f), out _);
         nm.gameObject.SetActive(false); dir.noteModal = nm.gameObject;
+
+        // Resident Evil-style Trip Diary / Journal Modal ([J]!)
+        var jm = UIPanel("JournalModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 480f), new Color(0.11f, 0.13f, 0.18f, 0.96f));
+        UIPanel("JGoldTop", jm, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -3f), new Vector2(0f, 6f), Palette.AccentGold).GetComponent<Image>().raycastTarget = false;
+        var jHdr = UIText("JHdr", jm, "TRIP JOURNAL  •  LOST PASSENGER", 22f, Palette.AccentGold, TextAlignmentOptions.Left);
+        jHdr.rectTransform.anchoredPosition = new Vector2(-145f, 200f); jHdr.rectTransform.sizeDelta = new Vector2(450f, 36f);
+        var jStepBg = UIPanel("JStepBg", jm, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 128f), new Vector2(740f, 82f), new Color(0.06f, 0.08f, 0.12f, 0.90f));
+        var jStep = UIText("JStep", jStepBg, "", 15f, Color.white, TextAlignmentOptions.Left);
+        jStep.richText = true;
+        jStep.rectTransform.anchorMin = Vector2.zero; jStep.rectTransform.anchorMax = Vector2.one;
+        jStep.rectTransform.offsetMin = new Vector2(16f, 8f); jStep.rectTransform.offsetMax = new Vector2(-16f, -8f);
+        var jCodes = UIText("JCodes", jm, "", 16f, Palette.PropTealLight, TextAlignmentOptions.Left);
+        jCodes.richText = true;
+        jCodes.rectTransform.anchoredPosition = new Vector2(0f, 56f); jCodes.rectTransform.sizeDelta = new Vector2(740f, 48f);
+        var jPage = UIPanel("JPage", jm, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -66f), new Vector2(740f, 178f), new Color(0.95f, 0.90f, 0.78f, 0.98f));
+        var jCnt = UIText("JCnt", jm, "COLLECTED NOTES: 0 / 12", 13.5f, Palette.AccentGold, TextAlignmentOptions.Right);
+        jCnt.rectTransform.anchoredPosition = new Vector2(210f, 200f); jCnt.rectTransform.sizeDelta = new Vector2(300f, 26f);
+        var jEntryHdr = UIText("JEHdr", jPage, "NO NOTES YET", 18f, Palette.ShadowDark, TextAlignmentOptions.Left);
+        jEntryHdr.rectTransform.anchoredPosition = new Vector2(0f, 60f); jEntryHdr.rectTransform.sizeDelta = new Vector2(690f, 32f);
+        var jEntryBody = UIText("JEBody", jPage, "", 15.5f, Palette.ShadowDark, TextAlignmentOptions.TopLeft);
+        jEntryBody.rectTransform.anchoredPosition = new Vector2(0f, -18f); jEntryBody.rectTransform.sizeDelta = new Vector2(690f, 114f);
+        var jPrev = UIBtn("JPrev", jm, "< PREV", Palette.WallPanel, Color.white, new Vector2(-240f, -196f), new Vector2(140f, 40f), out _);
+        var jClose = UIBtn("JClose", jm, "CLOSE [J / ESC]", Palette.HazardOrange, Color.white, new Vector2(0f, -196f), new Vector2(220f, 40f), out _);
+        var jNext = UIBtn("JNext", jm, "NEXT >", Palette.WallPanel, Color.white, new Vector2(240f, -196f), new Vector2(140f, 40f), out _);
+        jm.gameObject.SetActive(false);
+
+        var journal = dir.gameObject.AddComponent<CairoJournal>();
+        journal.journalModal = jm.gameObject;
+        journal.activeStepText = jStep;
+        journal.codesText = jCodes;
+        journal.entryCountText = jCnt;
+        journal.entryHeaderText = jEntryHdr;
+        journal.entryBodyText = jEntryBody;
+        journal.prevEntryBtn = jPrev;
+        journal.nextEntryBtn = jNext;
+        journal.closeBtn = jClose;
 
         // Vault Keypad Modal
         var vm = UIPanel("VaultModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360f, 420f), new Color(0.08f, 0.11f, 0.16f, 0.97f));

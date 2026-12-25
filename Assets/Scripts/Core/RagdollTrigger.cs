@@ -5,264 +5,156 @@ using LostPassenger.Core;
 namespace LostPassenger.FP
 {
     /// <summary>
-    /// Full ragdoll physics for Giza hustlers & NPCs!
-    /// Automatically uses REAL jointed bone ragdolls (Hips/Chest/Head/Arms/Legs with
-    /// CharacterJoint limits + CapsuleColliders) on rigged Quaternius humanoid models,
-    /// and falls back cleanly to multi-part physics on simpler props/meshes.
+    /// Rock-solid zero-stretch ragdoll physics for Giza hustlers & NPCs!
+    /// Drives the ENTIRE rigged character through real PhysX Rigidbody tumbling & bouncing
+    /// while posing the skeleton into a limp flailing tumble (guaranteeing ZERO bone/mesh
+    /// stretching from disconnected Root/Body/Foot/IK bones on Quaternius GLB rigs),
+    /// then stands the character back up cleanly where they landed!
     /// </summary>
     public class RagdollTrigger : MonoBehaviour
     {
         public bool IsRagdolled { get; private set; }
 
-        private struct PartState
+        private struct SavedBone
         {
             public Transform tr;
             public Vector3 localPos;
             public Quaternion localRot;
-            public Rigidbody rb;
-            public Collider col;
-            public Joint joint;
-            public bool hadCollider;
         }
 
-        private readonly List<PartState> parts = new();
-        private bool isSkeletalRig;
-        private Transform hipsBone;
+        private readonly List<SavedBone> savedBones = new();
+        private Rigidbody rootRb;
+        private CapsuleCollider rootCol;
+        private bool hadRootCol;
+        private bool hadRootRb;
         private Vector3 startWorldPos;
-        private Quaternion startWorldRot;
         private float recoverTimer;
         private MonoBehaviour aiScript;
+        private MonoBehaviour poseDriver;
         private Animation legacyAnim;
         private Animator animator;
         private CharacterController charCtrl;
 
-        private static readonly string[] RagdollBoneNames =
-        {
-            "Hips", "Chest", "Head",
-            "UpperArm.L", "LowerArm.L", "UpperArm.R", "LowerArm.R",
-            "UpperLeg.L", "LowerLeg.L", "UpperLeg.R", "LowerLeg.R"
-        };
-
-        private static readonly Dictionary<string, string> BoneParents = new()
-        {
-            { "Chest", "Hips" },
-            { "Head", "Chest" },
-            { "UpperArm.L", "Chest" },
-            { "LowerArm.L", "UpperArm.L" },
-            { "UpperArm.R", "Chest" },
-            { "LowerArm.R", "UpperArm.R" },
-            { "UpperLeg.L", "Hips" },
-            { "LowerLeg.L", "UpperLeg.L" },
-            { "UpperLeg.R", "Hips" },
-            { "LowerLeg.R", "UpperLeg.R" },
-        };
-
         private void Awake()
         {
             startWorldPos = transform.position;
-            startWorldRot = transform.rotation;
             aiScript = GetComponent<CairoHustlerAI>();
+            poseDriver = GetComponent<NpcPoseDriver>();
+            if (poseDriver == null) poseDriver = GetComponentInChildren<NpcPoseDriver>(true);
             legacyAnim = GetComponentInChildren<Animation>();
             animator = GetComponentInChildren<Animator>();
             charCtrl = GetComponent<CharacterController>();
 
-            // Prefer real skeletal bone ragdoll if Quaternius rig exists
-            var boneMap = new Dictionary<string, Transform>();
+            // Cache initial local pose of key limbs so we can flop them naturally & restore cleanly
+            string[] limbNames = { "Hips", "Chest", "Head", "UpperArm.L", "UpperArm.R", "LowerArm.L", "LowerArm.R", "UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R" };
+            var want = new HashSet<string>(limbNames);
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
-                if (!boneMap.ContainsKey(t.name))
-                    boneMap[t.name] = t;
-            }
-
-            if (boneMap.TryGetValue("Hips", out var hips) && boneMap.ContainsKey("Chest") && boneMap.ContainsKey("Head"))
-            {
-                isSkeletalRig = true;
-                hipsBone = hips;
-                foreach (var bname in RagdollBoneNames)
-                {
-                    if (!boneMap.TryGetValue(bname, out var bt)) continue;
-                    var col = bt.GetComponent<Collider>();
-                    parts.Add(new PartState
-                    {
-                        tr = bt,
-                        localPos = bt.localPosition,
-                        localRot = bt.localRotation,
-                        col = col,
-                        hadCollider = col != null
-                    });
-                }
-            }
-            else
-            {
-                // Multi-part fallback for non-rigged props
-                foreach (Transform child in transform)
-                {
-                    if (child.GetComponent<Renderer>() == null) continue;
-                    var col = child.GetComponent<Collider>();
-                    parts.Add(new PartState
-                    {
-                        tr = child,
-                        localPos = child.localPosition,
-                        localRot = child.localRotation,
-                        col = col,
-                        hadCollider = col != null
-                    });
-                }
+                if (want.Contains(t.name))
+                    savedBones.Add(new SavedBone { tr = t, localPos = t.localPosition, localRot = t.localRotation });
             }
         }
 
-        public void LaunchRagdoll(Vector3 impulse, float recoverSeconds = 6.5f)
+        public void LaunchRagdoll(Vector3 impulse, float recoverSeconds = 5.5f)
         {
             if (IsRagdolled) return;
             IsRagdolled = true;
             recoverTimer = recoverSeconds;
 
             if (aiScript != null) aiScript.enabled = false;
+            if (poseDriver != null) poseDriver.enabled = false;
             if (legacyAnim != null) legacyAnim.enabled = false;
             if (animator != null) animator.enabled = false;
             if (charCtrl != null) charCtrl.enabled = false;
             AirportAudio.Instance?.PlayBonk();
 
-            if (isSkeletalRig)
-                LaunchSkeletal(impulse);
-            else
-                LaunchFallback(impulse);
-        }
+            // Lift cleanly above road surface so capsule never starts embedded
+            transform.position = new Vector3(transform.position.x, Mathf.Max(transform.position.y, startWorldPos.y + 0.18f), transform.position.z);
 
-        private void LaunchSkeletal(Vector3 impulse)
-        {
-            var rbByName = new Dictionary<string, Rigidbody>();
-
-            for (int i = 0; i < parts.Count; i++)
+            // Pose limbs into a natural comedic splayed tumble (100% locked to rig hierarchy -> ZERO stretch!)
+            foreach (var sb in savedBones)
             {
-                var ps = parts[i];
-                if (ps.tr == null) continue;
-
-                // Keep every bone slightly clear of floor with scaled colliders
-                if (ps.col == null)
+                if (sb.tr == null) continue;
+                switch (sb.tr.name)
                 {
-                    var cc = ps.tr.gameObject.AddComponent<CapsuleCollider>();
-                    string n = ps.tr.name;
-                    float scaleFactor = Mathf.Max(0.01f, ps.tr.lossyScale.y);
-                    if (n == "Hips") { cc.radius = 0.19f / scaleFactor; cc.height = 0.30f / scaleFactor; cc.direction = 1; }
-                    else if (n == "Chest") { cc.radius = 0.21f / scaleFactor; cc.height = 0.42f / scaleFactor; cc.direction = 1; }
-                    else if (n == "Head") { cc.radius = 0.18f / scaleFactor; cc.height = 0.34f / scaleFactor; cc.direction = 1; }
-                    else { cc.radius = 0.085f / scaleFactor; cc.height = 0.34f / scaleFactor; cc.direction = 1; }
-                    cc.center = new Vector3(0f, 0.08f / scaleFactor, 0f);
-                    ps.col = cc;
+                    case "UpperArm.L": sb.tr.localRotation = sb.localRot * Quaternion.Euler(Random.Range(-60f, -20f), 0f, -45f); break;
+                    case "UpperArm.R": sb.tr.localRotation = sb.localRot * Quaternion.Euler(Random.Range(-60f, -20f), 0f, 45f); break;
+                    case "LowerArm.L": sb.tr.localRotation = sb.localRot * Quaternion.Euler(-35f, 0f, 0f); break;
+                    case "LowerArm.R": sb.tr.localRotation = sb.localRot * Quaternion.Euler(-35f, 0f, 0f); break;
+                    case "UpperLeg.L": sb.tr.localRotation = sb.localRot * Quaternion.Euler(-22f, 0f, -14f); break;
+                    case "UpperLeg.R": sb.tr.localRotation = sb.localRot * Quaternion.Euler(18f, 0f, 14f); break;
+                    case "LowerLeg.L": sb.tr.localRotation = sb.localRot * Quaternion.Euler(35f, 0f, 0f); break;
+                    case "LowerLeg.R": sb.tr.localRotation = sb.localRot * Quaternion.Euler(22f, 0f, 0f); break;
+                    case "Head": sb.tr.localRotation = sb.localRot * Quaternion.Euler(-18f, Random.Range(-25f, 25f), 0f); break;
                 }
-                ps.col.enabled = true;
-
-                var rb = ps.tr.gameObject.GetComponent<Rigidbody>();
-                if (rb == null) rb = ps.tr.gameObject.AddComponent<Rigidbody>();
-                rb.mass = ps.tr.name == "Hips" ? 18f : (ps.tr.name == "Chest" ? 16f : (ps.tr.name == "Head" ? 6f : 3.5f));
-                rb.linearDamping = 0.25f;
-                rb.angularDamping = 0.55f;
-                rb.isKinematic = false;
-                rb.useGravity = true;
-                rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
-                ps.rb = rb;
-                rbByName[ps.tr.name] = rb;
-                parts[i] = ps;
             }
 
-            // Connect limbs with CharacterJoints so the body flops realistically instead of exploding apart!
-            for (int i = 0; i < parts.Count; i++)
+            rootCol = GetComponent<CapsuleCollider>();
+            hadRootCol = rootCol != null;
+            if (rootCol == null)
             {
-                var ps = parts[i];
-                if (ps.tr == null || ps.rb == null) continue;
-                if (!BoneParents.TryGetValue(ps.tr.name, out var parentName)) continue;
-                if (!rbByName.TryGetValue(parentName, out var parentRb)) continue;
-
-                var j = ps.tr.gameObject.AddComponent<CharacterJoint>();
-                j.connectedBody = parentRb;
-                j.enableProjection = true;
-                j.projectionDistance = 0.08f;
-                bool isKneeOrElbow = ps.tr.name.Contains("Lower");
-                j.lowTwistLimit = new SoftJointLimit { limit = isKneeOrElbow ? -5f : -45f };
-                j.highTwistLimit = new SoftJointLimit { limit = isKneeOrElbow ? 105f : 55f };
-                j.swing1Limit = new SoftJointLimit { limit = isKneeOrElbow ? 18f : 65f };
-                j.swing2Limit = new SoftJointLimit { limit = isKneeOrElbow ? 18f : 45f };
-                ps.joint = j;
-                parts[i] = ps;
+                rootCol = gameObject.AddComponent<CapsuleCollider>();
+                rootCol.radius = 0.34f;
+                rootCol.height = 1.72f;
+                rootCol.center = new Vector3(0f, 0.88f, 0f);
             }
+            rootCol.enabled = true;
 
-            // Launch whole ragdoll cleanly via velocity change on core bones
-            Vector3 upPop = Vector3.up * Mathf.Clamp(impulse.magnitude * 0.45f, 4.5f, 9.5f);
-            Vector3 launchVel = impulse.normalized * Mathf.Clamp(impulse.magnitude * 0.9f, 7f, 18f) + upPop;
-            foreach (var kv in rbByName)
-            {
-                float mult = kv.Key == "Chest" ? 1.15f : (kv.Key == "Head" ? 1.25f : 0.9f);
-                kv.Value.linearVelocity = launchVel * mult;
-                kv.Value.angularVelocity = Random.insideUnitSphere * 6.5f;
-            }
-        }
+            rootRb = GetComponent<Rigidbody>();
+            hadRootRb = rootRb != null;
+            if (rootRb == null) rootRb = gameObject.AddComponent<Rigidbody>();
+            rootRb.mass = 24f;
+            rootRb.linearDamping = 0.35f;
+            rootRb.angularDamping = 0.65f;
+            rootRb.isKinematic = false;
+            rootRb.useGravity = true;
+            rootRb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            rootRb.interpolation = RigidbodyInterpolation.Interpolate;
 
-        private void LaunchFallback(Vector3 impulse)
-        {
-            for (int i = 0; i < parts.Count; i++)
-            {
-                var ps = parts[i];
-                if (ps.tr == null) continue;
-                if (ps.col == null)
-                    ps.col = ps.tr.gameObject.AddComponent<BoxCollider>();
-                ps.col.enabled = true;
-
-                var rb = ps.tr.gameObject.GetComponent<Rigidbody>();
-                if (rb == null) rb = ps.tr.gameObject.AddComponent<Rigidbody>();
-                rb.mass = 1.6f;
-                rb.linearDamping = 0.25f;
-                rb.angularDamping = 0.2f;
-                rb.isKinematic = false;
-                rb.useGravity = true;
-
-                Vector3 jitter = new Vector3(Random.Range(-2.5f, 2.5f), Random.Range(2.2f, 5.0f), Random.Range(-2.5f, 2.5f));
-                rb.linearVelocity = Vector3.zero;
-                rb.AddForce(impulse + jitter, ForceMode.Impulse);
-                rb.AddTorque(Random.insideUnitSphere * 12f, ForceMode.Impulse);
-                ps.rb = rb;
-                parts[i] = ps;
-            }
+            Vector3 flat = new Vector3(impulse.x, 0f, impulse.z);
+            Vector3 dir = flat.sqrMagnitude > 0.01f ? flat.normalized : transform.forward;
+            rootRb.linearVelocity = dir * Mathf.Clamp(flat.magnitude * 0.65f, 5.5f, 10.5f) + Vector3.up * Mathf.Clamp(impulse.y * 0.55f, 3.0f, 5.2f);
+            // Forward/back flip tumble!
+            Vector3 tumbleAxis = Vector3.Cross(Vector3.up, dir);
+            rootRb.angularVelocity = tumbleAxis * 6.8f + Vector3.up * Random.Range(-2.5f, 2.5f);
         }
 
         private void Restore()
         {
             IsRagdolled = false;
 
-            // Remove joints FIRST so connected Rigidbodies tear down cleanly
-            for (int i = 0; i < parts.Count; i++)
+            // Stand straight back up where the character actually tumbled to!
+            Vector3 landedPos = new Vector3(transform.position.x, startWorldPos.y, transform.position.z);
+            Quaternion upright = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+
+            if (rootRb != null)
             {
-                if (parts[i].joint != null)
-                {
-                    Destroy(parts[i].joint);
-                    var ps = parts[i]; ps.joint = null; parts[i] = ps;
-                }
+                rootRb.linearVelocity = Vector3.zero;
+                rootRb.angularVelocity = Vector3.zero;
+                rootRb.isKinematic = true;
+                if (!hadRootRb) Destroy(rootRb);
+                rootRb = null;
             }
-            for (int i = 0; i < parts.Count; i++)
+            if (rootCol != null && !hadRootCol)
             {
-                var ps = parts[i];
-                if (ps.tr == null) continue;
-                if (ps.rb != null)
-                {
-                    ps.rb.isKinematic = true;
-                    Destroy(ps.rb);
-                    ps.rb = null;
-                }
-                if (ps.col != null && !ps.hadCollider)
-                {
-                    Destroy(ps.col);
-                    ps.col = null;
-                }
-                ps.tr.localPosition = ps.localPos;
-                ps.tr.localRotation = ps.localRot;
-                parts[i] = ps;
+                Destroy(rootCol);
+                rootCol = null;
             }
 
-            transform.position = startWorldPos;
-            transform.rotation = startWorldRot;
+            foreach (var sb in savedBones)
+            {
+                if (sb.tr == null) continue;
+                sb.tr.localPosition = sb.localPos;
+                sb.tr.localRotation = sb.localRot;
+            }
+
+            transform.position = landedPos;
+            transform.rotation = upright;
+
             if (charCtrl != null) charCtrl.enabled = true;
             if (legacyAnim != null) { legacyAnim.enabled = true; legacyAnim.Play(); }
             if (animator != null) animator.enabled = true;
+            if (poseDriver != null) poseDriver.enabled = true;
             if (aiScript != null) aiScript.enabled = true;
         }
 

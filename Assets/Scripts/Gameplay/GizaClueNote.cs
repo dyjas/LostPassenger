@@ -3,12 +3,11 @@ using UnityEngine.InputSystem;
 
 namespace LostPassenger.FP
 {
-    public enum GizaNoteKind { VaultDigit, SphinxOrder }
+    public enum GizaNoteKind { VaultDigit, SphinxOrder, DiaryLore }
 
     /// <summary>
-    /// World clue note or ancient Sphinx tablet scattered across Giza Open World!
-    /// Press [E] close by to inspect — reveals randomized digits for the Exchange Vault
-    /// OR the exact 3-symbol order for the Sphinx Relic Pedestal!
+    /// World clue note, ancient Sphinx tablet, or trip diary page scattered across Giza!
+    /// Press [E] close by to read & automatically file it into your Trip Journal ([J])!
     /// </summary>
     public class GizaClueNote : MonoBehaviour
     {
@@ -16,7 +15,7 @@ namespace LostPassenger.FP
         public string title = "GIZA NOTE";
         public int index; // 0..3 for vault digits, 0..2 for sphinx order positions
         public string bodyTemplate = "{1}";
-        public float interactRadius = 3.8f;
+        public float interactRadius = 4.2f;
 
         private InputAction eKey;
         private void Awake() => eKey = new InputAction($"GizaNote_{name}", InputActionType.Button, "<Keyboard>/e");
