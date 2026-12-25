@@ -55,6 +55,7 @@ public static class BuildCairoV2
         var world = new GameObject("GizaOpenWorld").transform;
         BuildGroundAndRoads(world);
         BuildStarViewInn(world);
+        BuildNileGoldCasino(world);
         BuildBlockSW_MiniMartAndShisha(world);
         BuildBlockSE_PerfumeCigBakery(world);
         BuildBlockNW_DinnerSpiceIceCream(world);
@@ -513,6 +514,104 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cylinder, "HandleL", suit, new Vector3(-0.10f, 0.88f, -0.05f), new Vector3(0.025f, 0.22f, 0.025f), mSparkCanSilver);
         Prim(PrimitiveType.Cylinder, "HandleR", suit, new Vector3(0.10f, 0.88f, -0.05f), new Vector3(0.025f, 0.22f, 0.025f), mSparkCanSilver);
         Prim(PrimitiveType.Cube, "HandleBar", suit, new Vector3(0f, 1.09f, -0.05f), new Vector3(0.24f, 0.03f, 0.03f), mBlack);
+    }
+
+    private static void BuildNileGoldCasino(Transform w)
+    {
+        // Lush crimson-and-gold underground/strip casino right beside Star View Inn facing Hotel Blvd!
+        var mVelvet = PBR("CasinoVelvet", Palette.Hex("#5B1222"), "pbr_carpet", new Vector2(4f, 4f), 0.10f, 0f, 0.7f);
+        var mFelt = PBR("CasinoFelt", Palette.Hex("#0F6A3B"), null, null, 0.16f, 0f);
+        var mNeonPink = PBR("CasinoNeonPink", Palette.Hex("#FF4FA8"), null, null, 0.7f, 0f, 0f, Palette.Hex("#FF3B9A") * 1.4f);
+        var mNeonGold = PBR("CasinoNeonGold", Palette.Hex("#FFD24C"), null, null, 0.8f, 0.6f, 0f, Palette.Hex("#FFBC2B") * 1.25f);
+
+        var c = new GameObject("NileGoldCasino").transform; c.SetParent(w, false);
+        c.position = new Vector3(40f, 0f, -38f);
+        c.rotation = Quaternion.Euler(0f, 180f, 0f); // Local -Z doorway opens North directly onto Hotel Blvd!
+
+        float cw = 24f, cd = 18f, ch = 5.6f;
+        Prim(PrimitiveType.Cube, "Floor", c, new Vector3(0f, 0.05f, 0f), new Vector3(cw, 0.10f, cd), mVelvet, true);
+        Prim(PrimitiveType.Cube, "Ceil", c, new Vector3(0f, ch, 0f), new Vector3(cw + 0.4f, 0.36f, cd + 0.4f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "BackWall", c, new Vector3(0f, ch * 0.5f, cd * 0.5f), new Vector3(cw, ch, 0.5f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "SideL", c, new Vector3(-cw * 0.5f, ch * 0.5f, 0f), new Vector3(0.5f, ch, cd), mMahogany, true);
+        Prim(PrimitiveType.Cube, "SideR", c, new Vector3(cw * 0.5f, ch * 0.5f, 0f), new Vector3(0.5f, ch, cd), mMahogany, true);
+        // Wide open entrance facing North (+Z world = -Z local)
+        Prim(PrimitiveType.Cube, "FrontL", c, new Vector3(-8.0f, ch * 0.5f, -cd * 0.5f), new Vector3(8.0f, ch, 0.5f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "FrontR", c, new Vector3(8.0f, ch * 0.5f, -cd * 0.5f), new Vector3(8.0f, ch, 0.5f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "FrontTop", c, new Vector3(0f, ch - 0.9f, -cd * 0.5f), new Vector3(8.4f, 1.8f, 0.5f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "TrimFront", c, new Vector3(0f, ch - 0.1f, -cd * 0.5f - 0.35f), new Vector3(cw + 0.6f, 0.25f, 0.25f), mNeonGold);
+        Prim(PrimitiveType.Cube, "TrimPinkL", c, new Vector3(-4.2f, 2.2f, -cd * 0.5f - 0.32f), new Vector3(0.18f, 4.4f, 0.18f), mNeonPink);
+        Prim(PrimitiveType.Cube, "TrimPinkR", c, new Vector3(4.2f, 2.2f, -cd * 0.5f - 0.32f), new Vector3(0.18f, 4.4f, 0.18f), mNeonPink);
+        BuildSign("CasinoMarquee", c, new Vector3(0f, ch + 1.35f, -cd * 0.5f - 0.25f),
+            "★ NILE GOLD CASINO ★\nSLOTS • ROULETTE • BLACKJACK", Palette.ShadowDark, mPalaceGold, new Vector3(13.5f, 2.1f, 0.38f), 0f);
+
+        // Warm golden + magenta lounge pendant lights inside
+        AddLamp(c, new Vector3(-5.8f, ch - 0.8f, 0f), Palette.Hex("#FFD88A"), 24f, 18f);
+        AddLamp(c, new Vector3(5.8f, ch - 0.8f, 0f), Palette.Hex("#FF78BE"), 20f, 18f);
+        AddLamp(c, new Vector3(0f, ch - 0.8f, -2.5f), Palette.Hex("#FFD88A"), 20f, 16f);
+
+        // Red carpet entry runner
+        Prim(PrimitiveType.Cube, "EntryRunner", c, new Vector3(0f, 0.11f, -5.0f), new Vector3(4.0f, 0.02f, 8.2f), mRed);
+
+        // ---- 1) PHARAOH SLOTS (West wall — 2 flashy machines!) ----
+        var slotsStation = new GameObject("CasinoSlotsStation").transform; slotsStation.SetParent(c, false);
+        slotsStation.localPosition = new Vector3(-9.2f, 0.1f, -0.5f);
+        slotsStation.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        foreach (float ox in new[] { -1.35f, 1.35f })
+        {
+            var m = new GameObject($"SlotMachine_{ox}").transform; m.SetParent(slotsStation, false);
+            m.localPosition = new Vector3(ox, 0f, 0f);
+            Prim(PrimitiveType.Cube, "Cab", m, new Vector3(0f, 1.05f, 0f), new Vector3(1.15f, 2.1f, 0.88f), mRed, true);
+            Prim(PrimitiveType.Cube, "Trim", m, new Vector3(0f, 1.05f, 0.45f), new Vector3(1.22f, 2.16f, 0.06f), mPalaceGold);
+            Prim(PrimitiveType.Cube, "Screen", m, new Vector3(0f, 1.35f, 0.49f), new Vector3(0.92f, 0.62f, 0.04f), mBlack);
+            Prim(PrimitiveType.Cube, "Reel1", m, new Vector3(-0.26f, 1.35f, 0.52f), new Vector3(0.22f, 0.44f, 0.03f), mWhite);
+            Prim(PrimitiveType.Cube, "Reel2", m, new Vector3(0f, 1.35f, 0.52f), new Vector3(0.22f, 0.44f, 0.03f), mWhite);
+            Prim(PrimitiveType.Cube, "Reel3", m, new Vector3(0.26f, 1.35f, 0.52f), new Vector3(0.22f, 0.44f, 0.03f), mWhite);
+            Prim(PrimitiveType.Cylinder, "Topper", m, new Vector3(0f, 2.25f, 0f), new Vector3(0.42f, 0.16f, 0.42f), mNeonGold);
+            Prim(PrimitiveType.Cylinder, "LeverArm", m, new Vector3(0.68f, 1.25f, 0.05f), new Vector3(0.06f, 0.45f, 0.06f), mSparkCanSilver).transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
+            Prim(PrimitiveType.Sphere, "LeverKnob", m, new Vector3(0.68f, 1.66f, 0.22f), Vector3.one * 0.16f, mNeonPink);
+        }
+        BuildSign("SlotsTag", slotsStation, new Vector3(0f, 3.0f, 0f), "PHARAOH SLOTS [E]\nJACKPOT 10x!", Palette.ShadowDark, mGold, new Vector3(3.6f, 0.88f, 0.18f), 180f);
+        var stSlots = slotsStation.gameObject.AddComponent<CairoCasinoStation>();
+        stSlots.gameKind = CasinoGameKind.Slots; stSlots.stationLabel = "PHARAOH SLOTS"; stSlots.interactRadius = 3.8f;
+
+        // ---- 2) CAIRO ROULETTE TABLE (East side!) ----
+        var roul = new GameObject("CasinoRouletteTable").transform; roul.SetParent(c, false);
+        roul.localPosition = new Vector3(5.6f, 0.1f, -0.5f);
+        Prim(PrimitiveType.Cube, "Base", roul, new Vector3(0f, 0.46f, 0f), new Vector3(2.8f, 0.88f, 4.4f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "Felt", roul, new Vector3(0f, 0.94f, 0f), new Vector3(2.45f, 0.08f, 4.05f), mFelt);
+        Prim(PrimitiveType.Cylinder, "WheelOuter", roul, new Vector3(0f, 1.06f, 1.1f), new Vector3(1.55f, 0.12f, 1.55f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "WheelInner", roul, new Vector3(0f, 1.12f, 1.1f), new Vector3(1.22f, 0.10f, 1.22f), mBlack);
+        Prim(PrimitiveType.Cylinder, "WheelHub", roul, new Vector3(0f, 1.20f, 1.1f), new Vector3(0.28f, 0.10f, 0.28f), mPalaceGold);
+        Prim(PrimitiveType.Sphere, "Ball", roul, new Vector3(0.45f, 1.22f, 1.1f), Vector3.one * 0.09f, mWhite);
+        // Chip stacks on felt
+        Prim(PrimitiveType.Cylinder, "ChipR", roul, new Vector3(-0.6f, 1.04f, -0.8f), new Vector3(0.20f, 0.08f, 0.20f), mRed);
+        Prim(PrimitiveType.Cylinder, "ChipG", roul, new Vector3(0.2f, 1.04f, -1.1f), new Vector3(0.20f, 0.06f, 0.20f), mGold);
+        Prim(PrimitiveType.Cylinder, "ChipB", roul, new Vector3(0.6f, 1.04f, -0.4f), new Vector3(0.20f, 0.10f, 0.20f), mBlue);
+        BuildSign("RouletteTag", roul, new Vector3(0f, 2.75f, 0f), "CAIRO ROULETTE [E]\n2x • 0 = 14x", Color.white, mAwningRed, new Vector3(4.2f, 0.90f, 0.18f), 0f);
+        var stRoul = roul.gameObject.AddComponent<CairoCasinoStation>();
+        stRoul.gameKind = CasinoGameKind.Roulette; stRoul.stationLabel = "CAIRO ROULETTE"; stRoul.interactRadius = 4.2f;
+
+        // ---- 3) BLACKJACK 21 TABLE (Center-Back w/ suave Dealer!) ----
+        var bj = new GameObject("CasinoBlackjackTable").transform; bj.SetParent(c, false);
+        bj.localPosition = new Vector3(-0.8f, 0.1f, 3.8f);
+        Prim(PrimitiveType.Cube, "Base", bj, new Vector3(0f, 0.46f, 0f), new Vector3(4.2f, 0.88f, 2.2f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "Felt", bj, new Vector3(0f, 0.94f, 0f), new Vector3(3.85f, 0.08f, 1.85f), mFelt);
+        Prim(PrimitiveType.Cube, "Card1", bj, new Vector3(-0.35f, 1.00f, -0.35f), new Vector3(0.22f, 0.02f, 0.30f), mWhite);
+        Prim(PrimitiveType.Cube, "Card2", bj, new Vector3(0.0f, 1.00f, -0.32f), new Vector3(0.22f, 0.02f, 0.30f), mWhite);
+        Prim(PrimitiveType.Cube, "DealerCard", bj, new Vector3(-0.15f, 1.00f, 0.35f), new Vector3(0.22f, 0.02f, 0.30f), mRed);
+        Prim(PrimitiveType.Cylinder, "Chips", bj, new Vector3(0.95f, 1.05f, -0.25f), new Vector3(0.22f, 0.09f, 0.22f), mGold);
+        SpawnEgyptianNPC(bj, "BlackjackDealer", new Vector3(0f, 0f, 1.85f), 180f, "Suit", Palette.Hex("#1A2233"), keffiyeh: false, wave: true);
+        BuildSign("BjTag", bj, new Vector3(0f, 2.95f, 0f), "BLACKJACK 21 [E]\nBEAT DEALER • 2.5x!", Palette.ShadowDark, mAwningGold, new Vector3(3.8f, 0.90f, 0.18f), 0f);
+        var stBj = bj.gameObject.AddComponent<CairoCasinoStation>();
+        stBj.gameKind = CasinoGameKind.Blackjack; stBj.stationLabel = "BLACKJACK 21"; stBj.interactRadius = 4.2f;
+
+        // Small VIP Lounge Drink Bar (East-back corner w/ ruby Schweppes + icy glass!)
+        Prim(PrimitiveType.Cube, "BarCounter", c, new Vector3(8.8f, 0.56f, 6.2f), new Vector3(4.8f, 1.08f, 1.2f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "BarTop", c, new Vector3(8.8f, 1.14f, 6.2f), new Vector3(5.0f, 0.10f, 1.35f), mCreamTable);
+        BuildSchweppesBottle(c, "BarSchweppes", new Vector3(8.0f, 1.19f, 6.2f), 1.05f);
+        BuildSparklingCan(c, "BarSparkling", new Vector3(8.6f, 1.19f, 6.2f), 1.05f);
+        SpawnEgyptianNPC(c, "CasinoPatron1", new Vector3(3.0f, 0.1f, 0.6f), -90f, "Casual_2", Palette.Hex("#2F8A6B"), keffiyeh: false, wave: false);
+        SpawnEgyptianNPC(c, "CasinoPatron2", new Vector3(-6.2f, 0.1f, 3.6f), 90f, "Female_Casual", Palette.Hex("#9B5DE5"), keffiyeh: false, wave: false);
     }
 
     private static void BuildTerraceMezeSet(Transform p, string name, Vector3 pos)
@@ -1680,6 +1779,79 @@ public static class BuildCairoV2
         dir.sphinxClearBtn = UIBtn("SC", sm, "RESET", Palette.HazardRed, Color.white, new Vector2(-80f, -88f), new Vector2(140f, 38f), out _);
         dir.sphinxCloseBtn = UIBtn("SCl", sm, "CLOSE [ESC]", Palette.ShadowDark, Color.white, new Vector2(80f, -88f), new Vector2(140f, 38f), out _);
         sm.gameObject.SetActive(false); dir.sphinxModal = sm.gameObject;
+
+        // NILE GOLD CASINO Betting Modal (Slots, Roulette, Blackjack 21!)
+        var casM = UIPanel("CasinoModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 470f), new Color(0.11f, 0.05f, 0.08f, 0.97f));
+        UIPanel("CasGoldTop", casM, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -3f), new Vector2(0f, 6f), Palette.AccentGold).GetComponent<Image>().raycastTarget = false;
+        var casTitle = UIText("CasTitle", casM, "NILE GOLD CASINO", 23f, Palette.AccentGold);
+        casTitle.rectTransform.anchoredPosition = new Vector2(0f, 200f); casTitle.rectTransform.sizeDelta = new Vector2(640f, 36f);
+        var casWallet = UIText("CasWallet", casM, "WALLET: $40 USD", 17f, Palette.AccentGold, TextAlignmentOptions.Left);
+        casWallet.rectTransform.anchoredPosition = new Vector2(-180f, 164f); casWallet.rectTransform.sizeDelta = new Vector2(280f, 28f);
+        var casBetLbl = UIText("CasBetLbl", casM, "CURRENT BET: $10 USD", 16f, Palette.PropTealLight, TextAlignmentOptions.Right);
+        casBetLbl.rectTransform.anchoredPosition = new Vector2(180f, 164f); casBetLbl.rectTransform.sizeDelta = new Vector2(280f, 28f);
+
+        // Game Tabs
+        var tabSlots = UIBtn("TabSlots", casM, "SLOTS", Palette.Hex("#9E2A2B"), Color.white, new Vector2(-200f, 122f), new Vector2(180f, 34f), out _);
+        var tabRoul = UIBtn("TabRoul", casM, "ROULETTE", Palette.Hex("#0F6A3B"), Color.white, new Vector2(0f, 122f), new Vector2(180f, 34f), out _);
+        var tabBj = UIBtn("TabBj", casM, "BLACKJACK", Palette.Hex("#1E467A"), Color.white, new Vector2(200f, 122f), new Vector2(180f, 34f), out _);
+
+        // Bet Size Picker
+        var b5 = UIBtn("Bet5", casM, "BET $5", Palette.PanelDark, Palette.AccentGold, new Vector2(-130f, -128f), new Vector2(115f, 34f), out _);
+        var b10 = UIBtn("Bet10", casM, "BET $10", Palette.PanelDark, Palette.AccentGold, new Vector2(0f, -128f), new Vector2(115f, 34f), out _);
+        var b25 = UIBtn("Bet25", casM, "BET $25", Palette.PanelDark, Palette.AccentGold, new Vector2(130f, -128f), new Vector2(115f, 34f), out _);
+
+        // Status Feedback + Close
+        var casStatus = UIText("CasStatus", casM, "PICK A BET & PLAY!", 15.5f, Color.white);
+        casStatus.rectTransform.anchoredPosition = new Vector2(0f, -168f); casStatus.rectTransform.sizeDelta = new Vector2(620f, 30f);
+        var casClose = UIBtn("CasClose", casM, "LEAVE TABLE [ESC]", Palette.WallPanel, Color.white, new Vector2(0f, -206f), new Vector2(220f, 34f), out _);
+
+        // Panel A: Pharaoh Slots
+        var pSlots = UIPanel("SlotsPanel", casM, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(600f, 196f), new Color(0.18f, 0.06f, 0.09f, 0.96f));
+        var reelTxts = new TextMeshProUGUI[3];
+        for (int i = 0; i < 3; i++)
+        {
+            var rBox = UIPanel($"Reel_{i}", pSlots, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 145f, 22f), new Vector2(118f, 106f), new Color(0.97f, 0.94f, 0.86f, 1f));
+            reelTxts[i] = UIText("Sym", rBox, "7", 54f, Palette.Hex("#9E2A2B"));
+            reelTxts[i].rectTransform.anchorMin = Vector2.zero; reelTxts[i].rectTransform.anchorMax = Vector2.one; reelTxts[i].rectTransform.sizeDelta = Vector2.zero;
+        }
+        var spinBtn = UIBtn("SpinBtn", pSlots, "SPIN REELS!  (PAIR 2x • TRIPLE 5x • 777 10x)", Palette.HazardOrange, Color.white, new Vector2(0f, -66f), new Vector2(460f, 40f), out _);
+
+        // Panel B: Cairo Roulette
+        var pRoul = UIPanel("RoulettePanel", casM, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(600f, 196f), new Color(0.05f, 0.20f, 0.12f, 0.96f));
+        var rBadge = UIPanel("RBadge", pRoul, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 34f), new Vector2(112f, 92f), new Color(0.10f, 0.62f, 0.30f, 1f));
+        var rNum = UIText("RNum", rBadge, "0", 48f, Color.white);
+        rNum.rectTransform.anchorMin = Vector2.zero; rNum.rectTransform.anchorMax = Vector2.one; rNum.rectTransform.sizeDelta = Vector2.zero;
+        var rRed = UIBtn("BetRed", pRoul, "RED (2x)", Palette.Hex("#C62828"), Color.white, new Vector2(-175f, -58f), new Vector2(155f, 44f), out _);
+        var rBlk = UIBtn("BetBlack", pRoul, "BLACK (2x)", Palette.Hex("#1A1C22"), Color.white, new Vector2(0f, -58f), new Vector2(155f, 44f), out _);
+        var rGrn = UIBtn("BetGreen", pRoul, "GREEN 0 (14x)", Palette.Hex("#1B8E4A"), Color.white, new Vector2(175f, -58f), new Vector2(155f, 44f), out _);
+        pRoul.gameObject.SetActive(false);
+
+        // Panel C: Blackjack 21
+        var pBj = UIPanel("BlackjackPanel", casM, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(600f, 196f), new Color(0.05f, 0.16f, 0.12f, 0.96f));
+        var bjDealerTxt = UIText("BjDealer", pBj, "DEALER:  --", 22f, Color.white, TextAlignmentOptions.Left);
+        bjDealerTxt.rectTransform.anchoredPosition = new Vector2(0f, 52f); bjDealerTxt.rectTransform.sizeDelta = new Vector2(540f, 40f);
+        var bjPlayerTxt = UIText("BjPlayer", pBj, "YOU:  --", 24f, Palette.AccentGold, TextAlignmentOptions.Left);
+        bjPlayerTxt.rectTransform.anchoredPosition = new Vector2(0f, 0f); bjPlayerTxt.rectTransform.sizeDelta = new Vector2(540f, 42f);
+        var bjDeal = UIBtn("BjDeal", pBj, "DEAL", Palette.PropTeal, Color.white, new Vector2(-165f, -64f), new Vector2(150f, 42f), out _);
+        var bjHit = UIBtn("BjHit", pBj, "HIT", Palette.HazardOrange, Color.white, new Vector2(0f, -64f), new Vector2(150f, 42f), out _);
+        var bjStand = UIBtn("BjStand", pBj, "STAND", Palette.Hex("#1E467A"), Color.white, new Vector2(165f, -64f), new Vector2(150f, 42f), out _);
+        pBj.gameObject.SetActive(false);
+
+        casM.gameObject.SetActive(false);
+        var casinoComp = dir.gameObject.AddComponent<CairoCasino>();
+        casinoComp.casinoModal = casM.gameObject;
+        casinoComp.titleText = casTitle;
+        casinoComp.walletText = casWallet;
+        casinoComp.statusText = casStatus;
+        casinoComp.betLabelText = casBetLbl;
+        casinoComp.bet5Btn = b5; casinoComp.bet10Btn = b10; casinoComp.bet25Btn = b25;
+        casinoComp.tabSlotsBtn = tabSlots; casinoComp.tabRouletteBtn = tabRoul; casinoComp.tabBlackjackBtn = tabBj;
+        casinoComp.closeBtn = casClose;
+        casinoComp.slotsPanel = pSlots.gameObject; casinoComp.slotReelTexts = reelTxts; casinoComp.spinSlotsBtn = spinBtn;
+        casinoComp.roulettePanel = pRoul.gameObject; casinoComp.rouletteBadgeBg = rBadge.GetComponent<Image>(); casinoComp.rouletteNumberText = rNum;
+        casinoComp.betRedBtn = rRed; casinoComp.betBlackBtn = rBlk; casinoComp.betGreenBtn = rGrn;
+        casinoComp.blackjackPanel = pBj.gameObject; casinoComp.dealerHandText = bjDealerTxt; casinoComp.playerHandText = bjPlayerTxt;
+        casinoComp.dealBtn = bjDeal; casinoComp.hitBtn = bjHit; casinoComp.standBtn = bjStand;
 
         // End Panel
         var ep = UIPanel("EndPanel", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.08f, 0.12f, 0.92f));

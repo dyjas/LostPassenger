@@ -221,6 +221,8 @@ namespace LostPassenger.FP
                 CairoJournal.Instance.journalModal.SetActive(false);
             if (CairoHaggleMinigame.Instance != null && CairoHaggleMinigame.Instance.IsPlaying)
                 CairoHaggleMinigame.Instance.Close();
+            if (CairoCasino.Instance != null && CairoCasino.Instance.IsOpen)
+                CairoCasino.Instance.ForceClose();
             if (IsRunning && !ended && player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
         }
 
@@ -496,6 +498,22 @@ namespace LostPassenger.FP
             RefreshHUD();
         }
 
+        public bool TrySpend(int amount)
+        {
+            if (amount <= 0) return true;
+            if (Dollars < amount) return false;
+            Dollars -= amount;
+            RefreshHUD();
+            return true;
+        }
+
+        public void AddDollars(int amount)
+        {
+            if (amount <= 0) return;
+            Dollars += amount;
+            RefreshHUD();
+        }
+
         public void GetHustled(int amount, string line)
         {
             if (!IsRunning || ended || IsModalOpen) return;
@@ -652,6 +670,10 @@ namespace LostPassenger.FP
                     if (near == null && CairoHaggleMinigame.Instance != null && !CairoHaggleMinigame.Instance.IsPlaying &&
                         Vector3.Distance(pp, CairoHaggleMinigame.Instance.transform.position) <= CairoHaggleMinigame.Instance.interactRadius)
                         near = "[E] 2 ZILLA HAGGLE MINIGAME";
+                    if (near == null && CairoCasino.Instance != null && !CairoCasino.Instance.IsOpen)
+                        foreach (var cs in FindObjectsByType<CairoCasinoStation>())
+                            if (Vector3.Distance(pp, cs.transform.position) <= cs.interactRadius)
+                            { near = $"[E] PLAY {cs.stationLabel}"; break; }
                     if (near == null)
                         foreach (var rc in FindObjectsByType<GizaCheckpointRace>())
                             if (!rc.IsRacing && Vector3.Distance(pp, rc.transform.position) <= rc.triggerRadius)
@@ -689,6 +711,7 @@ namespace LostPassenger.FP
             {
                 Vector3 pos = player.transform.position;
                 string zName = pos.y > 3.6f ? "STAR VIEW INN ROOFTOP"
+                    : (pos.x >= 26f && pos.x <= 54f && pos.z >= -49f && pos.z <= -27f ? "NILE GOLD CASINO"
                     : (pos.z < -42f ? "STAR VIEW INN • ROOM 304"
                     : (pos.z < -18f ? "STAR VIEW INN • LOBBY"
                     : (pos.z > 158f ? "GIZA PLATEAU • PYRAMIDS"
@@ -702,7 +725,7 @@ namespace LostPassenger.FP
                     : (pos.x >= -12f && pos.x <= 12f ? "AL MANSOUREYA RD"
                     : (pos.x < 0f && pos.z < 62f ? "MINI-MART & SHISHA QTR"
                     : (pos.x > 0f && pos.z < 62f ? "PERFUME & CIGAR QTR"
-                    : (pos.x < 0f ? "DINNER & SPICE BAZAAR" : "EXCHANGE & PAWN DISTRICT"))))))))))))));
+                    : (pos.x < 0f ? "DINNER & SPICE BAZAAR" : "EXCHANGE & PAWN DISTRICT")))))))))))))));
                 float pyrDist = Mathf.Max(0f, 258f - pos.z);
                 zoneText.text = $"{zName}   •   PYRAMID: {pyrDist:0}m";
             }
