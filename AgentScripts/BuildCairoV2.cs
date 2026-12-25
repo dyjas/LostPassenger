@@ -35,7 +35,10 @@ public static class BuildCairoV2
     private static Material mTrunk, mLeaf, mTrim, mGold, mRed, mTeal, mPurple, mWhite, mBlack, mSkinOlive, mIceBlue, mLime, mTote, mJeans, mCigOrange;
     private static Material mSkin, mHair, mBeard, mCap, mCapPatch, mTieDye, mTee, mDenim, mBag, mBagTrim, mLens, mOrange, mBlue;
     private static Material mHotelWall, mCarpet, mWood, mGlass, mCamelTan, mBrick, mConcrete, mMarbleWhite, mPalaceGold, mRustDrum;
-    private static Material mSchGlass, mSchLabel, mSchCap, mLaysYellow, mLaysRed, mSmokeSoft;
+    private static Material mSchGlass, mSchLabel, mSchCap, mSchNeck, mLaysYellow, mLaysRed, mSmokeSoft;
+    private static Material mSparkCanBlue, mSparkCanSilver, mWoodSlat, mMahogany, mCreamTable, mClayBowl;
+    private static Material mAptConcrete, mAptConcreteAlt, mAptWindow, mBusGreen, mMetalPole, mBrassLamp;
+    private static Material mFoodSalad, mFoodTomato, mFoodHummus, mFoodEggplant, mFoodMolokhia, mPitaBread, mWicker, mSuitcaseBlue, mGlassClear;
     private static Mesh laysBagMesh;
     private static Sprite solidSprite;
     private static TMP_FontAsset tmpFont;
@@ -160,6 +163,27 @@ public static class BuildCairoV2
         return mat;
     }
 
+    private static Material MakeGlass(string name, Color col, float smooth = 0.94f)
+    {
+        string path = $"{MatDir}/MatCairo_{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = sh;
+        mat.SetColor("_BaseColor", col);
+        mat.SetFloat("_Smoothness", smooth);
+        mat.SetFloat("_Metallic", 0.05f);
+        mat.SetFloat("_Surface", 1f);
+        mat.SetFloat("_Blend", 0f);
+        mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_ZWrite", 0f);
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = 3000;
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
     private static Material Lit(string name, Color col, Texture2D tex = null, float smooth = 0.25f)
     {
         string path = $"{MatDir}/MatCairo_{name}.mat";
@@ -233,9 +257,31 @@ public static class BuildCairoV2
         mMarbleWhite = PBR("MarbleWhite", Color.white, "pbr_marble", new Vector2(4f, 4f), smooth: 0.88f, metal: 0.04f, bumpScale: 0.25f);
         mPalaceGold = PBR("PalaceGold", Palette.Hex("#E6B84C"), null, null, smooth: 0.86f, metal: 0.92f);
         mRustDrum = Toon("RustDrum", Palette.Hex("#7D422A"), true, 0.02f);
-        mSchGlass = Lit("SchGlass", Palette.Hex("#E8AE20"), smooth: 0.92f);
+        mSchGlass = PBR("SchGlass", Palette.Hex("#C8142C"), null, null, 0.94f, 0.08f);
+        mSchNeck = PBR("SchNeck", Palette.Hex("#E8BDC9"), null, null, 0.90f, 0.05f);
         mSchLabel = Lit("SchLabel", Color.white, tSch, 0.35f);
-        mSchCap = Lit("SchCap", Palette.Hex("#22252A"), smooth: 0.4f);
+        mSchCap = Lit("SchCap", Palette.Hex("#F5C41C"), smooth: 0.45f);
+        mGlassClear = MakeGlass("GlassClear", new Color(0.76f, 0.88f, 0.96f, 0.30f), 0.96f);
+        mSparkCanBlue = PBR("SparkCanBlue", Palette.Hex("#1E5FB8"), null, null, 0.86f, 0.82f);
+        mSparkCanSilver = PBR("SparkCanSilver", Palette.Hex("#DDE3EB"), null, null, 0.90f, 0.94f);
+        mWoodSlat = PBR("WoodSlat", Palette.Hex("#8B5A2B"), "pbr_wood", new Vector2(4f, 2f), 0.36f, 0f, 1.0f);
+        mMahogany = PBR("Mahogany", Palette.Hex("#4A2616"), "pbr_wood", new Vector2(2f, 2f), 0.62f, 0f, 0.7f);
+        mCreamTable = PBR("CreamTable", Palette.Hex("#E8DFCF"), "pbr_marble", new Vector2(2f, 2f), 0.42f, 0f, 0.35f);
+        mClayBowl = PBR("ClayBowl", Palette.Hex("#8C4A2F"), null, null, 0.25f);
+        mAptConcrete = PBR("AptConcrete", Palette.Hex("#BAA382"), "pbr_plaster", new Vector2(4f, 6f), 0.14f, 0f, 1.15f);
+        mAptConcreteAlt = PBR("AptConcreteAlt", Palette.Hex("#A89275"), "pbr_plaster", new Vector2(4f, 5f), 0.12f, 0f, 1.15f);
+        mAptWindow = PBR("AptWindow", Palette.Hex("#20242A"), null, null, 0.78f, 0.18f);
+        mBusGreen = PBR("BusGreen", Palette.Hex("#2F9E3C"), null, null, 0.55f, 0.1f);
+        mMetalPole = PBR("MetalPole", Palette.Hex("#6F747C"), null, null, 0.52f, 0.65f);
+        mBrassLamp = PBR("BrassLamp", Palette.Hex("#E8AE3C"), null, null, 0.85f, 0.9f, 0f, Palette.Hex("#FFBE4F") * 1.1f);
+        mFoodSalad = PBR("FoodSalad", Palette.Hex("#6CA63A"), null, null, 0.25f);
+        mFoodTomato = PBR("FoodTomato", Palette.Hex("#C93A2B"), null, null, 0.35f);
+        mFoodHummus = PBR("FoodHummus", Palette.Hex("#D4BE94"), null, null, 0.22f);
+        mFoodEggplant = PBR("FoodEggplant", Palette.Hex("#2E1D24"), null, null, 0.48f);
+        mFoodMolokhia = PBR("FoodMolokhia", Palette.Hex("#355E2E"), null, null, 0.65f);
+        mPitaBread = PBR("PitaBread", Palette.Hex("#DFC496"), null, null, 0.15f);
+        mWicker = PBR("Wicker", Palette.Hex("#C69B56"), "pbr_wood", new Vector2(3f, 3f), 0.20f, 0f, 1.0f);
+        mSuitcaseBlue = PBR("SuitcaseBlue", Palette.Hex("#1A4DA8"), null, null, 0.65f, 0.1f);
         mLaysYellow = Lit("LaysYellow", Color.white, tLaysY, 0.55f);
         mLaysRed = Lit("LaysRed", Color.white, tLaysR, 0.55f);
 
@@ -421,14 +467,91 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cube, "Desk", h, new Vector3(9.5f, 0.6f, 6f), new Vector3(5.6f, 1.2f, 1.6f), mWood, true);
         SpawnEgyptianNPC(h, "HotelClerk", new Vector3(9.5f, 0.1f, 8.0f), 180f, "Suit", Palette.Hex("#1E3A5F"), keffiyeh: false, wave: true);
 
-        // Grand Sign + Lights
-        BuildSign("StarViewSign", h, new Vector3(0f, 8.6f, 16.5f), "★ STAR VIEW INN ★\nAL MANSOUREYA RD • GIZA", Palette.ShadowDark, mPalaceGold, new Vector3(16f, 2.2f, 0.4f), 0f);
+        // Grand Sign (placed cleanly above lobby doorway so the rooftop terrace has a 100% clear Pyramid view!)
+        BuildSign("StarViewSign", h, new Vector3(0f, 5.9f, 16.5f), "★ STAR VIEW INN ★\nAL MANSOUREYA RD • GIZA", Palette.ShadowDark, mPalaceGold, new Vector3(13.5f, 1.85f, 0.35f), 0f);
         AddLamp(h, new Vector3(0f, 6.2f, -10f), Palette.Hex("#FFF2CF"), 24f, 22f);
         AddLamp(h, new Vector3(0f, 6.2f, 8f), Palette.Hex("#FFF2CF"), 24f, 24f);
 
-        // Rooftop Pyramid View Deck (accessible via clean east ramp)
+        // Rooftop Pyramid View Terrace (accessible via clean east ramp — matched to real Star View Inn photo!)
         Prim(PrimitiveType.Cube, "RoofRamp", h, new Vector3(19.5f, 3.6f, 0f), new Vector3(4.5f, 0.4f, 20f), mMarbleWhite, true).transform.localRotation = Quaternion.Euler(21f, 0f, 0f);
-        Prim(PrimitiveType.Cube, "BalconyRail", h, new Vector3(0f, 7.95f, 16.2f), new Vector3(34f, 1.1f, 0.3f), mPalaceGold, true);
+        var terrace = new GameObject("RooftopTerrace").transform; terrace.SetParent(h, false);
+        terrace.localPosition = new Vector3(0f, 7.40f, 0f);
+
+        // Cream square terrace tiles across the rooftop deck
+        Prim(PrimitiveType.Cube, "TerraceTileFloor", terrace, new Vector3(0f, 0.01f, 8.5f), new Vector3(34.4f, 0.02f, 15.6f), mCreamTable);
+
+        // Low stone curb + clear glass balustrade with dark metal posts facing the Pyramids!
+        Prim(PrimitiveType.Cube, "BalconyCurb", terrace, new Vector3(0f, 0.22f, 16.15f), new Vector3(34.6f, 0.44f, 0.42f), mStone, true);
+        Prim(PrimitiveType.Cube, "BalconyGlassN", terrace, new Vector3(0f, 0.88f, 16.15f), new Vector3(34.2f, 0.92f, 0.06f), mGlassClear, true);
+        Prim(PrimitiveType.Cube, "BalconyTopRail", terrace, new Vector3(0f, 1.35f, 16.15f), new Vector3(34.6f, 0.06f, 0.10f), mBlack);
+        for (float px = -16.5f; px <= 16.5f; px += 4.125f)
+            Prim(PrimitiveType.Cube, $"GlassPost_{px}", terrace, new Vector3(px, 0.88f, 16.15f), new Vector3(0.11f, 0.96f, 0.12f), mBlack);
+
+        // Side safety glass rails
+        Prim(PrimitiveType.Cube, "BalconyGlassW", terrace, new Vector3(-17.1f, 0.85f, 8.5f), new Vector3(0.06f, 0.92f, 15.2f), mGlassClear, true);
+        Prim(PrimitiveType.Cube, "BalconyGlassE", terrace, new Vector3(17.1f, 0.85f, 13.0f), new Vector3(0.06f, 0.92f, 6.2f), mGlassClear, true);
+
+        // Potted green desert shrubs lined behind the glass railing
+        for (float sx = -14.5f; sx <= 14.5f; sx += 5.8f)
+        {
+            Prim(PrimitiveType.Cylinder, "PlanterPot", terrace, new Vector3(sx, 0.26f, 15.1f), new Vector3(0.75f, 0.26f, 0.75f), mBlack);
+            Prim(PrimitiveType.Sphere, "ShrubA", terrace, new Vector3(sx, 0.72f, 15.1f), new Vector3(0.95f, 0.65f, 0.85f), mLeaf);
+            Prim(PrimitiveType.Sphere, "ShrubB", terrace, new Vector3(sx + 0.28f, 0.92f, 15.0f), new Vector3(0.55f, 0.45f, 0.52f), mLeaf);
+        }
+
+        // 2 Round cream marble terrace tables w/ terracotta meze bowls & black woven patio chairs!
+        BuildTerraceMezeSet(terrace, "TerraceTable_L", new Vector3(-5.8f, 0f, 11.4f));
+        BuildTerraceMezeSet(terrace, "TerraceTable_R", new Vector3(5.8f, 0f, 11.4f));
+
+        // Blue rolling suitcase parked beside the eastern patio chair!
+        var suit = new GameObject("BlueRollingSuitcase").transform; suit.SetParent(terrace, false);
+        suit.localPosition = new Vector3(9.0f, 0f, 12.1f); suit.localRotation = Quaternion.Euler(0f, -24f, 0f);
+        Prim(PrimitiveType.Cube, "CaseBody", suit, new Vector3(0f, 0.40f, 0f), new Vector3(0.52f, 0.66f, 0.30f), mSuitcaseBlue, true);
+        Prim(PrimitiveType.Cube, "CaseRib", suit, new Vector3(0f, 0.40f, 0.16f), new Vector3(0.36f, 0.50f, 0.02f), mBlue);
+        Prim(PrimitiveType.Cylinder, "WheelL", suit, new Vector3(-0.18f, 0.05f, 0.08f), new Vector3(0.09f, 0.03f, 0.09f), mBlack).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        Prim(PrimitiveType.Cylinder, "WheelR", suit, new Vector3(0.18f, 0.05f, 0.08f), new Vector3(0.09f, 0.03f, 0.09f), mBlack).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        Prim(PrimitiveType.Cylinder, "HandleL", suit, new Vector3(-0.10f, 0.88f, -0.05f), new Vector3(0.025f, 0.22f, 0.025f), mSparkCanSilver);
+        Prim(PrimitiveType.Cylinder, "HandleR", suit, new Vector3(0.10f, 0.88f, -0.05f), new Vector3(0.025f, 0.22f, 0.025f), mSparkCanSilver);
+        Prim(PrimitiveType.Cube, "HandleBar", suit, new Vector3(0f, 1.09f, -0.05f), new Vector3(0.24f, 0.03f, 0.03f), mBlack);
+    }
+
+    private static void BuildTerraceMezeSet(Transform p, string name, Vector3 pos)
+    {
+        var grp = new GameObject(name).transform; grp.SetParent(p, false); grp.localPosition = pos;
+        // Round cream marble table on dark metal pedestal
+        Prim(PrimitiveType.Cylinder, "Base", grp, new Vector3(0f, 0.04f, 0f), new Vector3(0.85f, 0.04f, 0.85f), mBlack);
+        Prim(PrimitiveType.Cylinder, "Stem", grp, new Vector3(0f, 0.42f, 0f), new Vector3(0.10f, 0.38f, 0.10f), mBlack, true);
+        Prim(PrimitiveType.Cylinder, "MarbleTop", grp, new Vector3(0f, 0.80f, 0f), new Vector3(1.85f, 0.05f, 1.85f), mCreamTable, true);
+
+        // Small brown terracotta meze bowls on table (salad, hummus, tomato/cucumber, falafel)
+        Material[] foods = { mFoodSalad, mFoodHummus, mFoodTomato, mFoodMolokhia };
+        Vector3[] bPos =
+        {
+            new Vector3(-0.36f, 0.86f, 0.22f), new Vector3(0.32f, 0.86f, 0.28f),
+            new Vector3(-0.22f, 0.86f, -0.34f), new Vector3(0.36f, 0.86f, -0.18f),
+        };
+        for (int i = 0; i < bPos.Length; i++)
+        {
+            Prim(PrimitiveType.Cylinder, $"Bowl_{i}", grp, bPos[i], new Vector3(0.34f, 0.04f, 0.34f), mClayBowl);
+            Prim(PrimitiveType.Cylinder, $"Food_{i}", grp, bPos[i] + new Vector3(0f, 0.035f, 0f), new Vector3(0.28f, 0.02f, 0.28f), foods[i]);
+        }
+
+        // 2 Black woven-frame patio chairs facing each other & the Pyramid view
+        float[] cAngles = { -65f, 115f };
+        for (int i = 0; i < cAngles.Length; i++)
+        {
+            float rad = cAngles[i] * Mathf.Deg2Rad;
+            var ch = new GameObject($"PatioChair_{i}").transform; ch.SetParent(grp, false);
+            ch.localPosition = new Vector3(Mathf.Sin(rad) * 1.45f, 0f, Mathf.Cos(rad) * 1.45f);
+            ch.localRotation = Quaternion.Euler(0f, cAngles[i] + 180f, 0f);
+            Prim(PrimitiveType.Cube, "Seat", ch, new Vector3(0f, 0.45f, 0f), new Vector3(0.62f, 0.06f, 0.58f), mBlack, true);
+            Prim(PrimitiveType.Cube, "Back", ch, new Vector3(0f, 0.78f, -0.26f), new Vector3(0.64f, 0.62f, 0.07f), mBlack);
+            Prim(PrimitiveType.Cube, "ArmL", ch, new Vector3(-0.30f, 0.64f, 0f), new Vector3(0.06f, 0.05f, 0.56f), mBlack);
+            Prim(PrimitiveType.Cube, "ArmR", ch, new Vector3(0.30f, 0.64f, 0f), new Vector3(0.06f, 0.05f, 0.56f), mBlack);
+            for (int lx = -1; lx <= 1; lx += 2)
+                for (int lz = -1; lz <= 1; lz += 2)
+                    Prim(PrimitiveType.Cylinder, "Leg", ch, new Vector3(lx * 0.25f, 0.22f, lz * 0.23f), new Vector3(0.04f, 0.22f, 0.04f), mBlack);
+        }
     }
 
     private static GameObject BuildWalkInStore(
@@ -489,11 +612,29 @@ public static class BuildCairoV2
 
     private static void BuildSchweppesBottle(Transform p, string name, Vector3 localPos, float scale = 1f)
     {
+        // Tall contoured 1L Egyptian ruby-red Schweppes plastic bottle w/ pink-yellow wrap label & YELLOW cap!
         var b = new GameObject(name).transform; b.SetParent(p, false); b.localPosition = localPos; b.localScale = Vector3.one * scale;
-        Prim(PrimitiveType.Cylinder, "Body", b, new Vector3(0f, 0.14f, 0f), new Vector3(0.11f, 0.14f, 0.11f), mSchGlass);
-        Prim(PrimitiveType.Cylinder, "Label", b, new Vector3(0f, 0.14f, 0f), new Vector3(0.116f, 0.06f, 0.116f), mSchLabel);
-        Prim(PrimitiveType.Cylinder, "Neck", b, new Vector3(0f, 0.30f, 0f), new Vector3(0.065f, 0.06f, 0.065f), mSchGlass);
-        Prim(PrimitiveType.Cylinder, "Cap", b, new Vector3(0f, 0.36f, 0f), new Vector3(0.056f, 0.024f, 0.056f), mSchCap);
+        Prim(PrimitiveType.Cylinder, "BaseRim", b, new Vector3(0f, 0.025f, 0f), new Vector3(0.118f, 0.025f, 0.118f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "LowerBody", b, new Vector3(0f, 0.085f, 0f), new Vector3(0.112f, 0.055f, 0.112f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "Waist", b, new Vector3(0f, 0.155f, 0f), new Vector3(0.108f, 0.045f, 0.108f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "Label", b, new Vector3(0f, 0.150f, 0f), new Vector3(0.116f, 0.064f, 0.116f), mSchLabel);
+        Prim(PrimitiveType.Cylinder, "UpperBody", b, new Vector3(0f, 0.228f, 0f), new Vector3(0.113f, 0.036f, 0.113f), mSchGlass);
+        Prim(PrimitiveType.Sphere, "Shoulder", b, new Vector3(0f, 0.268f, 0f), new Vector3(0.112f, 0.095f, 0.112f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "Neck", b, new Vector3(0f, 0.348f, 0f), new Vector3(0.052f, 0.052f, 0.052f), mSchNeck);
+        Prim(PrimitiveType.Cylinder, "NeckRing", b, new Vector3(0f, 0.382f, 0f), new Vector3(0.058f, 0.008f, 0.058f), mSchCap);
+        Prim(PrimitiveType.Cylinder, "Cap", b, new Vector3(0f, 0.405f, 0f), new Vector3(0.050f, 0.024f, 0.050f), mSchCap);
+    }
+
+    private static void BuildSparklingCan(Transform p, string name, Vector3 localPos, float scale = 1f)
+    {
+        // Slim tall metallic blue-and-silver sparkling soda can (matched to Peter's restaurant photo!)
+        var c = new GameObject(name).transform; c.SetParent(p, false); c.localPosition = localPos; c.localScale = Vector3.one * scale;
+        Prim(PrimitiveType.Cylinder, "BotRim", c, new Vector3(0f, 0.012f, 0f), new Vector3(0.072f, 0.012f, 0.072f), mSparkCanSilver);
+        Prim(PrimitiveType.Cylinder, "BodyBlue", c, new Vector3(0f, 0.115f, 0f), new Vector3(0.076f, 0.096f, 0.076f), mSparkCanBlue);
+        Prim(PrimitiveType.Cylinder, "SilverStripe", c, new Vector3(0f, 0.115f, 0f), new Vector3(0.078f, 0.022f, 0.078f), mSparkCanSilver);
+        Prim(PrimitiveType.Cylinder, "SilverLabel", c, new Vector3(0f, 0.175f, 0f), new Vector3(0.0775f, 0.014f, 0.0775f), mSparkCanSilver);
+        Prim(PrimitiveType.Cylinder, "TopRim", c, new Vector3(0f, 0.218f, 0f), new Vector3(0.072f, 0.014f, 0.072f), mSparkCanSilver);
+        Prim(PrimitiveType.Cube, "PullTab", c, new Vector3(0f, 0.233f, 0f), new Vector3(0.024f, 0.006f, 0.036f), mSparkCanSilver);
     }
 
     private static GameObject BuildLaysBag(Transform p, string name, Vector3 localPos, bool paprika, float scale = 1f)
@@ -573,10 +714,52 @@ public static class BuildCairoV2
     {
         var blk = new GameObject("BlockNW_DinnerSpiceBazaar").transform; blk.SetParent(w, false);
 
-        // 1. FANCY CAIRO RESTAURANT facing East onto Al Mansoureya Rd (-28, 0, 102)
-        BuildWalkInStore(blk, "FancyRestaurant", new Vector3(-28f, 0f, 102f), -90f, 13f, 11f, mAwningTeal,
-            "FANCY RESTAURANT [E]\nFREE PITA & SPARKLING H2O", "Suit", Palette.Hex("#1E6B6B"), addKeffiyeh: false,
-            CairoStopKind.Restaurant, "[E] EAT DINNER (PITA + WATER)");
+        // 1. FANCY CAIRO RESTAURANT (wood slats, glowing brass pendants, mahogany tables, blue sparkling cans & icy glasses!)
+        var fancy = BuildWalkInStore(blk, "FancyRestaurant", new Vector3(-28f, 0f, 102f), -90f, 14f, 12f, mAwningTeal,
+            "LUXURY BISTRO [E]\nFREE PITA & SPARKLING H2O", "Suit", Palette.Hex("#1E6B6B"), addKeffiyeh: false,
+            CairoStopKind.Restaurant, "[E] EAT DINNER (PITA + SPARKLING H2O)").transform;
+
+        // Vertical warm wood-slat accent wall panels inside the luxury restaurant
+        for (float wx = -6.2f; wx <= 6.2f; wx += 0.65f)
+            Prim(PrimitiveType.Cube, "WoodSlatB", fancy, new Vector3(wx, 2.3f, 5.65f), new Vector3(0.32f, 4.3f, 0.16f), mWoodSlat);
+        for (float wz = -4.5f; wz <= 4.5f; wz += 0.72f)
+        {
+            Prim(PrimitiveType.Cube, "WoodSlatL", fancy, new Vector3(-6.68f, 2.3f, wz), new Vector3(0.14f, 4.3f, 0.32f), mWoodSlat);
+            Prim(PrimitiveType.Cube, "WoodSlatR", fancy, new Vector3(6.68f, 2.3f, wz), new Vector3(0.14f, 4.3f, 0.32f), mWoodSlat);
+        }
+
+        // Hanging brass pendant lamps glowing softly over the mahogany tables
+        Vector3[] luxTables = { new Vector3(-3.6f, 0f, -2.4f), new Vector3(3.6f, 0f, -2.4f), new Vector3(-3.6f, 0f, 0.4f) };
+        for (int i = 0; i < luxTables.Length; i++)
+        {
+            var lp = luxTables[i];
+            Prim(PrimitiveType.Cylinder, $"LampCord_{i}", fancy, new Vector3(lp.x, 3.65f, lp.z), new Vector3(0.03f, 0.85f, 0.03f), mBlack);
+            Prim(PrimitiveType.Cylinder, $"LampShade_{i}", fancy, new Vector3(lp.x, 2.75f, lp.z), new Vector3(0.46f, 0.24f, 0.46f), mBrassLamp);
+            AddLamp(fancy, new Vector3(lp.x, 2.55f, lp.z), Palette.Hex("#FFD88A"), 12f, 10f);
+
+            // Dark varnished mahogany table + chairs
+            var tbl = new GameObject($"LuxTable_{i}").transform; tbl.SetParent(fancy, false); tbl.localPosition = lp;
+            Prim(PrimitiveType.Cube, "Top", tbl, new Vector3(0f, 0.78f, 0f), new Vector3(2.0f, 0.09f, 1.2f), mMahogany, true);
+            Prim(PrimitiveType.Cylinder, "Ped", tbl, new Vector3(0f, 0.39f, 0f), new Vector3(0.22f, 0.38f, 0.22f), mBlack);
+            Prim(PrimitiveType.Cube, "ChairL", tbl, new Vector3(-0.95f, 0.44f, 0f), new Vector3(0.46f, 0.06f, 0.48f), mMahogany, true);
+            Prim(PrimitiveType.Cube, "ChairLBack", tbl, new Vector3(-1.16f, 0.76f, 0f), new Vector3(0.06f, 0.58f, 0.48f), mMahogany);
+            Prim(PrimitiveType.Cube, "ChairR", tbl, new Vector3(0.95f, 0.44f, 0f), new Vector3(0.46f, 0.06f, 0.48f), mMahogany, true);
+            Prim(PrimitiveType.Cube, "ChairRBack", tbl, new Vector3(1.16f, 0.76f, 0f), new Vector3(0.06f, 0.58f, 0.48f), mMahogany);
+            foreach (float sx in new[] { -0.95f, 0.95f })
+                for (int lx = -1; lx <= 1; lx += 2)
+                    for (int lz = -1; lz <= 1; lz += 2)
+                        Prim(PrimitiveType.Cube, "ChairLeg", tbl, new Vector3(sx + lx * 0.18f, 0.22f, lz * 0.19f), new Vector3(0.05f, 0.44f, 0.05f), mMahogany);
+
+            // Wicker pita basket + slim blue sparkling water can + clear glass filled with ice!
+            Prim(PrimitiveType.Cylinder, "WickerBasket", tbl, new Vector3(-0.48f, 0.88f, 0.16f), new Vector3(0.42f, 0.07f, 0.34f), mWicker);
+            Prim(PrimitiveType.Cylinder, "Pita", tbl, new Vector3(-0.48f, 0.94f, 0.16f), new Vector3(0.32f, 0.02f, 0.26f), mPitaBread);
+            BuildSparklingCan(tbl, "SparklingCan", new Vector3(0.34f, 0.82f, 0.08f), 1.05f);
+            Prim(PrimitiveType.Cylinder, "IceGlass", tbl, new Vector3(0.04f, 0.95f, -0.18f), new Vector3(0.11f, 0.13f, 0.11f), mGlassClear);
+            Prim(PrimitiveType.Cube, "IceCube1", tbl, new Vector3(0.03f, 0.98f, -0.18f), Vector3.one * 0.045f, mWhite);
+            Prim(PrimitiveType.Cube, "IceCube2", tbl, new Vector3(0.05f, 0.92f, -0.17f), Vector3.one * 0.04f, mIceBlue);
+        }
+        SpawnEgyptianNPC(fancy, "LuxDiner_A", new Vector3(-4.8f, 0.08f, -2.4f), 90f, "Adventurer", Palette.Hex("#365C8C"), keffiyeh: false, wave: false);
+        SpawnEgyptianNPC(fancy, "LuxDiner_B", new Vector3(4.8f, 0.08f, -2.4f), -90f, "Female_Casual", Palette.Hex("#8B3A5E"), keffiyeh: false, wave: false);
 
         // 2. Side-street store: SPICE & SOUVENIR MERCHANT facing West onto Bazaar Souq Ln (-54, 0, 104)
         BuildWalkInStore(blk, "SpiceMerchant", new Vector3(-54f, 0f, 104f), 90f, 12f, 10f, mAwningOrange,
@@ -607,6 +790,67 @@ public static class BuildCairoV2
 
         // 3. Desert Building V5 framing the NE block!
         SpawnAsset("Assets/Desert Buildings/Prefabs/Desert_Building_V5.prefab", blk, new Vector3(42f, 1.75f, 124f), 180f, 1.15f, addBoxCollider: true);
+
+        // 4. NEW walk-in BALADI MEZE RESTAURANT (lots of white plates, clay bowls, purple pita basket & eating diners!)
+        BuildBaladiMezeRestaurant(blk, new Vector3(40f, 0f, 88f), 0f);
+    }
+
+    private static void BuildBaladiMezeRestaurant(Transform p, Vector3 pos, float yaw)
+    {
+        var r = BuildWalkInStore(p, "BaladiMezeDiner", pos, yaw, 16f, 10f, mAwningOrange,
+            "BALADI MEZE & PITA\nSALAD • HUMMUS • MOLOKHIA", "Casual_2", Palette.Hex("#E8D8B8"), addKeffiyeh: false).transform;
+
+        Vector3[] tbls = { new Vector3(-4.2f, 0f, -1.8f), new Vector3(4.2f, 0f, -1.8f) };
+        for (int t = 0; t < tbls.Length; t++)
+        {
+            var tb = new GameObject($"MezeTable_{t}").transform; tb.SetParent(r, false); tb.localPosition = tbls[t];
+            Prim(PrimitiveType.Cube, "Top", tb, new Vector3(0f, 0.76f, 0f), new Vector3(3.2f, 0.08f, 1.6f), mCreamTable, true);
+            for (int lx = -1; lx <= 1; lx += 2)
+                for (int lz = -1; lz <= 1; lz += 2)
+                    Prim(PrimitiveType.Cube, "Leg", tb, new Vector3(lx * 1.4f, 0.37f, lz * 0.62f), new Vector3(0.10f, 0.74f, 0.10f), mWood, true);
+
+            // Dark wooden chairs along both sides
+            foreach (float cx in new[] { -0.9f, 0.9f })
+            {
+                foreach (float cz in new[] { -1.1f, 1.1f })
+                {
+                    Prim(PrimitiveType.Cube, "Seat", tb, new Vector3(cx, 0.44f, cz), new Vector3(0.46f, 0.06f, 0.46f), mWood, true);
+                    Prim(PrimitiveType.Cube, "Back", tb, new Vector3(cx, 0.74f, cz + (cz > 0 ? 0.21f : -0.21f)), new Vector3(0.46f, 0.56f, 0.06f), mWood);
+                    for (int lx = -1; lx <= 1; lx += 2)
+                        for (int lz = -1; lz <= 1; lz += 2)
+                            Prim(PrimitiveType.Cube, "CLeg", tb, new Vector3(cx + lx * 0.18f, 0.22f, cz + lz * 0.18f), new Vector3(0.05f, 0.44f, 0.05f), mWood);
+                }
+            }
+
+            // Lots of small white plates (tomato salad, hummus, dark roasted eggplant) & brown clay molokhia bowls!
+            (float x, float z, bool clay, Material food)[] dishes =
+            {
+                (-1.1f, -0.35f, false, mFoodTomato), (-0.45f, -0.40f, false, mFoodHummus), (0.20f, -0.32f, true, mFoodMolokhia),
+                (-0.95f, 0.32f, true, mFoodMolokhia), (-0.25f, 0.28f, false, mFoodEggplant), (0.45f, 0.32f, false, mFoodTomato),
+                (0.95f, -0.22f, false, mFoodHummus), (1.05f, 0.24f, false, mFoodSalad), (-1.25f, 0.02f, false, mFoodHummus),
+            };
+            for (int d = 0; d < dishes.Length; d++)
+            {
+                var di = dishes[d];
+                var dishMat = di.clay ? mClayBowl : mWhite;
+                float dh = di.clay ? 0.075f : 0.024f;
+                Prim(PrimitiveType.Cylinder, $"Dish_{d}", tb, new Vector3(di.x, 0.80f + dh, di.z), new Vector3(0.38f, dh, 0.38f), dishMat);
+                Prim(PrimitiveType.Cylinder, $"DishFood_{d}", tb, new Vector3(di.x, 0.80f + dh * 1.9f, di.z), new Vector3(0.30f, 0.022f, 0.30f), di.food);
+            }
+
+            // Purple plastic pita bread basket + tall clear mineral water bottle w/ blue cap!
+            Prim(PrimitiveType.Cylinder, "PurplePitaBasket", tb, new Vector3(1.22f, 0.86f, 0.42f), new Vector3(0.56f, 0.08f, 0.42f), mPurple);
+            Prim(PrimitiveType.Cylinder, "FlatPita1", tb, new Vector3(1.20f, 0.94f, 0.42f), new Vector3(0.42f, 0.025f, 0.34f), mPitaBread);
+            Prim(PrimitiveType.Cylinder, "FlatPita2", tb, new Vector3(1.26f, 0.97f, 0.39f), new Vector3(0.38f, 0.022f, 0.30f), mPitaBread);
+            Prim(PrimitiveType.Cylinder, "WaterBottle", tb, new Vector3(0.76f, 0.97f, 0.45f), new Vector3(0.11f, 0.17f, 0.11f), mGlassClear);
+            Prim(PrimitiveType.Cylinder, "WaterCap", tb, new Vector3(0.76f, 1.16f, 0.45f), new Vector3(0.048f, 0.022f, 0.048f), mBlue);
+        }
+
+        // Diners actively hanging out & eating around the tables!
+        SpawnEgyptianNPC(r, "BaladiDiner_1", new Vector3(-5.1f, 0.08f, -3.1f), 0f, "Casual_2", Palette.Hex("#20242A"), keffiyeh: false, wave: false);
+        SpawnEgyptianNPC(r, "BaladiDiner_2", new Vector3(-3.3f, 0.08f, -0.5f), 180f, "Beach", Palette.Hex("#D8C6A3"), keffiyeh: false, wave: false);
+        SpawnEgyptianNPC(r, "BaladiDiner_3", new Vector3(3.3f, 0.08f, -3.1f), 0f, "Adventurer", Palette.Hex("#365C8C"), keffiyeh: false, wave: false);
+        SpawnEgyptianNPC(r, "BaladiDiner_4", new Vector3(5.1f, 0.08f, -0.5f), 180f, "Female_Casual", Palette.Hex("#7D44A8"), keffiyeh: false, wave: false);
     }
 
     private static void BuildWest_CamelStables(Transform w)
@@ -763,14 +1007,89 @@ public static class BuildCairoV2
             Prim(PrimitiveType.Cylinder, "Shaft", m, new Vector3(0f, 22f, 0f), new Vector3(3.6f, 22f, 3.6f), mHotelWall);
             Prim(PrimitiveType.Sphere, "Dome", m, new Vector3(0f, 45f, 0f), new Vector3(3.2f, 5.2f, 3.2f), mGold);
         }
+
+        // Gritty 7-9 story Cairo apartment towers, green Capital Transportation bus & white microbuses!
+        BuildCairoApartmentTowersAndBus(pr);
+    }
+
+    private static void BuildCairoApartmentTowersAndBus(Transform pr)
+    {
+        var grp = new GameObject("CairoCitySkylineAndTraffic").transform; grp.SetParent(pr, false);
+
+        // 6 dusty beige concrete Cairo apartment towers around the outer flanks (leaving North Pyramid view wide open!)
+        (string name, Vector3 pos, float yaw, float w, float d, int floors, bool alt)[] towers =
+        {
+            ("CairoTower_SW1", new Vector3(-118f, 0f, 16f), 90f, 22f, 14f, 8, false),
+            ("CairoTower_SW2", new Vector3(-132f, 0f, 46f), 90f, 20f, 14f, 7, true),
+            ("CairoTower_NW1", new Vector3(-130f, 0f, 122f), 90f, 24f, 14f, 9, false),
+            ("CairoTower_SE1", new Vector3(124f, 0f, 16f), -90f, 22f, 14f, 8, true),
+            ("CairoTower_SE2", new Vector3(132f, 0f, 48f), -90f, 20f, 13f, 7, false),
+            ("CairoTower_NE1", new Vector3(132f, 0f, 124f), -90f, 24f, 14f, 9, true),
+        };
+        foreach (var t in towers)
+        {
+            var tw = new GameObject(t.name).transform; tw.SetParent(grp, false);
+            tw.position = t.pos; tw.rotation = Quaternion.Euler(0f, t.yaw, 0f);
+            float fh = 3.2f;
+            float th = t.floors * fh;
+            Prim(PrimitiveType.Cube, "Body", tw, new Vector3(0f, th * 0.5f, 0f), new Vector3(t.w, th, t.d), t.alt ? mAptConcreteAlt : mAptConcrete, true);
+            Prim(PrimitiveType.Cube, "Parapet", tw, new Vector3(0f, th + 0.55f, 0f), new Vector3(t.w + 0.3f, 1.1f, t.d + 0.3f), mAptConcreteAlt);
+
+            // Recessed dark windows, balconies & random white AC units across the street-facing (+Z) facade
+            for (int f = 1; f < t.floors; f++)
+            {
+                float fy = f * fh + 1.4f;
+                Prim(PrimitiveType.Cube, $"Balcony_{f}", tw, new Vector3(0f, fy - 0.85f, t.d * 0.5f + 0.55f), new Vector3(t.w * 0.42f, 0.28f, 1.2f), mAptConcreteAlt);
+                Prim(PrimitiveType.Cube, $"BalRail_{f}", tw, new Vector3(0f, fy - 0.35f, t.d * 0.5f + 1.05f), new Vector3(t.w * 0.42f, 0.82f, 0.16f), mAptConcrete);
+                for (int c = -2; c <= 2; c++)
+                {
+                    float wx = c * (t.w * 0.18f);
+                    Prim(PrimitiveType.Cube, $"Win_{f}_{c}", tw, new Vector3(wx, fy, t.d * 0.5f + 0.06f), new Vector3(2.1f, 1.45f, 0.14f), mAptWindow);
+                    if (((f * 7 + c * 3 + t.floors) & 3) == 0)
+                        Prim(PrimitiveType.Cube, $"AC_{f}_{c}", tw, new Vector3(wx + 1.15f, fy - 0.42f, t.d * 0.5f + 0.38f), new Vector3(0.75f, 0.52f, 0.42f), mWhite);
+                }
+            }
+            // Rooftop rebar rods & satellite antenna
+            for (int r = -2; r <= 2; r += 2)
+                Prim(PrimitiveType.Cylinder, $"Rebar_{r}", tw, new Vector3(r * 3.5f, th + 1.6f, 2f), new Vector3(0.08f, 0.9f, 0.08f), mBlack);
+        }
+
+        // Parked GREEN Cairo Bus ("Capital Transportation 122") on outer curb of Hotel Blvd!
+        var bus = new GameObject("CairoGreenBus").transform; bus.SetParent(grp, false);
+        bus.position = new Vector3(48f, 0.02f, -13.2f); bus.rotation = Quaternion.Euler(0f, -90f, 0f);
+        Prim(PrimitiveType.Cube, "BusLower", bus, new Vector3(0f, 1.45f, 0f), new Vector3(2.65f, 2.2f, 9.6f), mBusGreen, true);
+        Prim(PrimitiveType.Cube, "BusRearWhite", bus, new Vector3(0f, 1.5f, -4.82f), new Vector3(2.55f, 2.0f, 0.08f), mWhite);
+        Prim(PrimitiveType.Cube, "BusFrontWhite", bus, new Vector3(0f, 1.5f, 4.82f), new Vector3(2.55f, 2.0f, 0.08f), mWhite);
+        Prim(PrimitiveType.Cube, "BusWindows", bus, new Vector3(0f, 2.05f, 0f), new Vector3(2.70f, 0.85f, 8.8f), mAptWindow);
+        Prim(PrimitiveType.Cube, "BusRoofAC", bus, new Vector3(0f, 2.75f, 0.6f), new Vector3(1.5f, 0.42f, 3.4f), mWhite);
+        foreach (float wz in new[] { -3.1f, 3.1f })
+            foreach (float wx in new[] { -1.28f, 1.28f })
+                Prim(PrimitiveType.Cylinder, "BusWheel", bus, new Vector3(wx, 0.52f, wz), new Vector3(1.0f, 0.18f, 1.0f), mBlack).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        BuildSign("BusBackSign", bus, new Vector3(0f, 1.25f, -4.90f), "CAPITAL BUS\nROUTE 122", Palette.ShadowDark, mWhite, new Vector3(2.40f, 0.90f, 0.06f), 0f);
+
+        // 2 White Cairo Microbus Vans parked cleanly along outer curb bays!
+        Vector3[] vanPos = { new Vector3(31f, 0.02f, -13.2f), new Vector3(-31f, 0.02f, -13.2f) };
+        for (int i = 0; i < vanPos.Length; i++)
+        {
+            var van = new GameObject($"CairoMicrobus_{i}").transform; van.SetParent(grp, false);
+            van.position = vanPos[i]; van.rotation = Quaternion.Euler(0f, i == 0 ? -90f : 90f, 0f);
+            Prim(PrimitiveType.Cube, "VanBody", van, new Vector3(0f, 1.15f, 0f), new Vector3(2.0f, 1.75f, 4.6f), mWhite, true);
+            Prim(PrimitiveType.Cube, "VanWin", van, new Vector3(0f, 1.55f, 0.1f), new Vector3(2.04f, 0.62f, 3.6f), mAptWindow);
+            foreach (float wz in new[] { -1.5f, 1.5f })
+                foreach (float wx in new[] { -0.96f, 0.96f })
+                    Prim(PrimitiveType.Cylinder, "VanWheel", van, new Vector3(wx, 0.36f, wz), new Vector3(0.68f, 0.14f, 0.68f), mBlack).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        }
     }
 
     private static void BuildLampPost(Transform p, Vector3 pos)
     {
+        // Tall curved grey Cairo streetlight pole (matched to street photo!)
         var l = new GameObject("StreetLamp").transform; l.SetParent(p, false); l.position = pos;
-        Prim(PrimitiveType.Cylinder, "Pole", l, new Vector3(0f, 2.4f, 0f), new Vector3(0.24f, 2.4f, 0.24f), mBlack, true);
-        Prim(PrimitiveType.Sphere, "Bulb", l, new Vector3(0f, 4.9f, 0f), new Vector3(0.55f, 0.55f, 0.55f), mGold);
-        AddLamp(l, new Vector3(0f, 4.9f, 0f), Palette.Hex("#FFD685"), 20f, 14f);
+        float dirX = pos.x < 0 ? 1f : -1f;
+        Prim(PrimitiveType.Cylinder, "Pole", l, new Vector3(0f, 4.2f, 0f), new Vector3(0.20f, 4.2f, 0.20f), mMetalPole, true);
+        Prim(PrimitiveType.Cube, "CurvedArm", l, new Vector3(dirX * 0.9f, 8.3f, 0f), new Vector3(1.85f, 0.14f, 0.14f), mMetalPole).transform.localRotation = Quaternion.Euler(0f, 0f, dirX * -12f);
+        Prim(PrimitiveType.Cube, "LampHead", l, new Vector3(dirX * 1.85f, 8.48f, 0f), new Vector3(0.65f, 0.14f, 0.32f), mWhite);
+        AddLamp(l, new Vector3(dirX * 1.85f, 8.2f, 0f), Palette.Hex("#FFD685"), 22f, 16f);
     }
 
     private static void BuildNoteProp(Transform p, string name, Vector3 pos, GizaNoteKind kind, int idx, string title, string template)
@@ -825,11 +1144,11 @@ public static class BuildCairoV2
         BuildNoteProp(pz, "Diary5_KeffiyehHint", new Vector3(-44f, 1.1f, 200f), GizaNoteKind.DiaryLore, 4,
             "KEFFIYEH SELLER'S NOTE", "To recover Peter's passport at the Great Pyramid:\n1) Crack Exchange Vault (NE District)\n2) Solve Sphinx Pedestal (North Plateau)\n3) Complete all 4 Bazaar Story Stops!");
 
-        // Exchange Vault (NE district)
-        var vault = Prim(PrimitiveType.Cube, "ExchangeVault", pz, new Vector3(44f, 1.0f, 92f), new Vector3(1.8f, 2.0f, 1.6f), mBlack, true);
+        // Exchange Vault (NE district — moved cleanly north of Baladi Meze Diner!)
+        var vault = Prim(PrimitiveType.Cube, "ExchangeVault", pz, new Vector3(41f, 1.0f, 108f), new Vector3(1.8f, 2.0f, 1.6f), mBlack, true);
         var vLed = Prim(PrimitiveType.Sphere, "LED", vault.transform, new Vector3(0f, 0.35f, -0.58f), Vector3.one * 0.25f, mRed).GetComponent<Renderer>();
         var kv = vault.AddComponent<GizaKeypadVault>(); kv.statusLed = vLed; kv.unlockedMat = mTeal;
-        BuildSign("VaultSign", pz, new Vector3(44f, 2.85f, 92f), "EXCHANGE VAULT [E]\n(4-DIGIT CODE -> EGP)", Color.white, mAwningTeal, new Vector3(4.2f, 1.05f, 0.2f), 0f);
+        BuildSign("VaultSign", pz, new Vector3(41f, 2.85f, 108f), "EXCHANGE VAULT [E]\n(4-DIGIT CODE -> EGP)", Color.white, mAwningTeal, new Vector3(4.2f, 1.05f, 0.2f), 0f);
 
         // Sphinx Rune Pedestal (North Plateau)
         var ped = Prim(PrimitiveType.Cylinder, "SphinxPedestal", pz, new Vector3(-36f, 0.85f, 196f), new Vector3(1.6f, 0.85f, 1.6f), mPyramid, true);
@@ -936,7 +1255,7 @@ public static class BuildCairoV2
         (string n, Vector3 p, string label, string line, int bonus)[] defs =
         {
             ("Clue_Receipt", new Vector3(24f, 1.0f, 16f), "DELAYED TICKET", "Krakow -> Frankfurt gate missed!", 5),
-            ("Clue_USD", new Vector3(44f, 1.0f, 84f), "100 USD BILL", "bro nobody accepts USD in Cairo!", 6),
+            ("Clue_USD", new Vector3(44f, 1.0f, 79f), "100 USD BILL", "bro nobody accepts USD in Cairo!", 6),
             ("Clue_2Zilla", new Vector3(-28f, 1.0f, 178f), "2 ZILLA COIN", "do you want 2 zilla??", 8),
             ("Clue_SiriNote", new Vector3(36f, 1.0f, 40f), "SIRI'S TEXT", "literally says: NO PERFUME!", 6),
             ("Clue_Sparkling", new Vector3(-24f, 1.0f, 112f), "SPARKLING H2O", "casper offered free still water!", 7),
@@ -1077,14 +1396,10 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cylinder, "InnerCore", coinVM.transform, Vector3.zero, new Vector3(0.105f, 0.022f, 0.105f), PBR("CoinSilver", new Color(0.86f, 0.88f, 0.92f), null, null, 0.92f, 0.96f));
         coinVM.SetActive(false);
 
-        // [5] Sparkling Water bottle
+        // [5] Sparkling Water slim metallic blue-and-silver can!
         var waterVM = new GameObject("VM_Water"); waterVM.transform.SetParent(camGo.transform, false);
-        waterVM.transform.localPosition = new Vector3(0.40f, -0.34f, 0.70f); waterVM.transform.localRotation = Quaternion.Euler(-8f, -12f, 8f);
-        var mWatGlass = PBR("SparklingGlass", new Color(0.55f, 0.84f, 0.98f), null, null, 0.95f, 0.12f);
-        Prim(PrimitiveType.Cylinder, "Body", waterVM.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.12f, 0.16f, 0.12f), mWatGlass);
-        Prim(PrimitiveType.Cylinder, "Label", waterVM.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.125f, 0.06f, 0.125f), mWhite);
-        Prim(PrimitiveType.Cylinder, "Neck", waterVM.transform, new Vector3(0f, 0.32f, 0f), new Vector3(0.06f, 0.06f, 0.06f), mWatGlass);
-        Prim(PrimitiveType.Cylinder, "Cap", waterVM.transform, new Vector3(0f, 0.39f, 0f), new Vector3(0.055f, 0.025f, 0.055f), mBlue);
+        waterVM.transform.localPosition = new Vector3(0.40f, -0.32f, 0.68f); waterVM.transform.localRotation = Quaternion.Euler(-6f, -18f, 8f);
+        BuildSparklingCan(waterVM.transform, "Can", Vector3.zero, 1.35f);
         waterVM.SetActive(false);
 
         // [6] Siri's Perfume bottle (luxury gold-trimmed crystal flacon!)
