@@ -956,14 +956,15 @@ public static class BuildCairoV2
 
     private static void BuildPeterAndBoss(Transform w)
     {
-        // EXACT CairoChaos Peter + Casper + Mateusz (NO bag!) standing right outside Star View Inn ([P] cycles all 4 skins!)
+        // Clean side-by-side crew lineup right outside Star View Inn ([P] cycles Peter's 4 skins!)
+        // Supa stands separately behind the counter inside CigShop!
         var peter = new GameObject("PeterReunited").transform; peter.SetParent(w, false);
-        peter.position = new Vector3(4.5f, 0.04f, -18f); peter.rotation = Quaternion.Euler(0f, 180f, 0f);
+        peter.position = new Vector3(3.4f, 0.04f, -18f); peter.rotation = Quaternion.Euler(0f, 180f, 0f);
         CharacterRigBuilder.BuildCairoChaosPeter(peter, PeterSkinVariant.PyramidDrip, allowHotkeyCycle: true,
             out _, out _, out _, out _, out _);
 
-        CharacterRigBuilder.BuildCasperNPC(w, "Crew_Casper", new Vector3(1.5f, 0.04f, -18f), 180f);
-        CharacterRigBuilder.BuildMateuszNPC(w, "Crew_Mateusz", new Vector3(-2.5f, 0.04f, -18f), 165f);
+        CharacterRigBuilder.BuildCasperNPC(w, "Crew_Casper", new Vector3(0.0f, 0.04f, -18f), 180f);
+        CharacterRigBuilder.BuildMateuszNPC(w, "Crew_Mateusz", new Vector3(-3.4f, 0.04f, -18f), 180f);
 
         // Keffiyeh Seller Boss waiting dramatically on the Giza Plateau in front of the Great Pyramid!
         var boss = new GameObject("KeffiyehSellerBoss").transform; boss.SetParent(w, false);
