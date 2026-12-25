@@ -574,104 +574,153 @@ public static class CharacterRigBuilder
         }
     }
 
+    private static void OverridePartMaterial(GameObject rig, string partName, Material mat)
+    {
+        if (rig == null || mat == null) return;
+        foreach (var smr in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            if (smr.name.Equals(partName, System.StringComparison.OrdinalIgnoreCase))
+                smr.sharedMaterial = mat;
+    }
+
+    private static Material TransparentMat(string key, Color col)
+    {
+        EnsureDirs();
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
+        string p = $"{TintMatDir}/Crew_{key}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+        if (m == null) { m = new Material(lit); m.name = $"Crew_{key}"; AssetDatabase.CreateAsset(m, p); }
+        m.shader = lit;
+        m.SetFloat("_Surface", 1f); // Transparent
+        m.SetFloat("_Blend", 0f);
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        m.SetInt("_ZWrite", 0);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.renderQueue = 3000;
+        m.SetColor("_BaseColor", col);
+        m.SetFloat("_Smoothness", 0.94f);
+        m.SetFloat("_Metallic", 0.1f);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
     /// <summary>
-    /// Supa — clean rigged humanoid selling cigarettes (Suit base: clean-shaven chin, long sleeves, NO pistol!).
-    /// Beanie, long dark hair, single crisp pair of gold-wire tinted shades over real eyes,
-    /// chevron mustache under nose, bright blue jacket over purple hoodie with red zipper trim.
+    /// Supa — matches the Blender turnaround sheet closely!
+    /// Ribbed low-poly charcoal beanie, long dark hair, TRUE translucent gold-wire aviator shades,
+    /// slim curved chevron mustache (NO brown cuboid!), purple hoodie w/ white strings & hood,
+    /// bright blue jacket w/ black shoulder yoke & red zipper trim, and dark charcoal pants!
     /// </summary>
     public static GameObject BuildSupaNPC(Transform parent, string name, Vector3 localPos, float yaw)
     {
         var root = new GameObject(name).transform; root.SetParent(parent, false);
         root.localPosition = localPos; root.localRotation = Quaternion.Euler(0f, yaw, 0f);
-        var mHair = CrewMat("SupaHair", new Color(0.16f, 0.12f, 0.09f), smooth: 0.22f);
-        var mBeanie = CrewMat("SupaBeanie", new Color(0.18f, 0.19f, 0.22f), smooth: 0.12f);
-        var mBlack = CrewMat("SupaBlack", new Color(0.11f, 0.12f, 0.14f), smooth: 0.18f);
-        var mGold = CrewMat("SupaGold", new Color(0.92f, 0.76f, 0.28f), smooth: 0.88f, metal: 0.92f);
-        var mTint = CrewMat("SupaLens", new Color(0.80f, 0.68f, 0.30f), smooth: 0.94f, metal: 0.15f);
-        var mPurple = CrewMat("SupaPurple", new Color(0.46f, 0.28f, 0.56f), smooth: 0.18f);
-        var mRed = CrewMat("SupaRedZip", new Color(0.84f, 0.18f, 0.18f), smooth: 0.35f);
+        var mHair = CrewMat("SupaHair", new Color(0.18f, 0.13f, 0.10f), smooth: 0.22f);
+        var mBeanie = CrewMat("SupaBeanie", new Color(0.20f, 0.21f, 0.23f), smooth: 0.12f);
+        var mBlack = CrewMat("SupaBlack", new Color(0.12f, 0.13f, 0.15f), smooth: 0.18f);
+        var mPants = CrewMat("SupaPants", new Color(0.18f, 0.19f, 0.22f), smooth: 0.20f);
+        var mGold = CrewMat("SupaGold", new Color(0.88f, 0.72f, 0.30f), smooth: 0.88f, metal: 0.92f);
+        var mGlass = TransparentMat("SupaGlassClear", new Color(0.82f, 0.70f, 0.34f, 0.32f));
+        var mPurple = CrewMat("SupaPurple", new Color(0.46f, 0.28f, 0.56f), smooth: 0.16f);
+        var mRed = CrewMat("SupaRedZip", new Color(0.82f, 0.17f, 0.17f), smooth: 0.35f);
+        var mWhite = CrewMat("CrewWhite", new Color(0.94f, 0.94f, 0.94f), smooth: 0.15f);
 
         var tints = new Dictionary<string, Color>
         {
             { "Skin", new Color(0.94f, 0.77f, 0.62f) },
-            { "Suit", new Color(0.18f, 0.46f, 0.78f) },     // bright blue long-sleeve jacket!
+            { "Suit", new Color(0.18f, 0.46f, 0.78f) },     // bright blue long-sleeve jacket
             { "White", new Color(0.46f, 0.28f, 0.56f) },    // purple hoodie underneath
             { "Tie", new Color(0.46f, 0.28f, 0.56f) },
-            { "Black", new Color(0.15f, 0.16f, 0.19f) },    // dark shoes
+            { "Black", new Color(0.16f, 0.17f, 0.20f) },
             { "Eyebrows", new Color(0.16f, 0.12f, 0.09f) }
         };
         var rig = SpawnRig("Suit", root, 1.04f, tints, periodicWave: true, defaultState: "Idle");
         HidePart(rig, "Pistol");
-        StripMaterialSubmesh(rig, "Supa_SuitHead", "Hair"); // clean hairline under beanie!
+        OverridePartMaterial(rig, "Suit_Legs", mPants);   // dark charcoal pants (not blue onesie!)
+        StripMaterialSubmesh(rig, "Supa_SuitHead", "Hair");
+
         var head = FindBone(rig, "Head");
         var chest = FindBone(rig, "Chest");
         if (head != null)
         {
-            // Snug charcoal knit beanie covering forehead cleanly (zero clipping!)
-            AttachBoneProp(head, PrimitiveType.Sphere, "BeanieDome", new Vector3(0f, 0.200f, 0.002f), new Vector3(0.252f, 0.172f, 0.252f), mBeanie);
-            AttachBoneProp(head, PrimitiveType.Cylinder, "BeanieCuff", new Vector3(0f, 0.156f, 0.004f), new Vector3(0.256f, 0.032f, 0.256f), mBlack);
-            // Smooth dark hair flowing neatly out behind beanie
-            AttachBoneProp(head, PrimitiveType.Capsule, "HairSideL", new Vector3(-0.088f, 0.075f, -0.04f), new Vector3(0.055f, 0.115f, 0.075f), mHair, new Vector3(8f, 0f, -6f));
-            AttachBoneProp(head, PrimitiveType.Capsule, "HairSideR", new Vector3(0.088f, 0.075f, -0.04f), new Vector3(0.055f, 0.115f, 0.075f), mHair, new Vector3(8f, 0f, 6f));
-            AttachBoneProp(head, PrimitiveType.Cube, "HairBack", new Vector3(0f, 0.055f, -0.092f), new Vector3(0.19f, 0.20f, 0.055f), mHair);
-            // ONE clean pair of gold-wire tinted sunglasses centered RIGHT over the eyes!
-            AttachBoneProp(head, PrimitiveType.Cube, "ShadeBar", new Vector3(0f, 0.120f, 0.114f), new Vector3(0.156f, 0.008f, 0.010f), mGold);
-            AttachBoneProp(head, PrimitiveType.Cube, "ShadeL", new Vector3(-0.042f, 0.114f, 0.114f), new Vector3(0.064f, 0.040f, 0.010f), mGold);
-            AttachBoneProp(head, PrimitiveType.Cube, "ShadeR", new Vector3(0.042f, 0.114f, 0.114f), new Vector3(0.064f, 0.040f, 0.010f), mGold);
-            AttachBoneProp(head, PrimitiveType.Cube, "LensL", new Vector3(-0.042f, 0.114f, 0.120f), new Vector3(0.054f, 0.030f, 0.004f), mTint);
-            AttachBoneProp(head, PrimitiveType.Cube, "LensR", new Vector3(0.042f, 0.114f, 0.120f), new Vector3(0.054f, 0.030f, 0.004f), mTint);
-            // Solid crisp chevron mustache tucked cleanly below the nose!
-            AttachBoneProp(head, PrimitiveType.Cube, "Stache", new Vector3(0f, 0.062f, 0.120f), new Vector3(0.088f, 0.016f, 0.018f), mHair);
+            // Faceted ribbed knit beanie tilted slightly back!
+            CrewMeshBuilder.AttachMesh(head, "RibbedBeanie", CrewMeshBuilder.GetBeanieMesh(), mBeanie, new Vector3(0f, 0.145f, -0.008f), new Vector3(-8f, 0f, 0f), 1.04f);
+            // Smooth dark hair flowing neatly out behind ears
+            AttachBoneProp(head, PrimitiveType.Capsule, "HairSideL", new Vector3(-0.088f, 0.072f, -0.042f), new Vector3(0.052f, 0.118f, 0.070f), mHair, new Vector3(8f, 0f, -6f));
+            AttachBoneProp(head, PrimitiveType.Capsule, "HairSideR", new Vector3(0.088f, 0.072f, -0.042f), new Vector3(0.052f, 0.118f, 0.070f), mHair, new Vector3(8f, 0f, 6f));
+            AttachBoneProp(head, PrimitiveType.Cube, "HairBack", new Vector3(0f, 0.055f, -0.094f), new Vector3(0.185f, 0.205f, 0.052f), mHair);
+
+            // TRUE thin gold-wire translucent glasses seated cleanly in front of eyes!
+            float gz = 0.122f, gy = 0.118f, w = 0.056f, h = 0.036f, t = 0.0045f;
+            AttachBoneProp(head, PrimitiveType.Cube, "WireBridge", new Vector3(0f, gy + 0.008f, gz), new Vector3(0.022f, t, t), mGold);
+            foreach (float sx in new[] { -0.038f, 0.038f })
+            {
+                AttachBoneProp(head, PrimitiveType.Cube, "WT", new Vector3(sx, gy + h * 0.5f, gz), new Vector3(w, t, t), mGold);
+                AttachBoneProp(head, PrimitiveType.Cube, "WB", new Vector3(sx, gy - h * 0.5f, gz), new Vector3(w, t, t), mGold);
+                AttachBoneProp(head, PrimitiveType.Cube, "WL", new Vector3(sx - w * 0.5f, gy, gz), new Vector3(t, h, t), mGold);
+                AttachBoneProp(head, PrimitiveType.Cube, "WR", new Vector3(sx + w * 0.5f, gy, gz), new Vector3(t, h, t), mGold);
+                AttachBoneProp(head, PrimitiveType.Cube, "Lens", new Vector3(sx, gy, gz), new Vector3(w - 0.005f, h - 0.005f, 0.002f), mGlass);
+            }
+
+            // Slim curved low-poly chevron mustache hugging right under nose (ZERO brown cuboid!)
+            CrewMeshBuilder.AttachMesh(head, "ChevronMustache", CrewMeshBuilder.GetMustacheMesh(), mHair, new Vector3(0f, 0.068f, 0.116f), default, 0.94f);
         }
         if (chest != null)
         {
-            // Purple hoodie front panel & red jacket zipper trim flush on chest!
-            AttachBoneProp(chest, PrimitiveType.Cube, "HoodBack", new Vector3(0f, 0.21f, -0.095f), new Vector3(0.19f, 0.07f, 0.10f), mPurple, new Vector3(20f, 0f, 0f));
-            AttachBoneProp(chest, PrimitiveType.Cube, "RedZipL", new Vector3(-0.042f, 0.04f, 0.108f), new Vector3(0.010f, 0.28f, 0.010f), mRed);
-            AttachBoneProp(chest, PrimitiveType.Cube, "RedZipR", new Vector3(0.042f, 0.04f, 0.108f), new Vector3(0.010f, 0.28f, 0.010f), mRed);
+            // Purple hoodie hood draped over fitted black shoulder yoke + white drawstrings + red jacket zip edges!
+            CrewMeshBuilder.AttachMesh(chest, "PurpleHood", CrewMeshBuilder.GetHoodMesh(), mPurple, new Vector3(0f, 0.185f, -0.02f), default, 1.08f);
+            AttachBoneProp(chest, PrimitiveType.Cube, "BlackYoke", new Vector3(0f, 0.140f, -0.055f), new Vector3(0.24f, 0.055f, 0.135f), mBlack);
+            AttachBoneProp(chest, PrimitiveType.Cylinder, "StringL", new Vector3(-0.022f, 0.085f, 0.112f), new Vector3(0.007f, 0.068f, 0.007f), mWhite);
+            AttachBoneProp(chest, PrimitiveType.Cylinder, "StringR", new Vector3(0.022f, 0.085f, 0.112f), new Vector3(0.007f, 0.068f, 0.007f), mWhite);
+            AttachBoneProp(chest, PrimitiveType.Cube, "RedZipL", new Vector3(-0.044f, 0.035f, 0.106f), new Vector3(0.008f, 0.27f, 0.008f), mRed);
+            AttachBoneProp(chest, PrimitiveType.Cube, "RedZipR", new Vector3(0.044f, 0.035f, 0.106f), new Vector3(0.008f, 0.27f, 0.008f), mRed);
         }
         return root.gameObject;
     }
 
     /// <summary>
-    /// Casper — rigged anatomical humanoid mate (NO backpack, NO ponytail, clean bald head!).
-    /// Smooth bald head, olive-brown hoodie, warm brown full beard & mustache, long dark charcoal pants.
+    /// Casper — matches the Blender turnaround sheet closely!
+    /// Long-sleeve olive-brown pullover hoodie (kangaroo pocket, drawstrings, sculpted hood),
+    /// dark charcoal pants, smooth bald head, blue eyes, ear-to-ear sculpted low-poly beard + mustache!
     /// </summary>
     public static GameObject BuildCasperNPC(Transform parent, string name, Vector3 localPos, float yaw)
     {
         var root = new GameObject(name).transform; root.SetParent(parent, false);
         root.localPosition = localPos; root.localRotation = Quaternion.Euler(0f, yaw, 0f);
-        var fairSkin = new Color(0.94f, 0.77f, 0.62f);
         var mOlive = CrewMat("CasperOlive", new Color(0.42f, 0.37f, 0.29f), smooth: 0.14f);
-        var mBeard = CrewMat("CasperBeard", new Color(0.38f, 0.26f, 0.17f), smooth: 0.18f);
+        var mPants = CrewMat("CasperPants", new Color(0.22f, 0.23f, 0.25f), smooth: 0.20f);
+        var mBeard = CrewMat("CasperBeard", new Color(0.36f, 0.25f, 0.16f), smooth: 0.18f);
 
         var tints = new Dictionary<string, Color>
         {
-            { "Skin", fairSkin },
-            { "Green", new Color(0.42f, 0.37f, 0.29f) },      // olive-brown hoodie!
-            { "LightGreen", new Color(0.37f, 0.32f, 0.25f) },
-            { "Brown", new Color(0.22f, 0.23f, 0.25f) },      // long dark charcoal pants
-            { "Brown2", new Color(0.18f, 0.19f, 0.21f) },
-            { "Grey", new Color(0.22f, 0.23f, 0.25f) },
-            { "Black", new Color(0.18f, 0.19f, 0.21f) },
-            { "Eyebrows", new Color(0.38f, 0.26f, 0.17f) },
-            { "Eye", new Color(0.24f, 0.56f, 0.88f) }
+            { "Skin", new Color(0.94f, 0.77f, 0.62f) },
+            { "Suit", new Color(0.42f, 0.37f, 0.29f) },      // olive-brown long-sleeve hoodie!
+            { "White", new Color(0.42f, 0.37f, 0.29f) },
+            { "Tie", new Color(0.42f, 0.37f, 0.29f) },
+            { "Black", new Color(0.20f, 0.21f, 0.23f) },
+            { "Eyebrows", new Color(0.34f, 0.24f, 0.16f) },
+            { "Eye", new Color(0.22f, 0.56f, 0.90f) }        // bright blue eyes!
         };
-        var rig = SpawnRig("Adventurer", root, 1.04f, tints, periodicWave: true, defaultState: "Idle");
-        HidePart(rig, "Backpack");
-        StripMaterialSubmesh(rig, "Casper_AdvHead", "Hair");
+        var rig = SpawnRig("Suit", root, 1.05f, tints, periodicWave: true, defaultState: "Idle");
+        HidePart(rig, "Pistol");
+        OverridePartMaterial(rig, "Suit_Legs", mPants);   // long dark charcoal pants!
+        StripMaterialSubmesh(rig, "Casper_SuitHead", "Hair");
+
         var head = FindBone(rig, "Head");
         var chest = FindBone(rig, "Chest");
         if (head != null)
         {
-            // Snug warm-brown trimmed beard hugging the jawline (zero floating chin ball!)
-            AttachBoneProp(head, PrimitiveType.Sphere, "FullBeard", new Vector3(0f, 0.056f, 0.072f), new Vector3(0.132f, 0.078f, 0.088f), mBeard);
-            AttachBoneProp(head, PrimitiveType.Cube, "Mustache", new Vector3(0f, 0.088f, 0.112f), new Vector3(0.076f, 0.018f, 0.022f), mBeard);
+            // Sculpted ear-to-ear low-poly full beard hugging jaw & chin + slim mustache!
+            CrewMeshBuilder.AttachMesh(head, "FullBeard", CrewMeshBuilder.GetFullBeardMesh(), mBeard, new Vector3(0f, 0.056f, 0.022f), default, 1.06f);
+            CrewMeshBuilder.AttachMesh(head, "Mustache", CrewMeshBuilder.GetMustacheMesh(), mBeard, new Vector3(0f, 0.068f, 0.116f), default, 0.98f);
         }
         if (chest != null)
         {
-            // Sleek flat folded hoodie hood resting naturally behind collar
-            AttachBoneProp(chest, PrimitiveType.Cube, "FoldedHood", new Vector3(0f, 0.215f, -0.095f), new Vector3(0.20f, 0.075f, 0.11f), mOlive, new Vector3(22f, 0f, 0f));
+            // Draped olive hood + kangaroo pocket + matching olive drawstrings!
+            CrewMeshBuilder.AttachMesh(chest, "OliveHood", CrewMeshBuilder.GetHoodMesh(), mOlive, new Vector3(0f, 0.185f, -0.03f), default, 1.12f);
+            AttachBoneProp(chest, PrimitiveType.Cube, "KangarooPocket", new Vector3(0f, -0.075f, 0.098f), new Vector3(0.165f, 0.088f, 0.025f), mOlive);
+            AttachBoneProp(chest, PrimitiveType.Cylinder, "StringL", new Vector3(-0.022f, 0.095f, 0.108f), new Vector3(0.007f, 0.065f, 0.007f), mOlive);
+            AttachBoneProp(chest, PrimitiveType.Cylinder, "StringR", new Vector3(0.022f, 0.095f, 0.108f), new Vector3(0.007f, 0.065f, 0.007f), mOlive);
         }
         return root.gameObject;
     }
