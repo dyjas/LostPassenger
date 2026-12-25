@@ -368,16 +368,12 @@ public static class BuildCairoV2
         // Rooftop Pyramid View Deck (accessible via clean east ramp)
         Prim(PrimitiveType.Cube, "RoofRamp", h, new Vector3(19.5f, 3.6f, 0f), new Vector3(4.5f, 0.4f, 20f), mMarbleWhite, true).transform.localRotation = Quaternion.Euler(21f, 0f, 0f);
         Prim(PrimitiveType.Cube, "BalconyRail", h, new Vector3(0f, 7.95f, 16.2f), new Vector3(34f, 1.1f, 0.3f), mPalaceGold, true);
-
-        // Squad Friends Casper & Mate hanging out on the Rooftop Pyramid View Balcony!
-        SpawnEgyptianNPC(h, "Friend_Casper", new Vector3(-5.0f, 7.42f, 12.0f), 12f, "Casual_2", Palette.Hex("#2F7AD6"), keffiyeh: false, wave: true, holdSchweppes: true);
-        SpawnEgyptianNPC(h, "Friend_Mate", new Vector3(3.5f, 7.42f, 12.0f), -18f, "Casual_Hoodie", Palette.Hex("#1E9E89"), keffiyeh: false, wave: true);
     }
 
     private static GameObject BuildWalkInStore(
         Transform p, string name, Vector3 pos, float yaw,
         float w, float d, Material awning, string signTitle, string clerkModel, Color clerkRobe,
-        bool addKeffiyeh, CairoStopKind? storyKind = null, string prompt = null)
+        bool addKeffiyeh, CairoStopKind? storyKind = null, string prompt = null, bool skipDefaultClerk = false)
     {
         // Local -Z is the WIDE OPEN front doorway facing the street!
         var st = new GameObject(name).transform; st.SetParent(p, false);
@@ -399,7 +395,8 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cube, "Counter", st, new Vector3(0f, 0.55f, d * 0.14f), new Vector3(w * 0.52f, 1.05f, 1.0f), mWood, true);
         Prim(PrimitiveType.Cube, "CounterTop", st, new Vector3(0f, 1.12f, d * 0.14f), new Vector3(w * 0.54f, 0.12f, 1.08f), mMarbleWhite);
         BuildStockedShelf(st, new Vector3(0f, 0.08f, d * 0.42f), w * 0.72f, awning);
-        SpawnEgyptianNPC(st, $"Clerk_{name}", new Vector3(0f, 0.08f, d * 0.28f), 180f, clerkModel, clerkRobe, keffiyeh: addKeffiyeh, wave: true);
+        if (!skipDefaultClerk)
+            SpawnEgyptianNPC(st, $"Clerk_{name}", new Vector3(0f, 0.08f, d * 0.28f), 180f, clerkModel, clerkRobe, keffiyeh: addKeffiyeh, wave: true);
 
         if (storyKind.HasValue)
         {
@@ -492,10 +489,11 @@ public static class BuildCairoV2
     {
         var blk = new GameObject("BlockSE_PerfumeCigQuarter").transform; blk.SetParent(w, false);
 
-        // 1. CIGARETTE SHOP facing West onto Al Mansoureya Rd (26, 0, 24)
-        BuildWalkInStore(blk, "CigShop", new Vector3(26f, 0f, 24f), 90f, 11f, 10f, mAwningRed,
-            "TOBACCO & CIGS [E]\n$10 SCAM? (2 ZILLA!)", "Casual_2", Palette.Hex("#C24A2E"), addKeffiyeh: true,
-            CairoStopKind.CigShop, "[E] CIGARETTE SHOP ($10 SCAM?)");
+        // 1. SUPA'S CIGARETTE SHOP facing West onto Al Mansoureya Rd (26, 0, 24)
+        var cigShop = BuildWalkInStore(blk, "CigShop", new Vector3(26f, 0f, 24f), 90f, 11f, 10f, mAwningRed,
+            "SUPA'S CIGS [E]\n$10 SCAM? (2 ZILLA!)", "Casual_2", Palette.Hex("#C24A2E"), addKeffiyeh: false,
+            CairoStopKind.CigShop, "[E] SUPA'S CIG SHOP ($10 SCAM?)", skipDefaultClerk: true);
+        CharacterRigBuilder.BuildSupaNPC(cigShop.transform, "Clerk_Supa_CigShop", new Vector3(0f, 0.08f, 2.8f), 180f);
 
         // 2. PERFUMES FOR SIRI facing North onto Market Cross Rd (34, 0, 48)
         BuildWalkInStore(blk, "PerfumeShop", new Vector3(34f, 0f, 48f), 180f, 12f, 10f, mAwningPurple,
@@ -897,11 +895,14 @@ public static class BuildCairoV2
 
     private static void BuildPeterAndBoss(Transform w)
     {
-        // EXACT CairoChaos Peter standing right outside Star View Inn ([P] cycles all 3 skins!)
+        // EXACT CairoChaos Peter + Casper + Mateusz (NO bag!) standing right outside Star View Inn ([P] cycles all 4 skins!)
         var peter = new GameObject("PeterReunited").transform; peter.SetParent(w, false);
-        peter.position = new Vector3(4.5f, 0.04f, -18f); peter.rotation = Quaternion.Euler(0f, -160f, 0f);
+        peter.position = new Vector3(4.5f, 0.04f, -18f); peter.rotation = Quaternion.Euler(0f, 180f, 0f);
         CharacterRigBuilder.BuildCairoChaosPeter(peter, PeterSkinVariant.PyramidDrip, allowHotkeyCycle: true,
             out _, out _, out _, out _, out _);
+
+        CharacterRigBuilder.BuildCasperNPC(w, "Crew_Casper", new Vector3(1.5f, 0.04f, -18f), 180f);
+        CharacterRigBuilder.BuildMateuszNPC(w, "Crew_Mateusz", new Vector3(-2.5f, 0.04f, -18f), 165f);
 
         // Keffiyeh Seller Boss waiting dramatically on the Giza Plateau in front of the Great Pyramid!
         var boss = new GameObject("KeffiyehSellerBoss").transform; boss.SetParent(w, false);
@@ -980,7 +981,7 @@ public static class BuildCairoV2
         // Title Overlay
         var title = UIPanel("TitlePanel", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.08f, 0.06f, 0.05f, 0.72f));
         var tt = UIText("T", title, "LEVEL 3: GIZA OPEN WORLD", 48f, Palette.AccentGold); tt.rectTransform.anchoredPosition = new Vector2(0f, 110f); tt.rectTransform.sizeDelta = new Vector2(1100f, 80f);
-        var sub = UIText("S", title, "6 STREETS • 11 WALK-IN STORES • MINIMAP [TAB] • PAWN DROP [G] • 3-SKIN PETER [P]", 16f, Color.white); sub.rectTransform.anchoredPosition = new Vector2(0f, 40f); sub.rectTransform.sizeDelta = new Vector2(1100f, 40f);
+        var sub = UIText("S", title, "6 STREETS • 11 WALK-IN STORES • MINIMAP [TAB] • PAWN DROP [G] • 4-SKIN PETER [P]", 16f, Color.white); sub.rectTransform.anchoredPosition = new Vector2(0f, 40f); sub.rectTransform.sizeDelta = new Vector2(1100f, 40f);
         dir.playButton = UIBtn("PlayCairo", title, "WAKE UP IN STAR VIEW INN", Palette.HazardOrange, Color.white, new Vector2(0f, -50f), new Vector2(360f, 60f), out _);
         dir.titlePanel = title.gameObject;
 

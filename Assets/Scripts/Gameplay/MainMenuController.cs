@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -5,8 +6,7 @@ using UnityEngine.UI;
 namespace LostPassenger.FP
 {
     /// <summary>
-    /// Clean title screen & level-select prototype launcher for Lost Passenger.
-    /// Lets players jump straight into Level 1 (Frankfurt Sprint) or Level 2 (3AM Night Airport).
+    /// Clean title screen & level-select launcher for Lost Passenger with selectable Peter skin (all 4 skins!).
     /// </summary>
     public class MainMenuController : MonoBehaviour
     {
@@ -14,6 +14,10 @@ namespace LostPassenger.FP
         public Button level2Button;
         public Button level3Button;
         public Button quitButton;
+        public Button prevSkinButton;
+        public Button nextSkinButton;
+        public TextMeshProUGUI skinLabelText;
+        public PeterSkinApplierLP previewPeter;
         public Transform showcasePivot;
         public float showcaseSpinSpeed = 14f;
 
@@ -37,6 +41,26 @@ namespace LostPassenger.FP
                     Application.Quit();
 #endif
                 });
+
+            if (prevSkinButton != null) prevSkinButton.onClick.AddListener(() => CycleSkin(-1));
+            if (nextSkinButton != null) nextSkinButton.onClick.AddListener(() => CycleSkin(+1));
+            RefreshSkinUI();
+        }
+
+        private void CycleSkin(int delta)
+        {
+            int idx = ((int)PeterSkinApplierLP.SavedSkin + delta + 4) % 4;
+            PeterSkinApplierLP.SavedSkin = (PeterSkinVariant)idx;
+            RefreshSkinUI();
+        }
+
+        private void RefreshSkinUI()
+        {
+            var cur = PeterSkinApplierLP.SavedSkin;
+            if (skinLabelText != null)
+                skinLabelText.text = $"PETER SKIN:  {PeterSkinApplierLP.GetDisplayName(cur)}  ({(int)cur + 1}/4)";
+            if (previewPeter != null)
+                previewPeter.Apply(cur);
         }
 
         private void Update()
