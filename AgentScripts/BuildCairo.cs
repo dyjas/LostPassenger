@@ -57,7 +57,17 @@ public static class BuildCairo
         var dir = sys.AddComponent<CairoDirector>();
         dir.player = fp;
         dir.playerCamera = cam;
-        BuildUI(dir, playerGo, schVM, laysVM);
+
+        // Wire Giza Day -> Golden Sunset -> Night Cycle!
+        var dn = sys.AddComponent<GizaDayNightCycle>();
+        dn.sunLight = RenderSettings.sun;
+        dn.eveningLights = Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        var pts = new System.Collections.Generic.List<Light>();
+        foreach (var l in dn.eveningLights)
+            if (l.type == LightType.Point) pts.Add(l);
+        dn.eveningLights = pts.ToArray();
+
+        BuildUI(dir, playerGo, schVM, laysVM, cam);
 
         var es = new GameObject("EventSystem");
         es.AddComponent<EventSystem>();
@@ -767,11 +777,45 @@ public static class BuildCairo
         // Local tea/café loungers sitting along the boulevard!
         BuildNiceNPC(npcs, "Local_Tea1", new Vector3(-9.2f, 0f, 22f), 90f, mIceBlue, mBlack, mSkinOlive, mHair, holdSchweppes: true);
         BuildNiceNPC(npcs, "Local_Tea2", new Vector3(9.2f, 0f, 28f), -90f, mAwningPurple, mJeans, mSkinOlive, mBlack, holdSchweppes: false);
+        // Interactive Boulevard Hookah / Shisha Lounge beside Local_Tea1!
+        BuildHookahLounge(npcs, new Vector3(-8.2f, 0f, 22.8f));
+        // Warm street evening lamps along the Giza boulevard (glow brightly at sunset & night!)
+        foreach (float lz in new[] { 4f, 24f, 44f, 64f })
+        {
+            AddLamp(npcs, new Vector3(-8.5f, 4.4f, lz), Palette.Hex("#FFC970"), 22f, 5.5f);
+            AddLamp(npcs, new Vector3(8.5f, 4.4f, lz), Palette.Hex("#FFC970"), 22f, 5.5f);
+            Prim(PrimitiveType.Cylinder, $"LampPostL_{lz}", npcs, new Vector3(-8.5f, 2.0f, lz), new Vector3(0.18f, 2.0f, 0.18f), mBlack);
+            Prim(PrimitiveType.Sphere, $"BulbL_{lz}", npcs, new Vector3(-8.5f, 4.2f, lz), new Vector3(0.42f, 0.42f, 0.42f), mGold);
+            Prim(PrimitiveType.Cylinder, $"LampPostR_{lz}", npcs, new Vector3(8.5f, 2.0f, lz), new Vector3(0.18f, 2.0f, 0.18f), mBlack);
+            Prim(PrimitiveType.Sphere, $"BulbR_{lz}", npcs, new Vector3(8.5f, 4.2f, lz), new Vector3(0.42f, 0.42f, 0.42f), mGold);
+        }
         // Camel handler in West Stables
         BuildNiceNPC(npcs, "CamelHandler", new Vector3(-37.5f, 0f, 24f), 85f, mCamelTan, mBlack, mSkinOlive, mWhite, holdSchweppes: false);
         // Tourists snapping photos near the Sphinx & Great Pyramid!
         BuildNiceNPC(npcs, "Tourist_A", new Vector3(-16f, 0f, 76f), -42f, mOrange, mDenim, mSkin, mHair, holdSchweppes: true);
         BuildNiceNPC(npcs, "Tourist_B", new Vector3(14f, 0f, 70f), 32f, mTeal, mJeans, mSkin, mBeard, holdSchweppes: false);
+    }
+
+    private static void BuildHookahLounge(Transform p, Vector3 pos)
+    {
+        var hl = new GameObject("HookahLounge"); hl.transform.SetParent(p, false); hl.transform.position = pos;
+        Prim(PrimitiveType.Cube, "Rug", hl.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.8f, 0.05f, 2.8f), mCarpet);
+        Prim(PrimitiveType.Cylinder, "Table", hl.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1.1f, 0.08f, 1.1f), mWood, true);
+        Prim(PrimitiveType.Cylinder, "Base", hl.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.32f, 0.24f, 0.32f), mTeal);
+        Prim(PrimitiveType.Cylinder, "Stem", hl.transform, new Vector3(0f, 1.15f, 0f), new Vector3(0.10f, 0.38f, 0.10f), mGold);
+        Prim(PrimitiveType.Sphere, "Coal", hl.transform, new Vector3(0f, 1.56f, 0f), new Vector3(0.16f, 0.12f, 0.16f), mCigOrange);
+        Prim(PrimitiveType.Cube, "Cushion1", hl.transform, new Vector3(1.0f, 0.22f, 0f), new Vector3(0.65f, 0.38f, 0.85f), mRed, true);
+
+        var sm = new GameObject("ShishaSmoke"); sm.transform.SetParent(hl.transform, false); sm.transform.localPosition = new Vector3(0f, 1.68f, 0f);
+        var ps = sm.AddComponent<ParticleSystem>();
+        var main = ps.main; main.loop = true; main.maxParticles = 60; main.startLifetime = 2.6f; main.startSpeed = 0.65f; main.startSize = 0.36f;
+        main.startColor = new Color(0.95f, 0.96f, 1f, 0.55f);
+        main.gravityModifier = -0.18f;
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 18f; shape.radius = 0.08f;
+        sm.GetComponent<ParticleSystemRenderer>().sharedMaterial = mWhite;
+
+        var comp = hl.AddComponent<HookahLounge>(); comp.smokeBurst = ps;
+        BuildSign("HookahSign", hl.transform, new Vector3(0f, 2.55f, 0f), "SHISHA LOUNGE [E]\nAPPLE HOOKAH", Color.white, mAwningTeal, new Vector3(2.9f, 0.82f, 0.16f), -90f);
     }
 
     private static void BuildBazaarDistricts(Transform p)
@@ -1010,7 +1054,7 @@ public static class BuildCairo
         return b;
     }
 
-    private static void BuildUI(CairoDirector dir, GameObject playerGo, GameObject schVM, GameObject laysVM)
+    private static void BuildUI(CairoDirector dir, GameObject playerGo, GameObject schVM, GameObject laysVM, Camera cam)
     {
         var cGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         cGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
@@ -1048,12 +1092,30 @@ public static class BuildCairo
         dir.chatMessageText = Txt("Msg", chat, "", 18f, Palette.LightText, TextAlignmentOptions.Left, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.58f), Vector2.zero, Vector2.zero);
         dir.chatMessageText.textWrappingMode = TextWrappingModes.Normal; dir.chatBubble = chat.gameObject; chat.gameObject.SetActive(false);
 
-        var snackBg = Panel("SnackBar", hud, Palette.WithAlpha(Palette.PanelDark, 0.88f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-340f, 52f), new Vector2(340f, 94f));
-        var snackTxt = Txt("SnackTxt", snackBg, "[1] SCHWEPPES x1   •   [2] LAY'S x1   •   [LMB] CONSUME", 16f, Palette.AccentGold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var snackBg = Panel("SnackBar", hud, Palette.WithAlpha(Palette.PanelDark, 0.88f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-430f, 52f), new Vector2(430f, 94f));
+        var snackTxt = Txt("SnackTxt", snackBg, "[1] SCHWEPPES x1   •   [2] LAY'S x1   •   [LMB] CONSUME", 16f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.02f, 0f), new Vector2(0.76f, 1f), Vector2.zero, Vector2.zero);
+        var albumTxt = Txt("AlbumTxt", snackBg, "[4] CAM  0/5", 16f, Palette.PropTealLight, TextAlignmentOptions.Center, new Vector2(0.77f, 0f), new Vector2(0.98f, 1f), Vector2.zero, Vector2.zero);
         var inv = playerGo.AddComponent<CairoSnackInventory>();
         inv.schweppesViewmodel = schVM; inv.laysViewmodel = laysVM; inv.snackHudText = snackTxt;
 
-        Txt("Hints", hud, "WASD: WALK  •  SHIFT: SPRINT  •  E: DOORS / STALLS / STORE  •  1-2: SNACKS  •  M: MENU", 15f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.24f, 0.01f), new Vector2(0.84f, 0.05f), Vector2.zero, Vector2.zero);
+        // Phone Camera Viewfinder Overlay + White Shutter Flash!
+        var vf = new GameObject("CamViewfinder", typeof(RectTransform)).GetComponent<RectTransform>();
+        vf.SetParent(hud, false); vf.anchorMin = Vector2.zero; vf.anchorMax = Vector2.one; vf.offsetMin = Vector2.zero; vf.offsetMax = Vector2.zero;
+        Panel("BarT", vf, new Color(0f, 0f, 0f, 0.72f), new Vector2(0f, 0.90f), Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        Panel("BarB", vf, new Color(0f, 0f, 0f, 0.72f), Vector2.zero, new Vector2(1f, 0.12f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        Panel("CrL", vf, Palette.AccentGold, new Vector2(0.16f, 0.18f), new Vector2(0.163f, 0.82f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        Panel("CrR", vf, Palette.AccentGold, new Vector2(0.837f, 0.18f), new Vector2(0.84f, 0.82f), Vector2.zero, Vector2.zero).GetComponent<Image>().raycastTarget = false;
+        var subjTxt = Txt("CamSubj", vf, "FRAME A LANDMARK  •  [LMB] SNAP", 22f, Palette.AccentGold, TextAlignmentOptions.Center, new Vector2(0.15f, 0.90f), new Vector2(0.85f, 0.99f), Vector2.zero, Vector2.zero);
+        vf.gameObject.SetActive(false);
+
+        var flash = Panel("CamFlash", cGo.transform, new Color(1f, 0.98f, 0.92f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).GetComponent<Image>();
+        flash.raycastTarget = false;
+
+        var phoneCam = playerGo.AddComponent<CairoPhoneCamera>();
+        phoneCam.playerCamera = cam; phoneCam.viewfinderOverlay = vf.gameObject; phoneCam.flashOverlay = flash;
+        phoneCam.albumHudText = albumTxt; phoneCam.subjectText = subjTxt;
+
+        Txt("Hints", hud, "WASD: WALK  •  E: INTERACT / SHISHA  •  1-2: SNACKS  •  4: CAMERA  •  T: TIME OF DAY  •  M: MENU", 14f, Palette.LightText, TextAlignmentOptions.Center, new Vector2(0.18f, 0.01f), new Vector2(0.88f, 0.05f), Vector2.zero, Vector2.zero);
         hud.gameObject.SetActive(false);
 
         var cm = Panel("ChoiceModal", cGo.transform, Palette.WithAlpha(Palette.ShadowDark, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

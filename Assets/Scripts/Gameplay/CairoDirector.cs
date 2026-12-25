@@ -429,6 +429,14 @@ namespace LostPassenger.FP
             RefreshHUD();
         }
 
+        public void AddPhotoBonus(int bonus, string subject)
+        {
+            Dollars += bonus;
+            ShowBanner($"PHOTO: {subject}! +${bonus} USD", Palette.AccentGold);
+            ShowChat("TRIP ALBUM", $"saved iconic shot of {subject}! (+${bonus} USD)", Palette.AccentGold);
+            RefreshHUD();
+        }
+
         public void Spend(int amount)
         {
             Dollars = Mathf.Max(0, Dollars - amount);
