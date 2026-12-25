@@ -20,7 +20,7 @@ public static class BuildCairo
     private static Material mTrunk, mLeaf, mTrim, mGold, mRed, mTeal, mPurple, mWhite, mBlack, mSkinOlive, mIceBlue, mLime, mTote, mJeans, mCigOrange;
     private static Material mSkin, mHair, mBeard, mCap, mCapPatch, mTieDye, mTee, mDenim, mBag, mBagTrim, mLens, mOrange, mBlue;
     private static Material mHotelWall, mCarpet, mWood, mGlass, mTaxiBlack, mCamelTan, mAsphalt;
-    private static Material mBrick, mConcrete, mDustSand;
+    private static Material mBrick, mConcrete, mDustSand, mMarbleWhite, mPalaceGold, mRustDrum;
     private static Material mSchGlass, mSchLabel, mSchCap, mLaysYellow, mLaysRed;
     private static Mesh laysBagMesh;
     private static Sprite solidSprite;
@@ -406,6 +406,10 @@ public static class BuildCairo
         mBrick = Toon("TerracottaBrick", Palette.Hex("#A8624C"), false, tex: tWall, tiling: new Vector2(4f, 4f));
         mConcrete = Toon("DustyConcrete", Palette.Hex("#B3A79A"), false, tex: tWall, tiling: new Vector2(3f, 3f));
         mDustSand = Toon("DustLane", Palette.Hex("#CBB592"), false, tex: tTile, tiling: new Vector2(12f, 20f));
+        mMarbleWhite = GlossyMat("PalaceMarble", Palette.Hex("#F8F4EC"), tTile, 0.88f, 0.08f);
+        mMarbleWhite.SetTextureScale("_BaseMap", new Vector2(6f, 6f));
+        mPalaceGold = GlossyMat("PalaceGold", Palette.Hex("#E8B93A"), null, 0.86f, 0.78f);
+        mRustDrum = Toon("RustDrum", Palette.Hex("#7D442B"), true, 0.022f);
 
         mGlass = Toon("Glass", Palette.Hex("#8FC6EA"), false);
         var urpLit = Shader.Find("Universal Render Pipeline/Lit");
@@ -548,54 +552,93 @@ public static class BuildCairo
         cd.doorLabel = label; cd.movingLeaf = leaf.transform; cd.openOffset = new Vector3(width * 0.9f, 0f, 0f);
     }
 
+    private static void BuildChandelier(Transform p, Vector3 pos)
+    {
+        var ch = new GameObject("Chandelier").transform; ch.SetParent(p, false); ch.localPosition = pos;
+        Prim(PrimitiveType.Cylinder, "Chain", ch, new Vector3(0f, 0.45f, 0f), new Vector3(0.08f, 0.45f, 0.08f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "Ring", ch, Vector3.zero, new Vector3(1.6f, 0.12f, 1.6f), mPalaceGold);
+        for (int i = 0; i < 6; i++)
+        {
+            float a = (i / 6f) * Mathf.PI * 2f;
+            Prim(PrimitiveType.Sphere, $"Bulb_{i}", ch, new Vector3(Mathf.Cos(a) * 0.72f, 0.06f, Mathf.Sin(a) * 0.72f), new Vector3(0.24f, 0.24f, 0.24f), mGold);
+        }
+        AddLamp(ch, new Vector3(0f, -0.35f, 0f), Palette.Hex("#FFE6AA"), 20f, 8.5f);
+    }
+
     private static void BuildGizaHotel(Transform p)
     {
-        // Full walkable 2-zone GIZA HOTEL building: Room 304 (z=-38..-26) -> Lobby (z=-26..-12)!
-        var h = new GameObject("GizaHotelBuilding").transform; h.SetParent(p, false);
+        // STAR VIEW INN — Opulent Palace-Like Interior contrasting sharply with poor broken Al Mansoureya Rd outside!
+        var h = new GameObject("StarViewInnBuilding").transform; h.SetParent(p, false);
 
-        // Room 304 Interior (z=-38..-26, x=-7..7)
-        Prim(PrimitiveType.Cube, "RoomFloor", h, new Vector3(0f, 0.01f, -32f), new Vector3(14f, 0.05f, 12f), mPlazaTile, true);
-        Prim(PrimitiveType.Cube, "RoomRug", h, new Vector3(0f, 0.04f, -32.2f), new Vector3(7f, 0.04f, 6.2f), mCarpet);
-        Prim(PrimitiveType.Cube, "RoomCeil", h, new Vector3(0f, 4.4f, -32f), new Vector3(14.6f, 0.4f, 12.6f), mHotelWall);
+        // Room 304 — Royal Marble & Gold Palace Suite (z=-38..-26, x=-7..7)
+        Prim(PrimitiveType.Cube, "RoomFloor", h, new Vector3(0f, 0.01f, -32f), new Vector3(14f, 0.05f, 12f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "RoomRug", h, new Vector3(0f, 0.04f, -32.2f), new Vector3(7.4f, 0.04f, 6.6f), mCarpet);
+        Prim(PrimitiveType.Cube, "RugBorder", h, new Vector3(0f, 0.035f, -32.2f), new Vector3(8.0f, 0.03f, 7.2f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "RoomCeil", h, new Vector3(0f, 4.4f, -32f), new Vector3(14.6f, 0.4f, 12.6f), mMarbleWhite);
         Prim(PrimitiveType.Cube, "RoomBack", h, new Vector3(0f, 2.2f, -38f), new Vector3(14.6f, 4.4f, 0.5f), mHotelWall, true);
         Prim(PrimitiveType.Cube, "RoomW", h, new Vector3(-7.1f, 2.2f, -32f), new Vector3(0.5f, 4.4f, 12.6f), mHotelWall, true);
         Prim(PrimitiveType.Cube, "RoomE", h, new Vector3(7.1f, 2.2f, -32f), new Vector3(0.5f, 4.4f, 12.6f), mHotelWall, true);
-        // Beds, nightstand, desk & rescued suitcases inside Room 304!
-        Prim(PrimitiveType.Cube, "BedFrame", h, new Vector3(-4.2f, 0.35f, -34.2f), new Vector3(2.8f, 0.7f, 4.0f), mWood, true);
-        Prim(PrimitiveType.Cube, "Mattress", h, new Vector3(-4.2f, 0.78f, -34.2f), new Vector3(2.6f, 0.35f, 3.8f), mWhite);
-        Prim(PrimitiveType.Cube, "Desk", h, new Vector3(4.6f, 0.55f, -34.2f), new Vector3(2.6f, 1.1f, 1.6f), mWood, true);
+        // Gold baseboards, crown molding, ornate wall mirror & glowing chandelier!
+        Prim(PrimitiveType.Cube, "GoldTrimS", h, new Vector3(0f, 0.16f, -37.7f), new Vector3(14f, 0.32f, 0.18f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "GoldCrownS", h, new Vector3(0f, 4.08f, -37.7f), new Vector3(14f, 0.28f, 0.22f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "MirrorFrame", h, new Vector3(0f, 2.2f, -37.68f), new Vector3(3.2f, 2.0f, 0.12f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "MirrorGlass", h, new Vector3(0f, 2.2f, -37.62f), new Vector3(2.8f, 1.6f, 0.08f), mGlass);
+        BuildChandelier(h, new Vector3(0f, 3.65f, -32f));
+
+        // Royal gold-framed king bed, velvet teal pillows, marble desk & rescued bags!
+        Prim(PrimitiveType.Cube, "BedFrame", h, new Vector3(-4.2f, 0.35f, -34.2f), new Vector3(2.9f, 0.7f, 4.1f), mPalaceGold, true);
+        Prim(PrimitiveType.Cube, "Headboard", h, new Vector3(-4.2f, 1.25f, -36.25f), new Vector3(3.1f, 1.9f, 0.28f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "HeadVelvet", h, new Vector3(-4.2f, 1.25f, -36.12f), new Vector3(2.7f, 1.5f, 0.16f), mCarpet);
+        Prim(PrimitiveType.Cube, "Mattress", h, new Vector3(-4.2f, 0.78f, -34.2f), new Vector3(2.65f, 0.38f, 3.85f), mWhite);
+        Prim(PrimitiveType.Cube, "PillowL", h, new Vector3(-4.8f, 1.04f, -35.6f), new Vector3(0.95f, 0.22f, 0.55f), mTeal);
+        Prim(PrimitiveType.Cube, "PillowR", h, new Vector3(-3.6f, 1.04f, -35.6f), new Vector3(0.95f, 0.22f, 0.55f), mTeal);
+        Prim(PrimitiveType.Cube, "Desk", h, new Vector3(4.6f, 0.55f, -34.2f), new Vector3(2.6f, 1.1f, 1.6f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "DeskGoldTrim", h, new Vector3(4.6f, 1.06f, -34.2f), new Vector3(2.7f, 0.10f, 1.7f), mPalaceGold);
         Prim(PrimitiveType.Cube, "Bag1", h, new Vector3(4.4f, 0.36f, -30.5f), new Vector3(1.0f, 0.72f, 0.45f), mOrange, true);
         Prim(PrimitiveType.Cube, "Bag2", h, new Vector3(5.6f, 0.36f, -30.5f), new Vector3(1.0f, 0.72f, 0.45f), mBlue, true);
-        AddLamp(h, new Vector3(0f, 3.6f, -32f), Palette.Hex("#FFE2B0"), 18f, 6.2f);
-        BuildSign("RoomSign", h, new Vector3(0f, 3.55f, -26.4f), "ROOM 304  •  EXIT [E]", Palette.ShadowDark, mAwningGold, new Vector3(4.4f, 0.85f, 0.2f));
+        BuildSign("RoomSign", h, new Vector3(0f, 3.60f, -26.4f), "STAR VIEW INN • SUITE 304 [E]", Palette.ShadowDark, mPalaceGold, new Vector3(5.0f, 0.85f, 0.2f));
 
-        // Divider between Room 304 & Lobby (z=-26) with real doorway!
+        // Divider between Room 304 & Lobby (z=-26) with real 5.0m door!
         Prim(PrimitiveType.Cube, "DivR_L", h, new Vector3(-5.0f, 2.2f, -26f), new Vector3(5.0f, 4.4f, 0.5f), mHotelWall, true);
         Prim(PrimitiveType.Cube, "DivR_R", h, new Vector3(5.0f, 2.2f, -26f), new Vector3(5.0f, 4.4f, 0.5f), mHotelWall, true);
         Prim(PrimitiveType.Cube, "DivR_Top", h, new Vector3(0f, 4.0f, -26f), new Vector3(5.0f, 0.8f, 0.5f), mHotelWall);
         BuildCairoDoorObj(h, "ROOM 304", new Vector3(0f, 0f, -26f), 5.0f, isGlass: false);
 
-        // Hotel Lobby (z=-26..-12, x=-14..14)
-        Prim(PrimitiveType.Cube, "LobbyFloor", h, new Vector3(0f, 0.01f, -19f), new Vector3(28f, 0.05f, 14f), mPlazaTile, true);
-        Prim(PrimitiveType.Cube, "LobbyCeil", h, new Vector3(0f, 5.2f, -19f), new Vector3(28.6f, 0.4f, 14.6f), mHotelWall);
+        // Grand Palace Lobby (z=-26..-12, x=-14..14)
+        Prim(PrimitiveType.Cube, "LobbyFloor", h, new Vector3(0f, 0.01f, -19f), new Vector3(28f, 0.05f, 14f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "LobbyRunner", h, new Vector3(0f, 0.04f, -19f), new Vector3(4.2f, 0.03f, 14f), mCarpet);
+        Prim(PrimitiveType.Cube, "RunnerGoldL", h, new Vector3(-2.15f, 0.045f, -19f), new Vector3(0.22f, 0.03f, 14f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "RunnerGoldR", h, new Vector3(2.15f, 0.045f, -19f), new Vector3(0.22f, 0.03f, 14f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "LobbyCeil", h, new Vector3(0f, 5.2f, -19f), new Vector3(28.6f, 0.4f, 14.6f), mMarbleWhite);
         Prim(PrimitiveType.Cube, "LobbyBackW", h, new Vector3(-10.5f, 2.6f, -26f), new Vector3(7.4f, 5.2f, 0.5f), mHotelWall, true);
         Prim(PrimitiveType.Cube, "LobbyBackE", h, new Vector3(10.5f, 2.6f, -26f), new Vector3(7.4f, 5.2f, 0.5f), mHotelWall, true);
         Prim(PrimitiveType.Cube, "LobbyW", h, new Vector3(-14.1f, 2.6f, -19f), new Vector3(0.5f, 5.2f, 14.6f), mHotelWall, true);
         Prim(PrimitiveType.Cube, "LobbyE", h, new Vector3(14.1f, 2.6f, -19f), new Vector3(0.5f, 5.2f, 14.6f), mHotelWall, true);
-        // Glass Front Facade looking out straight at the Great Pyramid!
+        // Ornate gold-capped marble columns flanking the palace lobby!
+        foreach (float cx in new[] { -4.2f, 4.2f })
+            foreach (float cz in new[] { -22.5f, -15.5f })
+            {
+                Prim(PrimitiveType.Cylinder, "ColShaft", h, new Vector3(cx, 2.6f, cz), new Vector3(0.75f, 2.6f, 0.75f), mMarbleWhite, true);
+                Prim(PrimitiveType.Cylinder, "ColBase", h, new Vector3(cx, 0.22f, cz), new Vector3(1.05f, 0.22f, 1.05f), mPalaceGold);
+                Prim(PrimitiveType.Cylinder, "ColCap", h, new Vector3(cx, 4.88f, cz), new Vector3(1.05f, 0.22f, 1.05f), mPalaceGold);
+            }
+        BuildChandelier(h, new Vector3(0f, 4.35f, -19f));
+
+        // Glass Front Facade looking out straight at poor broken Al Mansoureya Rd & the Pyramids!
         Prim(PrimitiveType.Cube, "FrontL", h, new Vector3(-8.4f, 2.6f, -12f), new Vector3(11.6f, 5.2f, 0.4f), mGlass, true);
         Prim(PrimitiveType.Cube, "FrontR", h, new Vector3(8.4f, 2.6f, -12f), new Vector3(11.6f, 5.2f, 0.4f), mGlass, true);
         Prim(PrimitiveType.Cube, "FrontTop", h, new Vector3(0f, 4.4f, -12f), new Vector3(5.6f, 1.6f, 0.5f), mHotelWall);
         BuildCairoDoorObj(h, "HOTEL EXIT", new Vector3(0f, 0f, -12f), 5.2f, isGlass: true);
 
-        // Reception Desk + Lounge Couch + Lobby Lamps + Exterior Hotel Sign!
-        Prim(PrimitiveType.Cube, "ReceptionDesk", h, new Vector3(-8.2f, 0.6f, -19f), new Vector3(1.8f, 1.2f, 6.2f), mWood, true);
+        // Marble Reception Desk + Gold-trimmed Velvet Sofa + STAR VIEW INN exterior signage!
+        Prim(PrimitiveType.Cube, "ReceptionDesk", h, new Vector3(-8.2f, 0.6f, -19f), new Vector3(1.8f, 1.2f, 6.2f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "RecGold", h, new Vector3(-8.2f, 1.22f, -19f), new Vector3(1.9f, 0.12f, 6.3f), mPalaceGold);
         Prim(PrimitiveType.Cylinder, "Receptionist", h, new Vector3(-10.2f, 1.2f, -19f), new Vector3(0.7f, 0.7f, 0.7f), mTeal);
         Prim(PrimitiveType.Sphere, "RecHead", h, new Vector3(-10.2f, 2.05f, -19f), new Vector3(0.55f, 0.55f, 0.55f), mSkinOlive);
         Prim(PrimitiveType.Cube, "Sofa", h, new Vector3(8.6f, 0.45f, -19f), new Vector3(2.0f, 0.9f, 5.2f), mCarpet, true);
-        AddLamp(h, new Vector3(0f, 4.5f, -19f), Palette.Hex("#FFE9BF"), 26f, 7.0f);
-        BuildSign("HotelExtSign", h, new Vector3(0f, 5.8f, -11.5f), "GIZA PYRAMID VIEW HOTEL", Palette.ShadowDark, mAwningGold, new Vector3(12f, 1.6f, 0.35f), 180f);
-        BuildSign("LobbyExitSign", h, new Vector3(0f, 4.1f, -12.6f), "EXIT TO GIZA STREETS [E]", Color.white, mAwningTeal, new Vector3(6.2f, 1.0f, 0.25f));
+        Prim(PrimitiveType.Cube, "SofaGold", h, new Vector3(8.6f, 0.92f, -19f), new Vector3(2.1f, 0.12f, 5.3f), mPalaceGold);
+        BuildSign("HotelExtSign", h, new Vector3(0f, 6.0f, -11.4f), "★ STAR VIEW INN ★\nAL MANSOUREYA ROAD • GIZA", Palette.ShadowDark, mPalaceGold, new Vector3(13.5f, 2.0f, 0.35f), 180f);
+        BuildSign("LobbyExitSign", h, new Vector3(0f, 4.1f, -12.6f), "EXIT TO AL MANSOUREYA RD [E]", Color.white, mAwningTeal, new Vector3(6.8f, 1.0f, 0.25f));
     }
 
     private static void BuildGizaBuilding(Transform p, string name, Vector3 pos, float w, float h, float d, bool useBrick, bool withRebar = true)
@@ -993,7 +1036,31 @@ public static class BuildCairo
         BuildTaxi(east, new Vector3(36f, 0f, 14f), 15f);
         BuildTaxi(east, new Vector3(36f, 0f, 34f), -12f);
 
-        BuildSign("WelcomeSign", p, new Vector3(0f, 5.4f, 3.5f), "GIZA BAZAAR  •  FOLLOW ROAD TO PYRAMIDS ↑", Palette.ShadowDark, mAwningGold, new Vector3(13f, 1.4f, 0.35f));
+        BuildSign("WelcomeSign", p, new Vector3(0f, 5.4f, 3.5f), "AL MANSOUREYA RD  •  STAR VIEW INN  •  PYRAMIDS ↑", Palette.ShadowDark, mAwningGold, new Vector3(14f, 1.4f, 0.35f));
+
+        // Gritty "poor broken Giza" street rubble, broken brick piles & rusted oil drums outside the palace hotel!
+        var grit = new GameObject("BrokenGizaDetails").transform; grit.SetParent(p, false);
+        (Vector3 pos, float yaw, bool drum)[] junk =
+        {
+            (new Vector3(-8.8f, 0f, -8.5f), 18f, false),
+            (new Vector3(-10.6f, 0f, -7.2f), 0f, true),
+            (new Vector3(9.4f, 0f, -9.2f), -28f, false),
+            (new Vector3(-13.8f, 0f, 26.5f), 12f, false),
+            (new Vector3(14.2f, 0f, 34.0f), 40f, true),
+            (new Vector3(-12.5f, 0f, 54.0f), -15f, false),
+            (new Vector3(11.8f, 0f, 41.5f), 62f, true),
+        };
+        foreach (var j in junk)
+        {
+            if (j.drum)
+                Prim(PrimitiveType.Cylinder, "RustDrum", grit, j.pos + new Vector3(0f, 0.55f, 0f), new Vector3(0.68f, 0.55f, 0.68f), mRustDrum, true);
+            else
+            {
+                var r = Prim(PrimitiveType.Cube, "Rubble", grit, j.pos + new Vector3(0f, 0.28f, 0f), new Vector3(1.8f, 0.56f, 1.1f), mBrick, true);
+                r.transform.localRotation = Quaternion.Euler(0f, j.yaw, 8f);
+                Prim(PrimitiveType.Cube, "Slab", grit, j.pos + new Vector3(0.8f, 0.16f, 0.6f), new Vector3(1.1f, 0.32f, 0.9f), mConcrete, true).transform.localRotation = Quaternion.Euler(-6f, j.yaw + 22f, 0f);
+            }
+        }
     }
 
     private static void BuildCamel(Transform p, Vector3 pos, float yaw)

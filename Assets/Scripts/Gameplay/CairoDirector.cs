@@ -591,13 +591,13 @@ namespace LostPassenger.FP
             if (zoneText != null && player != null)
             {
                 Vector3 pos = player.transform.position;
-                string zName = pos.y > 3.6f ? "ROOFTOP PYRAMID BALCONY"
-                    : (pos.z < -26f ? "HOTEL ROOM 304"
-                    : (pos.z < -12f ? "GIZA HOTEL LOBBY"
+                string zName = pos.y > 3.6f ? "STAR VIEW INN ROOFTOP"
+                    : (pos.z < -26f ? "STAR VIEW INN • ROOM 304"
+                    : (pos.z < -12f ? "STAR VIEW INN • LOBBY"
                     : (pos.x < -17f && pos.z < 8f ? "GIZA MINI-MART"
                     : (pos.z > 62f ? "PYRAMID PLATEAU"
                     : (pos.x < -28f ? "CAMEL STABLES"
-                    : (pos.x > 28f ? "EXCHANGE & TAXI ALLEY" : "GIZA BAZAAR STREETS"))))));
+                    : (pos.x > 28f ? "EXCHANGE & TAXI ALLEY" : "AL MANSOUREYA RD, GIZA"))))));
                 float pyrDist = Mathf.Max(0f, 92f - pos.z);
                 zoneText.text = $"{zName}   •   PYRAMID: {pyrDist:0}m";
             }
