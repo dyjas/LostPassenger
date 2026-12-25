@@ -24,18 +24,18 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: b8185cf898bd846ba8fd384898ec53d7, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 14, y: 18}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _OutlineWidth: 0.022
+    - _OutlineWidth: 0
     - _RimIntensity: 0
     - _RimPower: 2.8
     - _SpecStrength: 0.26
     - _UseOutline: 0
     m_Colors:
-    - _BaseColor: {r: 0.9019608, g: 0.8117647, b: 0.65882355, a: 1}
+    - _BaseColor: {r: 0.8509804, g: 0.79607844, b: 0.69803923, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _OutlineColor: {r: 0.1254902, g: 0.09411765, b: 0.07058824, a: 1}
     - _RimColor: {r: 1, g: 0.9137255, b: 0.65882355, a: 1}

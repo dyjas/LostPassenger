@@ -1,0 +1,1111 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+using LostPassenger.Core;
+using LostPassenger.FP;
+
+/// <summary>
+/// Clean, ZERO-OVERLAP 520m x 520m Multi-Street Giza Open World builder!
+/// Features:
+///  - 6 named dusty streets (3 N-S x 3 E-W) + real corner GPS Minimap ([Tab] expands!)
+///  - 11 walk-in stores spread across ALL 4 city blocks (each with its own Egyptian Clerk!)
+///  - Star View Inn palace marble interior + Rooftop Balcony + exact 3-skin CairoChaos Peter ([P])
+///  - Camel Stables & Bedouin Camp (West) + Giza Garage & Taxi Depot (East) + Pyramids & Sphinx (North)
+///  - Real Asset Store prefabs (Camel_1, taxi sedan, Desert_Building_V1/V5, Desert_Village_House_1..4,
+///    big_tent, Desert_Village_Tent_1, Market_stall_1_2, date_tree0, shop shelf prefab)
+///  - R.E.P.O./Lethal Company physics GrabbableLoot ([G] grab / [LMB] yeet) + Cairo Pawn Drop-Off!
+///  - Live RV There Yet Friends' Patience Meter (Casper & Mate)!
+///  - 12 Hustlers on clean unobstructed road lanes w/ real jointed bone ragdolls!
+/// </summary>
+public static class BuildCairoV2
+{
+    private const string ScenePath = "Assets/Scenes/Level3_CairoReunion.unity";
+    private const string MatDir = "Assets/Materials";
+    private const string SolidSpritePath = "Assets/Data/SolidUI.png";
+
+    private static Material mSand, mSandDark, mRoadMain, mRoadSide, mStone, mPyramid, mPlazaTile;
+    private static Material mAwningRed, mAwningTeal, mAwningPurple, mAwningGold, mAwningOrange, mAwningGreen;
+    private static Material mTrunk, mLeaf, mTrim, mGold, mRed, mTeal, mPurple, mWhite, mBlack, mSkinOlive, mIceBlue, mLime, mTote, mJeans, mCigOrange;
+    private static Material mSkin, mHair, mBeard, mCap, mCapPatch, mTieDye, mTee, mDenim, mBag, mBagTrim, mLens, mOrange, mBlue;
+    private static Material mHotelWall, mCarpet, mWood, mGlass, mCamelTan, mBrick, mConcrete, mMarbleWhite, mPalaceGold, mRustDrum;
+    private static Material mSchGlass, mSchLabel, mSchCap, mLaysYellow, mLaysRed, mSmokeSoft;
+    private static Mesh laysBagMesh;
+    private static Sprite solidSprite;
+    private static TMP_FontAsset tmpFont;
+
+    public static string All()
+    {
+        tmpFont = TMP_Settings.defaultFontAsset;
+        solidSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SolidSpritePath);
+        MakeMaterials();
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        SetupAtmosphere();
+
+        var world = new GameObject("GizaOpenWorld").transform;
+        BuildGroundAndRoads(world);
+        BuildStarViewInn(world);
+        BuildBlockSW_MiniMartAndShisha(world);
+        BuildBlockSE_PerfumeCigBakery(world);
+        BuildBlockNW_DinnerSpiceIceCream(world);
+        BuildBlockNE_ExchangePawnKeffiyeh(world);
+        BuildWest_CamelStables(world);
+        BuildEast_TaxiDepot(world);
+        BuildNorth_GizaPlateau(world);
+        BuildStreetPropsAndSignage(world);
+        BuildGizaPuzzles(world);
+        BuildGizaChests(world);
+        BuildGrabbableLootItems(world);
+        BuildCollectibles(world);
+        BuildHustlers(world);
+        BuildPeterAndBoss(world);
+
+        var playerGo = BuildPlayer(out FPPlayerController fp, out Camera cam, out GameObject schVM, out GameObject laysVM);
+
+        var sys = new GameObject("CairoSystems");
+        sys.AddComponent<AirportAudio>();
+        var dir = sys.AddComponent<CairoDirector>();
+        dir.player = fp;
+        dir.playerCamera = cam;
+
+        var dn = sys.AddComponent<GizaDayNightCycle>();
+        dn.sunLight = RenderSettings.sun;
+        var pts = new List<Light>();
+        foreach (var l in Object.FindObjectsByType<Light>())
+            if (l.type == LightType.Point) pts.Add(l);
+        dn.eveningLights = pts.ToArray();
+
+        BuildUI(dir, playerGo, schVM, laysVM, cam);
+
+        var es = new GameObject("EventSystem");
+        es.AddComponent<EventSystem>();
+        es.AddComponent<InputSystemUIInputModule>();
+
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene("Assets/Scenes/MainMenu.unity", true),
+            new EditorBuildSettingsScene("Assets/Scenes/Level1_FrankfurtFP.unity", true),
+            new EditorBuildSettingsScene("Assets/Scenes/Level2_FrankfurtNight.unity", true),
+            new EditorBuildSettingsScene(ScenePath, true),
+        };
+        AssetDatabase.SaveAssets();
+        return "Built HUGE 520m x 520m MULTI-STREET GIZA OPEN WORLD (6 streets, 11 walk-in stores w/ clerks, Minimap, Pawn Drop-Off, GrabbableLoot, Patience HUD, Asset Store buildings/camel/taxi, 3-skin CairoChaos Peter) at " + ScenePath;
+    }
+
+    private static Material Toon(string name, Color col, bool outline = true, float ow = 0.02f, Color? emission = null, Texture2D tex = null, Vector2? tiling = null)
+    {
+        if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder("Assets", "Materials");
+        string path = $"{MatDir}/MatCairo_{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        var sh = Shader.Find("LostPassenger/ComicToon") ?? Shader.Find("Universal Render Pipeline/Lit");
+        if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = sh;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+        if (mat.HasProperty("_MainTex"))
+        {
+            mat.SetTexture("_MainTex", tex != null ? tex : Texture2D.whiteTexture);
+            if (tiling.HasValue) mat.SetTextureScale("_MainTex", tiling.Value);
+        }
+        if (mat.HasProperty("_OutlineWidth")) mat.SetFloat("_OutlineWidth", outline ? ow : 0f);
+        if (emission.HasValue && mat.HasProperty("_EmissionColor")) { mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor", emission.Value); }
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static Material Lit(string name, Color col, Texture2D tex = null, float smooth = 0.25f)
+    {
+        string path = $"{MatDir}/MatCairo_{name}.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+        mat.shader = sh;
+        mat.SetColor("_BaseColor", col);
+        if (tex != null) mat.SetTexture("_BaseMap", tex);
+        mat.SetFloat("_Smoothness", smooth);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static void MakeMaterials()
+    {
+        var tWood = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_WoodGrain.png");
+        var tSch = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_SchweppesLabel.png");
+        var tLaysY = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_LaysBag.png");
+        var tLaysR = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Tex_LaysBagRed.png");
+        laysBagMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Data/LaysBagMesh.asset");
+
+        mSand = Toon("Sand", Palette.Hex("#DCBA82"), false);
+        mSandDark = Toon("SandDark", Palette.Hex("#C59E65"), false);
+        mRoadMain = Toon("RoadMain", Palette.Hex("#3E3832"), false);
+        mRoadSide = Toon("RoadSide", Palette.Hex("#584E43"), false);
+        mStone = Toon("Stone", Palette.Hex("#BA9360"), true, 0.018f);
+        mPyramid = Toon("Pyramid", Palette.Hex("#CFA05A"), true, 0.025f);
+        mPlazaTile = Toon("PlazaTile", Palette.Hex("#D9CBB2"), false);
+        mAwningRed = Toon("AwningRed", Palette.Hex("#C63D2F"), true, 0.02f);
+        mAwningTeal = Toon("AwningTeal", Palette.Hex("#1E8E8E"), true, 0.02f);
+        mAwningPurple = Toon("AwningPurple", Palette.Hex("#7D44A8"), true, 0.02f);
+        mAwningGold = Toon("AwningGold", Palette.Hex("#E3AF2D"), true, 0.02f);
+        mAwningOrange = Toon("AwningOrange", Palette.Hex("#D97324"), true, 0.02f);
+        mAwningGreen = Toon("AwningGreen", Palette.Hex("#2E9958"), true, 0.02f);
+        mTrunk = Toon("Trunk", Palette.Hex("#7D5632"), true, 0.02f);
+        mLeaf = Toon("Leaf", Palette.Hex("#3D8B40"), true, 0.02f);
+        mTrim = Toon("Trim", Palette.Hex("#8A6E4E"), false);
+        mGold = Toon("Gold", Palette.Hex("#F5C438"), false, emission: Palette.Hex("#D99E16") * 0.4f);
+        mRed = Toon("Red", Palette.Hex("#D63C33"), true, 0.02f);
+        mTeal = Toon("Teal", Palette.Hex("#25B5A0"), false, emission: Palette.Hex("#18917D") * 0.45f);
+        mPurple = Toon("Purple", Palette.Hex("#9B5DE5"), false, emission: Palette.Hex("#6C2DC7") * 0.4f);
+        mWhite = Toon("White", Color.white, false);
+        mBlack = Toon("Black", Palette.Hex("#1F232B"), false);
+        mSkinOlive = Toon("SkinOlive", Palette.Hex("#B87E52"));
+        mIceBlue = Toon("IceBlue", Palette.Hex("#CBE3F2"));
+        mLime = Toon("Lime", Palette.Hex("#58D64F"), false);
+        mTote = Toon("Tote", Palette.Hex("#D8C6A3"));
+        mJeans = Toon("Jeans", Palette.Hex("#365C8C"));
+        mCigOrange = Toon("CigOrange", Palette.Hex("#FF661A"), false, emission: new Color(2f, 0.7f, 0.1f));
+        mSkin = Toon("Skin", Palette.Hex("#F0C8A8"));
+        mHair = Toon("Hair", Palette.Hex("#3B281E"));
+        mBeard = Toon("Beard", Palette.Hex("#9B562D"));
+        mCap = Toon("Cap", Palette.Hex("#1C1F26"));
+        mCapPatch = Toon("CapPatch", Color.white, false);
+        mTieDye = Toon("TieDye", Palette.Hex("#5C4673"));
+        mTee = Toon("Tee", Palette.Hex("#282C34"));
+        mDenim = Toon("Denim", Palette.Hex("#6486A8"));
+        mBag = Toon("Bag", Palette.Hex("#5C616B"));
+        mBagTrim = Toon("BagTrim", Palette.Hex("#1F2229"));
+        mLens = Toon("Lens", Palette.Hex("#AED9F5"), false);
+        mOrange = Toon("Orange", Palette.Hex("#EB8A30"));
+        mBlue = Toon("Blue", Palette.Hex("#2F7AD6"));
+        mHotelWall = Toon("HotelWall", Palette.Hex("#D2B690"), false);
+        mCarpet = Toon("Carpet", Palette.Hex("#9E2A2B"), false);
+        mWood = Toon("Wood", Palette.Hex("#9E744B"), false, tex: tWood);
+        mGlass = Lit("Glass", new Color(0.76f, 0.90f, 0.98f, 0.45f), smooth: 0.9f);
+        mCamelTan = Toon("CamelTan", Palette.Hex("#C9965B"), true, 0.018f);
+        mBrick = Toon("Brick", Palette.Hex("#A85B3E"), false);
+        mConcrete = Toon("Concrete", Palette.Hex("#8E8A82"), false);
+        mMarbleWhite = Lit("MarbleWhite", Palette.Hex("#F4F1EA"), smooth: 0.82f);
+        mPalaceGold = Lit("PalaceGold", Palette.Hex("#E3B23C"), smooth: 0.78f);
+        mRustDrum = Toon("RustDrum", Palette.Hex("#7D422A"), true, 0.02f);
+        mSchGlass = Lit("SchGlass", Palette.Hex("#E8AE20"), smooth: 0.92f);
+        mSchLabel = Lit("SchLabel", Color.white, tSch, 0.35f);
+        mSchCap = Lit("SchCap", Palette.Hex("#22252A"), smooth: 0.4f);
+        mLaysYellow = Lit("LaysYellow", Color.white, tLaysY, 0.55f);
+        mLaysRed = Lit("LaysRed", Color.white, tLaysR, 0.55f);
+
+        // Soft translucent smoke material so shisha looks wispy, never blocky!
+        string sp = $"{MatDir}/MatCairo_SmokeSoft.mat";
+        mSmokeSoft = AssetDatabase.LoadAssetAtPath<Material>(sp);
+        var partSh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+        if (mSmokeSoft == null) { mSmokeSoft = new Material(partSh); AssetDatabase.CreateAsset(mSmokeSoft, sp); }
+        mSmokeSoft.shader = partSh;
+        mSmokeSoft.SetColor("_BaseColor", new Color(0.95f, 0.95f, 1f, 0.28f));
+        if (mSmokeSoft.HasProperty("_Surface")) mSmokeSoft.SetFloat("_Surface", 1f);
+        mSmokeSoft.renderQueue = 3000;
+        EditorUtility.SetDirty(mSmokeSoft);
+    }
+
+    private static void SetupAtmosphere()
+    {
+        var sun = new GameObject("EgyptianSun");
+        var l = sun.AddComponent<Light>();
+        l.type = LightType.Directional;
+        l.color = Palette.Hex("#FFF0CF");
+        l.intensity = 2.0f;
+        l.shadows = LightShadows.Soft;
+        sun.transform.rotation = Quaternion.Euler(42f, -38f, 0f);
+        RenderSettings.sun = l;
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = Palette.Hex("#9CC4E8");
+        RenderSettings.ambientEquatorColor = Palette.Hex("#E6CFA8");
+        RenderSettings.ambientGroundColor = Palette.Hex("#7D6344");
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogStartDistance = 95f;
+        RenderSettings.fogEndDistance = 320f;
+        RenderSettings.fogColor = Palette.Hex("#E7CEA0");
+    }
+
+    private static GameObject Prim(PrimitiveType t, string name, Transform p, Vector3 pos, Vector3 scale, Material mat, bool collider = false)
+    {
+        var g = GameObject.CreatePrimitive(t);
+        g.name = name;
+        g.transform.SetParent(p, false);
+        g.transform.localPosition = pos;
+        g.transform.localScale = scale;
+        g.GetComponent<Renderer>().sharedMaterial = mat;
+        if (!collider) { var c = g.GetComponent<Collider>(); if (c != null) Object.DestroyImmediate(c); }
+        return g;
+    }
+
+    private static Light AddLamp(Transform p, Vector3 localPos, Color col, float range, float intensity)
+    {
+        var g = new GameObject("Lamp"); g.transform.SetParent(p, false); g.transform.localPosition = localPos;
+        var l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = col; l.range = range; l.intensity = intensity;
+        return l;
+    }
+
+    private static void BuildSign(string name, Transform p, Vector3 localPos, string text, Color textCol, Material bgMat, Vector3 size, float yaw = 0f)
+    {
+        var s = Prim(PrimitiveType.Cube, name, p, localPos, size, bgMat);
+        s.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        var tg = new GameObject("Text"); tg.transform.SetParent(s.transform, false);
+        tg.transform.localPosition = new Vector3(0f, 0f, -0.56f);
+        tg.transform.localScale = new Vector3(1f / size.x, 1f / size.y, 1f);
+        var tmp = tg.AddComponent<TextMeshPro>();
+        if (tmpFont != null) tmp.font = tmpFont;
+        tmp.text = text;
+        tmp.fontSize = 3.2f;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = textCol;
+        tmp.rectTransform.sizeDelta = new Vector2(size.x * 0.94f, size.y * 0.90f);
+    }
+
+    private static GameObject SpawnAsset(string path, Transform p, Vector3 pos, float yaw, float scale = 1f, bool addBoxCollider = false)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        if (prefab == null) return null;
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, p);
+        if (go == null) go = Object.Instantiate(prefab, p);
+        go.transform.position = pos;
+        go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        go.transform.localScale = Vector3.one * scale;
+        if (addBoxCollider && go.GetComponent<Collider>() == null)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>(true);
+            if (rs.Length > 0)
+            {
+                var b = rs[0].bounds;
+                for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+                var bc = go.AddComponent<BoxCollider>();
+                bc.center = go.transform.InverseTransformPoint(b.center);
+                bc.size = new Vector3(b.size.x / scale, b.size.y / scale, b.size.z / scale);
+            }
+        }
+        return go;
+    }
+
+    private static void BuildGroundAndRoads(Transform w)
+    {
+        var g = new GameObject("GroundAndRoads").transform; g.SetParent(w, false);
+        // Massive 520m x 520m sandy Giza floor
+        Prim(PrimitiveType.Cube, "SandFloor", g, new Vector3(0f, -0.5f, 80f), new Vector3(520f, 1f, 520f), mSand, true);
+
+        // 3 N-S Roads (slightly raised y=0.015 so zero z-fighting!)
+        Prim(PrimitiveType.Cube, "Road_AlMansoureya", g, new Vector3(0f, 0.01f, 59f), new Vector3(24f, 0.02f, 198f), mRoadMain);
+        Prim(PrimitiveType.Cube, "Road_BazaarSouq", g, new Vector3(-76f, 0.01f, 59f), new Vector3(20f, 0.02f, 198f), mRoadSide);
+        Prim(PrimitiveType.Cube, "Road_TaxiExchange", g, new Vector3(76f, 0.01f, 59f), new Vector3(20f, 0.02f, 198f), mRoadSide);
+
+        // 3 E-W Cross Roads
+        Prim(PrimitiveType.Cube, "Road_HotelBlvd", g, new Vector3(0f, 0.015f, -6f), new Vector3(260f, 0.02f, 20f), mRoadSide);
+        Prim(PrimitiveType.Cube, "Road_MarketCross", g, new Vector3(0f, 0.015f, 72f), new Vector3(260f, 0.02f, 20f), mRoadSide);
+        Prim(PrimitiveType.Cube, "Road_PlateauGate", g, new Vector3(0f, 0.015f, 146f), new Vector3(260f, 0.02f, 20f), mRoadSide);
+
+        // Subtle dashed centerline on Al Mansoureya Rd
+        for (float z = -10f; z <= 140f; z += 12f)
+            Prim(PrimitiveType.Cube, $"Dash_{z}", g, new Vector3(0f, 0.028f, z), new Vector3(0.45f, 0.02f, 4.5f), mAwningGold);
+
+        // Street Name Signposts at intersections!
+        BuildSign("St_AlMansoureya", g, new Vector3(-13.2f, 4.0f, 6f), "AL MANSOUREYA RD ↑\n(PYRAMIDS)", Palette.ShadowDark, mAwningGold, new Vector3(4.8f, 1.0f, 0.2f), 0f);
+        BuildSign("St_BazaarSouq", g, new Vector3(-64f, 4.0f, 6f), "← BAZAAR SOUQ LN\nCAMEL STABLES", Color.white, mAwningTeal, new Vector3(4.6f, 1.0f, 0.2f), 0f);
+        BuildSign("St_TaxiEast", g, new Vector3(64f, 4.0f, 6f), "TAXI & EXCHANGE ST →\nDEPOT & PAWN", Color.white, mAwningOrange, new Vector3(4.8f, 1.0f, 0.2f), 0f);
+        BuildSign("St_MarketCross", g, new Vector3(-13.2f, 4.0f, 83f), "← DINNER / ICE CREAM\nEXCHANGE / PAWN →", Color.white, mAwningPurple, new Vector3(5.0f, 1.0f, 0.2f), 0f);
+
+        // Outer desert boundary walls so players stay cleanly inside the map
+        Prim(PrimitiveType.Cube, "WallW", g, new Vector3(-148f, 2.5f, 80f), new Vector3(2f, 5f, 380f), mStone, true);
+        Prim(PrimitiveType.Cube, "WallE", g, new Vector3(148f, 2.5f, 80f), new Vector3(2f, 5f, 380f), mStone, true);
+        Prim(PrimitiveType.Cube, "WallS", g, new Vector3(0f, 2.5f, -86f), new Vector3(300f, 5f, 2f), mStone, true);
+        Prim(PrimitiveType.Cube, "WallN", g, new Vector3(0f, 2.5f, 294f), new Vector3(300f, 5f, 2f), mStone, true);
+    }
+
+    private static void BuildStarViewInn(Transform w)
+    {
+        // Opulent white-marble palace interior contrasting dusty Giza outside!
+        var h = new GameObject("StarViewInn").transform; h.SetParent(w, false);
+        h.position = new Vector3(0f, 0f, -42f);
+
+        Prim(PrimitiveType.Cube, "Floor", h, new Vector3(0f, 0.05f, 0f), new Vector3(34f, 0.1f, 32f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "CarpetRun", h, new Vector3(0f, 0.11f, 3f), new Vector3(5.5f, 0.02f, 24f), mCarpet);
+        Prim(PrimitiveType.Cube, "BackWall", h, new Vector3(0f, 3.6f, -16f), new Vector3(34f, 7.2f, 0.6f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "WestWall", h, new Vector3(-17f, 3.6f, 0f), new Vector3(0.6f, 7.2f, 32f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "EastWall", h, new Vector3(17f, 3.6f, 0f), new Vector3(0.6f, 7.2f, 32f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "FrontWallL", h, new Vector3(-10.5f, 3.6f, 16f), new Vector3(13f, 7.2f, 0.6f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "FrontWallR", h, new Vector3(10.5f, 3.6f, 16f), new Vector3(13f, 7.2f, 0.6f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "Header", h, new Vector3(0f, 5.8f, 16f), new Vector3(8.4f, 2.8f, 0.6f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "Roof", h, new Vector3(0f, 7.2f, 0f), new Vector3(35f, 0.4f, 33f), mMarbleWhite, true);
+
+        // Room 304 partition wall + doorway
+        Prim(PrimitiveType.Cube, "PartL", h, new Vector3(-10.2f, 3.6f, -4f), new Vector3(13.6f, 7.2f, 0.5f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "PartR", h, new Vector3(10.2f, 3.6f, -4f), new Vector3(13.6f, 7.2f, 0.5f), mMarbleWhite, true);
+        Prim(PrimitiveType.Cube, "PartTop", h, new Vector3(0f, 5.7f, -4f), new Vector3(7.0f, 3.0f, 0.5f), mMarbleWhite, true);
+
+        // Palace columns & gold chandeliers
+        foreach (float cx in new[] { -6.5f, 6.5f })
+        {
+            Prim(PrimitiveType.Cylinder, "Col", h, new Vector3(cx, 3.5f, 16.5f), new Vector3(0.95f, 3.5f, 0.95f), mMarbleWhite, true);
+            Prim(PrimitiveType.Cylinder, "ColCap", h, new Vector3(cx, 6.85f, 16.5f), new Vector3(1.25f, 0.25f, 1.25f), mPalaceGold);
+        }
+        // Royal bed in Room 304
+        Prim(PrimitiveType.Cube, "Bed", h, new Vector3(-8.5f, 0.45f, -11.5f), new Vector3(4.2f, 0.85f, 3.2f), mWhite, true);
+        Prim(PrimitiveType.Cube, "Headboard", h, new Vector3(-8.5f, 1.45f, -13.1f), new Vector3(4.5f, 2.0f, 0.35f), mPalaceGold, true);
+        Prim(PrimitiveType.Cube, "Blanket", h, new Vector3(-8.5f, 0.92f, -11.0f), new Vector3(4.0f, 0.14f, 2.3f), mCarpet);
+
+        // Lobby Reception Desk + Clerk
+        Prim(PrimitiveType.Cube, "Desk", h, new Vector3(9.5f, 0.6f, 6f), new Vector3(5.6f, 1.2f, 1.6f), mWood, true);
+        SpawnEgyptianNPC(h, "HotelClerk", new Vector3(9.5f, 0.1f, 8.0f), 180f, "Suit", Palette.Hex("#1E3A5F"), keffiyeh: false, wave: true);
+
+        // Grand Sign + Lights
+        BuildSign("StarViewSign", h, new Vector3(0f, 8.6f, 16.5f), "★ STAR VIEW INN ★\nAL MANSOUREYA RD • GIZA", Palette.ShadowDark, mPalaceGold, new Vector3(16f, 2.2f, 0.4f), 0f);
+        AddLamp(h, new Vector3(0f, 6.2f, -10f), Palette.Hex("#FFF2CF"), 24f, 22f);
+        AddLamp(h, new Vector3(0f, 6.2f, 8f), Palette.Hex("#FFF2CF"), 24f, 24f);
+
+        // Rooftop Pyramid View Deck (accessible via clean east ramp)
+        Prim(PrimitiveType.Cube, "RoofRamp", h, new Vector3(19.5f, 3.6f, 0f), new Vector3(4.5f, 0.4f, 20f), mMarbleWhite, true).transform.localRotation = Quaternion.Euler(21f, 0f, 0f);
+        Prim(PrimitiveType.Cube, "BalconyRail", h, new Vector3(0f, 7.95f, 16.2f), new Vector3(34f, 1.1f, 0.3f), mPalaceGold, true);
+
+        // Squad Friends Casper & Mate hanging out on the Rooftop Pyramid View Balcony!
+        SpawnEgyptianNPC(h, "Friend_Casper", new Vector3(-5.0f, 7.42f, 12.0f), 12f, "Casual_2", Palette.Hex("#2F7AD6"), keffiyeh: false, wave: true, holdSchweppes: true);
+        SpawnEgyptianNPC(h, "Friend_Mate", new Vector3(3.5f, 7.42f, 12.0f), -18f, "Casual_Hoodie", Palette.Hex("#1E9E89"), keffiyeh: false, wave: true);
+    }
+
+    private static GameObject BuildWalkInStore(
+        Transform p, string name, Vector3 pos, float yaw,
+        float w, float d, Material awning, string signTitle, string clerkModel, Color clerkRobe,
+        bool addKeffiyeh, CairoStopKind? storyKind = null, string prompt = null)
+    {
+        // Local -Z is the WIDE OPEN front doorway facing the street!
+        var st = new GameObject(name).transform; st.SetParent(p, false);
+        st.position = pos; st.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+        float h = 4.6f;
+        Prim(PrimitiveType.Cube, "Floor", st, new Vector3(0f, 0.04f, 0f), new Vector3(w, 0.08f, d), mPlazaTile, true);
+        Prim(PrimitiveType.Cube, "Ceil", st, new Vector3(0f, h, 0f), new Vector3(w + 0.4f, 0.36f, d + 0.4f), mStone, true);
+        Prim(PrimitiveType.Cube, "BackWall", st, new Vector3(0f, h * 0.5f, d * 0.5f), new Vector3(w, h, 0.45f), mHotelWall, true);
+        Prim(PrimitiveType.Cube, "SideL", st, new Vector3(-w * 0.5f, h * 0.5f, 0f), new Vector3(0.45f, h, d), mHotelWall, true);
+        Prim(PrimitiveType.Cube, "SideR", st, new Vector3(w * 0.5f, h * 0.5f, 0f), new Vector3(0.45f, h, d), mHotelWall, true);
+        Prim(PrimitiveType.Cube, "Awning", st, new Vector3(0f, h - 0.5f, -d * 0.5f - 1.1f), new Vector3(w + 0.6f, 0.25f, 2.4f), awning);
+        Prim(PrimitiveType.Cube, "PilL", st, new Vector3(-w * 0.48f, h * 0.46f, -d * 0.5f), new Vector3(0.45f, h - 0.3f, 0.45f), mPalaceGold, true);
+        Prim(PrimitiveType.Cube, "PilR", st, new Vector3(w * 0.48f, h * 0.46f, -d * 0.5f), new Vector3(0.45f, h - 0.3f, 0.45f), mPalaceGold, true);
+        BuildSign($"Sign_{name}", st, new Vector3(0f, h + 1.0f, -d * 0.5f - 0.1f), signTitle, Color.white, awning, new Vector3(Mathf.Min(w, 9.2f), 1.45f, 0.25f), 0f);
+        AddLamp(st, new Vector3(0f, h - 0.8f, 0f), Palette.Hex("#FFEAC2"), 18f, 16f);
+
+        // Counter + Stocked Rear Shelf + Egyptian Clerk standing cleanly behind counter!
+        Prim(PrimitiveType.Cube, "Counter", st, new Vector3(0f, 0.55f, d * 0.14f), new Vector3(w * 0.52f, 1.05f, 1.0f), mWood, true);
+        Prim(PrimitiveType.Cube, "CounterTop", st, new Vector3(0f, 1.12f, d * 0.14f), new Vector3(w * 0.54f, 0.12f, 1.08f), mMarbleWhite);
+        BuildStockedShelf(st, new Vector3(0f, 0.08f, d * 0.42f), w * 0.72f, awning);
+        SpawnEgyptianNPC(st, $"Clerk_{name}", new Vector3(0f, 0.08f, d * 0.28f), 180f, clerkModel, clerkRobe, keffiyeh: addKeffiyeh, wave: true);
+
+        if (storyKind.HasValue)
+        {
+            var cs = st.gameObject.AddComponent<CairoStoryStop>();
+            cs.stopKind = storyKind.Value;
+            cs.promptLabel = prompt ?? $"[E] TALK TO CLERK";
+            cs.interactRadius = Mathf.Max(w, d) * 0.75f;
+        }
+        return st.gameObject;
+    }
+
+    private static void BuildStockedShelf(Transform p, Vector3 pos, float width, Material accent)
+    {
+        var sh = new GameObject("StockedShelf").transform; sh.SetParent(p, false); sh.localPosition = pos;
+        Prim(PrimitiveType.Cube, "Back", sh, new Vector3(0f, 1.4f, 0.22f), new Vector3(width, 2.8f, 0.1f), mWood);
+        for (int r = 0; r < 3; r++)
+        {
+            float sy = 0.65f + r * 0.78f;
+            Prim(PrimitiveType.Cube, $"Board_{r}", sh, new Vector3(0f, sy, 0f), new Vector3(width, 0.07f, 0.5f), mMarbleWhite);
+            int items = Mathf.Max(4, Mathf.FloorToInt(width / 0.85f));
+            for (int i = 0; i < items; i++)
+            {
+                float ix = -width * 0.42f + (i / (float)(items - 1)) * (width * 0.84f);
+                var m = (i + r) % 3 == 0 ? mGold : ((i + r) % 3 == 1 ? accent : mTeal);
+                Prim(PrimitiveType.Cylinder, "Jar", sh, new Vector3(ix, sy + 0.22f, 0f), new Vector3(0.24f, 0.18f, 0.24f), m);
+            }
+        }
+    }
+
+    private static void BuildSchweppesBottle(Transform p, string name, Vector3 localPos, float scale = 1f)
+    {
+        var b = new GameObject(name).transform; b.SetParent(p, false); b.localPosition = localPos; b.localScale = Vector3.one * scale;
+        Prim(PrimitiveType.Cylinder, "Body", b, new Vector3(0f, 0.14f, 0f), new Vector3(0.11f, 0.14f, 0.11f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "Label", b, new Vector3(0f, 0.14f, 0f), new Vector3(0.116f, 0.06f, 0.116f), mSchLabel);
+        Prim(PrimitiveType.Cylinder, "Neck", b, new Vector3(0f, 0.30f, 0f), new Vector3(0.065f, 0.06f, 0.065f), mSchGlass);
+        Prim(PrimitiveType.Cylinder, "Cap", b, new Vector3(0f, 0.36f, 0f), new Vector3(0.056f, 0.024f, 0.056f), mSchCap);
+    }
+
+    private static GameObject BuildLaysBag(Transform p, string name, Vector3 localPos, bool paprika, float scale = 1f)
+    {
+        GameObject g;
+        if (laysBagMesh != null)
+        {
+            g = new GameObject(name); g.transform.SetParent(p, false); g.transform.localPosition = localPos;
+            g.transform.localScale = Vector3.one * scale;
+            g.AddComponent<MeshFilter>().sharedMesh = laysBagMesh;
+            g.AddComponent<MeshRenderer>().sharedMaterial = paprika ? mLaysRed : mLaysYellow;
+        }
+        else
+        {
+            g = Prim(PrimitiveType.Cube, name, p, localPos, new Vector3(0.28f, 0.36f, 0.11f) * scale, paprika ? mLaysRed : mLaysYellow);
+        }
+        return g;
+    }
+
+    private static void BuildBlockSW_MiniMartAndShisha(Transform w)
+    {
+        var blk = new GameObject("BlockSW_MiniMartQuarter").transform; blk.SetParent(w, false);
+
+        // 1. GIZA MINI-MART 24/7 facing East onto Al Mansoureya Rd (-28, 0, 30)
+        var mm = BuildWalkInStore(blk, "GizaMiniMart", new Vector3(-28f, 0f, 30f), -90f, 14f, 12f, mAwningGold,
+            "GIZA MINI-MART 24/7\nSCHWEPPES & LAY'S!", "Casual_2", Palette.Hex("#1E8A8A"), addKeffiyeh: true).transform;
+        // Branded Schweppes fridge + Lay's rack + real Asset Store shop shelf
+        var sch = Prim(PrimitiveType.Cube, "SchweppesFridge", mm, new Vector3(-5.0f, 1.4f, 1.5f), new Vector3(1.2f, 2.8f, 2.4f), mBlack, true);
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                BuildSchweppesBottle(mm, $"Sch_{r}_{c}", new Vector3(-4.2f, 0.65f + r * 0.72f, 0.8f + c * 0.65f), 1.35f);
+        sch.AddComponent<CairoStoreShelf>().snackKind = CairoSnackKind.Schweppes;
+        BuildSign("SchTag", mm, new Vector3(-4.2f, 3.2f, 1.5f), "SCHWEPPES [E] $2", Palette.ShadowDark, mGold, new Vector3(2.8f, 0.75f, 0.16f), -90f);
+
+        var lays = Prim(PrimitiveType.Cube, "LaysRack", mm, new Vector3(5.0f, 1.3f, 1.5f), new Vector3(1.2f, 2.6f, 2.4f), mRed, true);
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                BuildLaysBag(mm, $"Lays_{r}_{c}", new Vector3(4.2f, 0.75f + r * 0.65f, 0.8f + c * 0.65f), c == 1, 1.25f).transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        lays.AddComponent<CairoStoreShelf>().snackKind = CairoSnackKind.Lays;
+        BuildSign("LaysTag", mm, new Vector3(4.2f, 3.1f, 1.5f), "LAY'S [E] $2", Palette.AccentGold, mRed, new Vector3(2.8f, 0.75f, 0.16f), 90f);
+        SpawnAsset("Assets/Polygon zombie package/Supermarket prefab/shop shelf prefab.prefab", mm, mm.position + new Vector3(-1.5f, 0.08f, -1.8f), 0f, 1.15f, addBoxCollider: true);
+
+        // 2. Side-street store: SOUQ RUG & LANTERN SHOP facing West onto Bazaar Souq Ln (-54, 0, 32)
+        BuildWalkInStore(blk, "RugShop", new Vector3(-54f, 0f, 32f), 90f, 12f, 10f, mAwningRed,
+            "SOUQ RUGS & LANTERNS\nHANDMADE EGYPT", "Casual_2", Palette.Hex("#9B3328"), addKeffiyeh: true);
+
+        // 3. Interactive Shisha Lounge courtyard on the south edge (Hotel Blvd)
+        BuildHookahLounge(blk, new Vector3(-40f, 0f, 12f));
+        // Fix Desert_Village_House_1 & House_3 inside blocks cleanly clear of side-street road curbs!
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_1.prefab", blk, new Vector3(-46f, 0.04f, 48f), 90f, 1.15f, addBoxCollider: true);
+    }
+
+    private static void BuildBlockSE_PerfumeCigBakery(Transform w)
+    {
+        var blk = new GameObject("BlockSE_PerfumeCigQuarter").transform; blk.SetParent(w, false);
+
+        // 1. CIGARETTE SHOP facing West onto Al Mansoureya Rd (26, 0, 24)
+        BuildWalkInStore(blk, "CigShop", new Vector3(26f, 0f, 24f), 90f, 11f, 10f, mAwningRed,
+            "TOBACCO & CIGS [E]\n$10 SCAM? (2 ZILLA!)", "Casual_2", Palette.Hex("#C24A2E"), addKeffiyeh: true,
+            CairoStopKind.CigShop, "[E] CIGARETTE SHOP ($10 SCAM?)");
+
+        // 2. PERFUMES FOR SIRI facing North onto Market Cross Rd (34, 0, 48)
+        BuildWalkInStore(blk, "PerfumeShop", new Vector3(34f, 0f, 48f), 180f, 12f, 10f, mAwningPurple,
+            "PERFUMES FOR SIRI [E]\n$30 -> $0 BROKE!", "Casual_2", Palette.Hex("#6C3B8E"), addKeffiyeh: true,
+            CairoStopKind.PerfumeStall, "[E] BUY PERFUMES FOR SIRI");
+
+        // 3. Side-street store: DESERT BAKERY & FALAFEL facing East onto Taxi & Exchange St (54, 0, 32)
+        BuildWalkInStore(blk, "DesertBakery", new Vector3(54f, 0f, 32f), -90f, 12f, 10f, mAwningOrange,
+            "DESERT BAKERY\nFRESH PITA & FALAFEL", "Beach", Palette.Hex("#E3B25C"), addKeffiyeh: true);
+
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_2.prefab", blk, new Vector3(44f, 0.02f, 18f), 0f, 1.2f, addBoxCollider: true);
+    }
+
+    private static void BuildBlockNW_DinnerSpiceIceCream(Transform w)
+    {
+        var blk = new GameObject("BlockNW_DinnerSpiceBazaar").transform; blk.SetParent(w, false);
+
+        // 1. FANCY CAIRO RESTAURANT facing East onto Al Mansoureya Rd (-28, 0, 102)
+        BuildWalkInStore(blk, "FancyRestaurant", new Vector3(-28f, 0f, 102f), -90f, 13f, 11f, mAwningTeal,
+            "FANCY RESTAURANT [E]\nFREE PITA & SPARKLING H2O", "Suit", Palette.Hex("#1E6B6B"), addKeffiyeh: false,
+            CairoStopKind.Restaurant, "[E] EAT DINNER (PITA + WATER)");
+
+        // 2. Side-street store: SPICE & SOUVENIR MERCHANT facing West onto Bazaar Souq Ln (-54, 0, 104)
+        BuildWalkInStore(blk, "SpiceMerchant", new Vector3(-54f, 0f, 104f), 90f, 12f, 10f, mAwningOrange,
+            "CAIRO SPICE SOUQ\nSAFFRON • PAPRIKA", "Casual_2", Palette.Hex("#D97A26"), addKeffiyeh: true);
+
+        // 3. ICE CREAM PARLOR (Hashish Paranoia stop!) facing North onto Plateau Gate Rd (-38, 0, 124)
+        BuildWalkInStore(blk, "IceCreamParlor", new Vector3(-38f, 0f, 124f), 180f, 12f, 10f, mAwningPurple,
+            "ICE CREAM PARLOR [E]\nHASHISH PARANOIA!!", "Female_Casual", Palette.Hex("#E86FA2"), addKeffiyeh: false,
+            CairoStopKind.IceCreamParanoia, "[E] ICE CREAM (PARANOIA MODE)");
+
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_3.prefab", blk, new Vector3(-42f, 0.25f, 90f), 180f, 1.25f, addBoxCollider: true);
+    }
+
+    private static void BuildBlockNE_ExchangePawnKeffiyeh(Transform w)
+    {
+        var blk = new GameObject("BlockNE_ExchangePawnDistrict").transform; blk.SetParent(w, false);
+
+        // 1. CAIRO PAWN & LUGGAGE DROP (R.E.P.O. / Lethal Company drop-off!) facing West onto Al Mansoureya Rd (28, 0, 104)
+        var pawn = BuildWalkInStore(blk, "CairoPawnShop", new Vector3(28f, 0f, 104f), 90f, 12f, 11f, mAwningGreen,
+            "CAIRO PAWN & DROP\nTOSS [G] LOOT FOR USD!", "Casual_2", Palette.Hex("#287D4E"), addKeffiyeh: true).transform;
+        var pad = Prim(PrimitiveType.Cylinder, "DropPad", pawn, new Vector3(0f, 0.06f, -3.5f), new Vector3(5.2f, 0.04f, 5.2f), mTeal);
+        pad.AddComponent<CairoPawnDropOff>().acceptRadius = 3.8f;
+        BuildSign("DropSign", pawn, new Vector3(0f, 2.2f, -3.5f), "DROP LOOT [G] HERE\nINSTANT USD + PATIENCE!", Palette.ShadowDark, mTeal, new Vector3(4.2f, 0.9f, 0.16f), 0f);
+
+        // 2. Side-street store: KEFFIYEH BOUTIQUE facing East onto Taxi & Exchange St (54, 0, 104)
+        BuildWalkInStore(blk, "KeffiyehBoutique", new Vector3(54f, 0f, 104f), -90f, 12f, 10f, mAwningGold,
+            "ROYAL KEFFIYEH SHOP\nAUTHENTIC SCARVES", "Casual_2", Palette.Hex("#C9A23A"), addKeffiyeh: true);
+
+        // 3. Desert Building V5 framing the NE block!
+        SpawnAsset("Assets/Desert Buildings/Prefabs/Desert_Building_V5.prefab", blk, new Vector3(42f, 1.75f, 124f), 180f, 1.15f, addBoxCollider: true);
+    }
+
+    private static void BuildWest_CamelStables(Transform w)
+    {
+        var st = new GameObject("West_CamelStables").transform; st.SetParent(w, false);
+        SpawnAsset("Assets/Low Poly Arabian City Pack/Prefabs/Pieces/Others/big_tent.prefab", st, new Vector3(-112f, 0f, 70f), 90f, 0.95f);
+        Prim(PrimitiveType.Cube, "FenceN", st, new Vector3(-108f, 0.8f, 106f), new Vector3(32f, 1.6f, 0.4f), mWood, true);
+        Prim(PrimitiveType.Cube, "FenceS", st, new Vector3(-108f, 0.8f, 34f), new Vector3(32f, 1.6f, 0.4f), mWood, true);
+        BuildSign("StablesSign", st, new Vector3(-92f, 4.5f, 64f), "CAMEL STABLES & CAMP\nRIDE CAMEL [E]", Color.white, mAwningRed, new Vector3(6.8f, 1.4f, 0.3f), 90f);
+
+        // Rideable real Asset Store Camel_1 (saddle properly on hump!) + herd
+        var c = new GameObject("RideableCamel").transform; c.SetParent(st, false); c.position = new Vector3(-98f, 0.04f, 52f); c.rotation = Quaternion.Euler(0f, 90f, 0f);
+        var body = new GameObject("BodyBob").transform; body.SetParent(c, false);
+        var rc = SpawnAsset("Assets/LowPoly Nature Pack/Prefabs/Animals/Camel_1.prefab", body, c.position, 90f, 0.85f, addBoxCollider: true);
+        if (rc != null)
+        {
+            rc.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            rc.transform.localRotation = Quaternion.identity;
+            foreach (var r in rc.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = mCamelTan;
+        }
+        Prim(PrimitiveType.Cube, "Saddle", body, new Vector3(0f, 3.05f, -0.05f), new Vector3(0.95f, 0.18f, 1.05f), mAwningRed);
+        var gv = c.gameObject.AddComponent<GizaVehicle>();
+        gv.vehicleKind = GizaVehicleKind.Camel; gv.maxSpeed = 15.5f; gv.turnSpeed = 90f; gv.mountHeight = 3.25f; gv.headOrBodyBob = body;
+        BuildSign("CamelTag", body, new Vector3(0f, 3.7f, 0f), "RIDE CAMEL [E]", Color.white, mAwningRed, new Vector3(2.8f, 0.65f, 0.14f));
+
+        SpawnAsset("Assets/LowPoly Nature Pack/Prefabs/Animals/Camel_1.prefab", st, new Vector3(-112f, 0.76f, 44f), 65f, 0.82f, addBoxCollider: true);
+        SpawnAsset("Assets/LowPoly Nature Pack/Prefabs/Animals/Camel_1.prefab", st, new Vector3(-114f, 0.76f, 92f), 115f, 0.85f, addBoxCollider: true);
+        SpawnEgyptianNPC(st, "CamelHandler", new Vector3(-96f, 0.04f, 58f), 90f, "Casual_2", Palette.Hex("#C9965B"), keffiyeh: true, wave: true);
+    }
+
+    private static void BuildEast_TaxiDepot(Transform w)
+    {
+        var dp = new GameObject("East_TaxiDepot").transform; dp.SetParent(w, false);
+        SpawnAsset("Assets/Desert Buildings/Prefabs/Desert_Building_V1.prefab", dp, new Vector3(114f, 0f, 90f), -90f, 1.4f, addBoxCollider: true);
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_House_4.prefab", dp, new Vector3(112f, 0.06f, 30f), -90f, 1.2f, addBoxCollider: true);
+        SpawnAsset("Assets/Desert_Village_LowPoly_HDRP/Prefabs/Desert_Village_Tent_1.prefab", dp, new Vector3(106f, -2.53f, 60f), -20f, 1.2f);
+        BuildSign("DepotSign", dp, new Vector3(92f, 4.5f, 60f), "GIZA GARAGE & TAXIS\nDRIVE TAXI [E]", Palette.ShadowDark, mGold, new Vector3(6.8f, 1.4f, 0.3f), -90f);
+
+        // Drivable real Asset Store Cairo Taxis!
+        BuildDrivableTaxi(dp, "Taxi_Hotel", new Vector3(15.5f, 0.04f, -6f), 90f);
+        BuildDrivableTaxi(dp, "Taxi_Depot1", new Vector3(98f, 0.04f, 52f), 0f);
+        BuildDrivableTaxi(dp, "Taxi_Depot2", new Vector3(98f, 0.04f, 78f), 180f);
+        SpawnEgyptianNPC(dp, "DepotMechanic", new Vector3(102f, 0.04f, 66f), -90f, "Adventurer", Palette.Hex("#3A5F8C"), keffiyeh: false, wave: true);
+    }
+
+    private static void BuildDrivableTaxi(Transform p, string name, Vector3 pos, float yaw)
+    {
+        var t = new GameObject(name).transform; t.SetParent(p, false); t.position = pos; t.rotation = Quaternion.Euler(0f, yaw, 0f);
+        var body = new GameObject("BodyBob").transform; body.SetParent(t, false);
+        var rt = SpawnAsset("Assets/DavidJalbert/TinyLowPolyCars/prefabs/taxi sedan.prefab", body, pos, yaw, 1.0f, addBoxCollider: true);
+        if (rt != null) { rt.transform.localPosition = Vector3.zero; rt.transform.localRotation = Quaternion.identity; }
+        var hl = new GameObject("TaxiHeadlight"); hl.transform.SetParent(body, false); hl.transform.localPosition = new Vector3(0f, 0.85f, 2.0f);
+        var sp = hl.AddComponent<Light>(); sp.type = LightType.Spot; sp.range = 28f; sp.spotAngle = 52f; sp.intensity = 16f; sp.color = Palette.Hex("#FFF3C2");
+        var gv = t.gameObject.AddComponent<GizaVehicle>();
+        gv.vehicleKind = GizaVehicleKind.CairoTaxi; gv.maxSpeed = 24f; gv.turnSpeed = 95f; gv.mountHeight = 1.95f; gv.headOrBodyBob = body;
+        BuildSign("TaxiTag", body, new Vector3(0f, 2.85f, 0f), "DRIVE TAXI [E]", Palette.ShadowDark, mGold, new Vector3(2.6f, 0.62f, 0.14f));
+    }
+
+    private static void BuildNorth_GizaPlateau(Transform w)
+    {
+        var pl = new GameObject("North_GizaPlateau").transform; pl.SetParent(w, false);
+
+        // Sandstone wall & grand ticket gate separating town from Pyramids!
+        Prim(PrimitiveType.Cube, "GateWallL", pl, new Vector3(-86f, 2.2f, 158f), new Vector3(132f, 4.4f, 1.4f), mStone, true);
+        Prim(PrimitiveType.Cube, "GateWallR", pl, new Vector3(86f, 2.2f, 158f), new Vector3(132f, 4.4f, 1.4f), mStone, true);
+        Prim(PrimitiveType.Cube, "GateArch", pl, new Vector3(0f, 8.2f, 158f), new Vector3(40f, 2.2f, 1.8f), mPyramid, true);
+        BuildSign("PlateauBanner", pl, new Vector3(0f, 8.2f, 156.9f), "★ GIZA PLATEAU • PYRAMIDS & SPHINX ★", Palette.ShadowDark, mAwningGold, new Vector3(24f, 1.6f, 0.25f), 0f);
+
+        // Iconic Stepped Pyramids!
+        BuildTieredPyramid(pl, "GreatPyramid_Khufu", new Vector3(0f, 0f, 260f), 78f, 14);
+        BuildTieredPyramid(pl, "Pyramid_Khafre", new Vector3(-92f, 0f, 255f), 58f, 11);
+        BuildTieredPyramid(pl, "Pyramid_Menkaure", new Vector3(92f, 0f, 256f), 42f, 9);
+
+        // Mini Sphinx landmark
+        var sph = new GameObject("MiniSphinx").transform; sph.SetParent(pl, false); sph.position = new Vector3(-46f, 0f, 206f);
+        Prim(PrimitiveType.Cube, "Body", sph, new Vector3(0f, 2.2f, 0f), new Vector3(7f, 4.4f, 14f), mPyramid, true);
+        Prim(PrimitiveType.Sphere, "Head", sph, new Vector3(0f, 6.2f, -5.5f), new Vector3(4.2f, 4.6f, 4.2f), mPyramid, true);
+        Prim(PrimitiveType.Cube, "PawL", sph, new Vector3(-2.6f, 0.9f, -9.5f), new Vector3(1.8f, 1.8f, 6f), mPyramid, true);
+        Prim(PrimitiveType.Cube, "PawR", sph, new Vector3(2.6f, 0.9f, -9.5f), new Vector3(1.8f, 1.8f, 6f), mPyramid, true);
+
+        // Tourists snapping photos
+        SpawnEgyptianNPC(pl, "Tourist_A", new Vector3(-22f, 0.04f, 198f), -35f, "Adventurer", Palette.Hex("#E38A2E"), keffiyeh: false, wave: true, holdSchweppes: true);
+        SpawnEgyptianNPC(pl, "Tourist_B", new Vector3(24f, 0.04f, 192f), 25f, "Casual_2", Palette.Hex("#289E9E"), keffiyeh: false, wave: false);
+    }
+
+    private static void BuildTieredPyramid(Transform p, string name, Vector3 basePos, float baseSize, int tiers)
+    {
+        var g = new GameObject(name).transform; g.SetParent(p, false); g.position = basePos;
+        float tierH = baseSize * 0.62f / tiers;
+        for (int i = 0; i < tiers; i++)
+        {
+            float sz = Mathf.Lerp(baseSize, 4.5f, i / (float)(tiers - 1));
+            Prim(PrimitiveType.Cube, $"Tier_{i}", g, new Vector3(0f, tierH * 0.5f + i * tierH, 0f), new Vector3(sz, tierH, sz), mPyramid, i < 3);
+        }
+    }
+
+    private static void BuildHookahLounge(Transform p, Vector3 pos)
+    {
+        var hl = new GameObject("HookahLounge").transform; hl.SetParent(p, false); hl.position = pos;
+        Prim(PrimitiveType.Cube, "Rug", hl.transform, new Vector3(0f, 0.04f, 0f), new Vector3(5.2f, 0.05f, 4.4f), mCarpet);
+        Prim(PrimitiveType.Cylinder, "Table", hl.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1.3f, 0.08f, 1.3f), mWood, true);
+        Prim(PrimitiveType.Cylinder, "Base", hl.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.32f, 0.24f, 0.32f), mTeal);
+        Prim(PrimitiveType.Cylinder, "Stem", hl.transform, new Vector3(0f, 1.15f, 0f), new Vector3(0.10f, 0.38f, 0.10f), mGold);
+        Prim(PrimitiveType.Sphere, "Coal", hl.transform, new Vector3(0f, 1.56f, 0f), new Vector3(0.16f, 0.12f, 0.16f), mCigOrange);
+
+        // Soft wispy smoke puffs (zero harsh white squares!)
+        var sm = new GameObject("ShishaSmoke"); sm.transform.SetParent(hl.transform, false); sm.transform.localPosition = new Vector3(0f, 1.72f, 0f);
+        var ps = sm.AddComponent<ParticleSystem>();
+        var main = ps.main; main.loop = true; main.maxParticles = 32; main.startLifetime = 2.4f; main.startSpeed = 0.55f; main.startSize = 0.26f;
+        main.startColor = new Color(0.95f, 0.96f, 1f, 0.25f);
+        main.gravityModifier = -0.15f;
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 14f; shape.radius = 0.06f;
+        sm.GetComponent<ParticleSystemRenderer>().sharedMaterial = mSmokeSoft;
+
+        hl.gameObject.AddComponent<HookahLounge>().smokeBurst = ps;
+        BuildSign("HookahSign", hl.transform, new Vector3(0f, 2.95f, 1.0f), "SHISHA LOUNGE [E]\nAPPLE HOOKAH", Color.white, mAwningTeal, new Vector3(3.4f, 0.85f, 0.16f), 0f);
+        SpawnEgyptianNPC(hl.transform, "Local_Shisha", new Vector3(-2.0f, 0.04f, 0f), 90f, "Beach", Palette.Hex("#E8D8B8"), keffiyeh: true, wave: false, holdSchweppes: true);
+    }
+
+    private static void BuildStreetPropsAndSignage(Transform w)
+    {
+        var pr = new GameObject("StreetProps").transform; pr.SetParent(w, false);
+
+        // Market stalls cleanly spaced along curbs
+        Vector3[] stalls = { new Vector3(-16f, 0f, 18f), new Vector3(-16f, 0f, 48f), new Vector3(16f, 0f, 42f), new Vector3(-16f, 0f, 88f), new Vector3(16f, 0f, 122f) };
+        float[] yaws = { -90f, -90f, 90f, -90f, 90f };
+        for (int i = 0; i < stalls.Length; i++)
+            SpawnAsset("Assets/Low Poly Pack - Environment Lite/Prefabs/Market_stall_1_2.prefab", pr, stalls[i], yaws[i], 1.35f, addBoxCollider: true);
+
+        // Real Asset Store date palms framing the boulevard & side streets (zero collisions with patrol lanes!)
+        Vector3[] palms =
+        {
+            new Vector3(-17.5f, 0f, 6f), new Vector3(17.5f, 0f, 6f),
+            new Vector3(-14f, 0f, 58f), new Vector3(14f, 0f, 58f),
+            new Vector3(-14f, 0f, 134f), new Vector3(14f, 0f, 134f),
+            new Vector3(-63f, 0f, 58f), new Vector3(63f, 0f, 58f),
+            new Vector3(-63f, 0f, 134f), new Vector3(63f, 0f, 134f),
+            new Vector3(-28f, 0f, 174f), new Vector3(28f, 0f, 174f),
+        };
+        foreach (var pt in palms)
+            SpawnAsset("Assets/Low Poly Arabian City Pack/Prefabs/Pieces/Trees/date_tree0.prefab", pr, pt, pt.x * 3f, 2.3f);
+
+        // Ornate warm street lamps along Al Mansoureya Rd
+        foreach (float z in new[] { 10f, 42f, 86f, 122f })
+        {
+            BuildLampPost(pr, new Vector3(-13.5f, 0f, z));
+            BuildLampPost(pr, new Vector3(13.5f, 0f, z));
+        }
+
+        // 2 Golden Mosque Minarets on far skyline
+        foreach (float mx in new[] { -135f, 135f })
+        {
+            var m = new GameObject($"Minaret_{mx}").transform; m.SetParent(pr, false); m.position = new Vector3(mx, 0f, 80f);
+            Prim(PrimitiveType.Cylinder, "Shaft", m, new Vector3(0f, 22f, 0f), new Vector3(3.6f, 22f, 3.6f), mHotelWall);
+            Prim(PrimitiveType.Sphere, "Dome", m, new Vector3(0f, 45f, 0f), new Vector3(3.2f, 5.2f, 3.2f), mGold);
+        }
+    }
+
+    private static void BuildLampPost(Transform p, Vector3 pos)
+    {
+        var l = new GameObject("StreetLamp").transform; l.SetParent(p, false); l.position = pos;
+        Prim(PrimitiveType.Cylinder, "Pole", l, new Vector3(0f, 2.4f, 0f), new Vector3(0.24f, 2.4f, 0.24f), mBlack, true);
+        Prim(PrimitiveType.Sphere, "Bulb", l, new Vector3(0f, 4.9f, 0f), new Vector3(0.55f, 0.55f, 0.55f), mGold);
+        AddLamp(l, new Vector3(0f, 4.9f, 0f), Palette.Hex("#FFD685"), 20f, 14f);
+    }
+
+    private static void BuildNoteProp(Transform p, string name, Vector3 pos, GizaNoteKind kind, int idx, string title, string template)
+    {
+        bool tablet = kind == GizaNoteKind.SphinxOrder;
+        var g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = pos;
+        if (tablet)
+        {
+            Prim(PrimitiveType.Cylinder, "Stele", g.transform, Vector3.zero, new Vector3(0.46f, 0.42f, 0.16f), mPyramid);
+            Prim(PrimitiveType.Sphere, "Glint", g.transform, new Vector3(0f, 0.15f, 0.12f), Vector3.one * 0.14f, mTeal);
+        }
+        else
+        {
+            Prim(PrimitiveType.Cylinder, "Scroll", g.transform, Vector3.zero, new Vector3(0.14f, 0.30f, 0.14f), mWhite).transform.localRotation = Quaternion.Euler(0f, 24f, 90f);
+            Prim(PrimitiveType.Sphere, "Seal", g.transform, new Vector3(0f, 0.08f, 0f), Vector3.one * 0.11f, mRed);
+        }
+        var gn = g.AddComponent<GizaClueNote>();
+        gn.noteKind = kind; gn.index = idx; gn.title = title; gn.bodyTemplate = template; gn.interactRadius = 4.2f;
+    }
+
+    private static void BuildGizaPuzzles(Transform w)
+    {
+        var pz = new GameObject("GizaPuzzles").transform; pz.SetParent(w, false);
+
+        // 4 Hidden Vault Digit Scrolls across the big map!
+        BuildNoteProp(pz, "Note1_Room304", new Vector3(-4.5f, 1.0f, -54.5f), GizaNoteKind.VaultDigit, 0,
+            "ROOM 304 DELAY SHEET", "Krakow -> Frankfurt delayed!\n\nEXCHANGE VAULT DIGIT #{0}: {1}");
+        BuildNoteProp(pz, "Note2_MiniMart", new Vector3(-33.5f, 0.9f, 34.5f), GizaNoteKind.VaultDigit, 1,
+            "LAY'S RECEIPT", "Tucked beside Schweppes fridge!\n\nEXCHANGE VAULT DIGIT #{0}: {1}");
+        BuildNoteProp(pz, "Note3_RugShop", new Vector3(-56f, 1.2f, 35f), GizaNoteKind.VaultDigit, 2,
+            "RUG TAG", "Hidden inside Souq Rug Shop!\n\nEXCHANGE VAULT DIGIT #{0}: {1}");
+        BuildNoteProp(pz, "Note4_TaxiDepot", new Vector3(108f, 1.1f, 56f), GizaNoteKind.VaultDigit, 3,
+            "DISPATCH LOG", "Left in Taxi Depot!\n\nEXCHANGE VAULT DIGIT #{0}: {1}");
+
+        // 3 Hidden Ancient Sphinx Tablets!
+        BuildNoteProp(pz, "Tablet1_Lobby", new Vector3(-12f, 1.1f, -34f), GizaNoteKind.SphinxOrder, 0,
+            "ANCIENT TABLET I", "Behind marble column in Lobby:\n\nRUNE #{0}: {1}");
+        BuildNoteProp(pz, "Tablet2_Stables", new Vector3(-110f, 1.0f, 72f), GizaNoteKind.SphinxOrder, 1,
+            "ANCIENT TABLET II", "Under the Bedouin big tent:\n\nRUNE #{0}: {1}");
+        BuildNoteProp(pz, "Tablet3_SpiceShop", new Vector3(-57f, 1.1f, 107f), GizaNoteKind.SphinxOrder, 2,
+            "ANCIENT TABLET III", "Inside Spice Merchant shop:\n\nRUNE #{0}: {1}");
+
+        // Exchange Vault (NE district)
+        var vault = Prim(PrimitiveType.Cube, "ExchangeVault", pz, new Vector3(44f, 1.0f, 92f), new Vector3(1.8f, 2.0f, 1.6f), mBlack, true);
+        var vLed = Prim(PrimitiveType.Sphere, "LED", vault.transform, new Vector3(0f, 0.35f, -0.58f), Vector3.one * 0.25f, mRed).GetComponent<Renderer>();
+        var kv = vault.AddComponent<GizaKeypadVault>(); kv.statusLed = vLed; kv.unlockedMat = mTeal;
+        BuildSign("VaultSign", pz, new Vector3(44f, 2.85f, 92f), "EXCHANGE VAULT [E]\n(4-DIGIT CODE -> EGP)", Color.white, mAwningTeal, new Vector3(4.2f, 1.05f, 0.2f), 0f);
+
+        // Sphinx Rune Pedestal (North Plateau)
+        var ped = Prim(PrimitiveType.Cylinder, "SphinxPedestal", pz, new Vector3(-36f, 0.85f, 196f), new Vector3(1.6f, 0.85f, 1.6f), mPyramid, true);
+        var orb = Prim(PrimitiveType.Sphere, "Orb", ped.transform, new Vector3(0f, 1.55f, 0f), Vector3.one * 0.65f, mPurple).GetComponent<Renderer>();
+        var sp = ped.AddComponent<GizaSphinxPuzzle>(); sp.statusGlow = orb; sp.solvedMat = mGold;
+        BuildSign("SphinxSign", pz, new Vector3(-36f, 3.3f, 196f), "SPHINX RUNES [E]\n(3 TABLETS -> MEDALLION)", Color.white, mAwningPurple, new Vector3(4.6f, 1.1f, 0.2f), 0f);
+    }
+
+    private static void BuildGizaChests(Transform w)
+    {
+        var ch = new GameObject("GizaChests").transform; ch.SetParent(w, false);
+        (string n, Vector3 p, float yaw, int usd, int sch, int lays, bool locked, bool key)[] defs =
+        {
+            ("Chest_Balcony", new Vector3(-11f, 7.45f, -31f), 0f, 8, 1, 1, false, false),
+            ("Chest_RugAlley", new Vector3(-56f, 0.02f, 18f), 90f, 10, 2, 0, false, false),
+            ("Chest_Stables", new Vector3(-116f, 0.02f, 68f), 90f, 12, 0, 2, false, false),
+            ("Chest_DepotKey", new Vector3(108f, 0.02f, 40f), -90f, 14, 1, 1, false, true),
+            ("Chest_SphinxLocked", new Vector3(-58f, 0.02f, 206f), 0f, 22, 2, 2, true, false),
+            ("Chest_EastPlateauLocked", new Vector3(68f, 0.02f, 212f), 0f, 20, 2, 1, true, false),
+        };
+        foreach (var d in defs)
+        {
+            var r = new GameObject(d.n).transform; r.SetParent(ch, false); r.position = d.p; r.rotation = Quaternion.Euler(0f, d.yaw, 0f);
+            Prim(PrimitiveType.Cube, "Box", r, new Vector3(0f, 0.42f, 0f), new Vector3(1.2f, 0.8f, 0.8f), d.locked ? mRed : mWood, true);
+            var lid = new GameObject("Lid").transform; lid.SetParent(r, false); lid.localPosition = new Vector3(0f, 0.82f, 0.4f);
+            Prim(PrimitiveType.Cube, "LidMesh", lid, new Vector3(0f, 0.14f, -0.4f), new Vector3(1.24f, 0.28f, 0.84f), mGold);
+            var gc = r.gameObject.AddComponent<GizaChest>();
+            gc.lidPivot = lid; gc.chestLabel = d.n; gc.bonusDollars = d.usd; gc.bonusSchweppes = d.sch; gc.bonusLays = d.lays;
+            gc.requiresBrassKey = d.locked; gc.grantsBrassKey = d.key;
+            BuildSign($"Tag_{d.n}", r, new Vector3(0f, 1.9f, 0f), d.key ? "KEY CHEST [E]" : (d.locked ? "LOCKED CHEST [E]" : "LOOT CHEST [E]"),
+                d.locked ? Color.white : Palette.ShadowDark, d.locked ? mAwningRed : mGold, new Vector3(2.8f, 0.72f, 0.14f), 0f);
+        }
+    }
+
+    private static void BuildGrabbableLootItems(Transform w)
+    {
+        // R.E.P.O. / Lethal Company carry & YEET items! Haul to Cairo Pawn Shop for USD + Patience!
+        var gl = new GameObject("GrabbableLootItems").transform; gl.SetParent(w, false);
+        (string name, Vector3 pos, Vector3 sz, Material mat, int val)[] items =
+        {
+            ("PETER'S SUITCASE", new Vector3(-8f, 0.45f, 2f), new Vector3(0.9f, 0.65f, 0.42f), mRed, 15),
+            ("GOLDEN AMPHORA", new Vector3(-46f, 0.55f, 22f), new Vector3(0.55f, 0.85f, 0.55f), mPalaceGold, 18),
+            ("PERFUME CRATE", new Vector3(44f, 0.45f, 44f), new Vector3(0.75f, 0.6f, 0.65f), mAwningPurple, 14),
+            ("SCHWEPPES PACK", new Vector3(-22f, 0.45f, 24f), new Vector3(0.7f, 0.5f, 0.5f), mGold, 10),
+            ("SPICE SACK", new Vector3(-58f, 0.45f, 94f), new Vector3(0.65f, 0.65f, 0.65f), mAwningOrange, 12),
+            ("CASPER'S BAG", new Vector3(92f, 0.45f, 44f), new Vector3(0.85f, 0.6f, 0.4f), mBlue, 16),
+            ("KEFFIYEH BUNDLE", new Vector3(60f, 0.45f, 118f), new Vector3(0.75f, 0.55f, 0.65f), mWhite, 13),
+            ("ANCIENT RELIC", new Vector3(-16f, 0.55f, 188f), new Vector3(0.65f, 0.8f, 0.65f), mTeal, 25),
+        };
+        foreach (var it in items)
+        {
+            var box = Prim(PrimitiveType.Cube, it.name, gl, it.pos, it.sz, it.mat, true);
+            var loot = box.AddComponent<GrabbableLoot>();
+            loot.lootLabel = it.name;
+            loot.sellValue = it.val;
+        }
+    }
+
+    private static void BuildCollectibles(Transform w)
+    {
+        var c = new GameObject("Memories").transform; c.SetParent(w, false);
+        (string n, Vector3 p, string label, string line, int bonus)[] defs =
+        {
+            ("Clue_Receipt", new Vector3(24f, 1.0f, 16f), "DELAYED TICKET", "Krakow -> Frankfurt gate missed!", 5),
+            ("Clue_USD", new Vector3(44f, 1.0f, 84f), "100 USD BILL", "bro nobody accepts USD in Cairo!", 6),
+            ("Clue_2Zilla", new Vector3(-28f, 1.0f, 178f), "2 ZILLA COIN", "do you want 2 zilla??", 8),
+            ("Clue_SiriNote", new Vector3(36f, 1.0f, 40f), "SIRI'S TEXT", "literally says: NO PERFUME!", 6),
+            ("Clue_Sparkling", new Vector3(-24f, 1.0f, 112f), "SPARKLING H2O", "casper offered free still water!", 7),
+        };
+        foreach (var d in defs)
+        {
+            var s = Prim(PrimitiveType.Sphere, d.n, c, d.p, Vector3.one * 0.55f, mGold);
+            var cc = s.AddComponent<CairoCollectible>();
+            cc.itemName = d.label; cc.chatLine = d.line; cc.bonusDollars = d.bonus;
+        }
+    }
+
+    private static void SpawnEgyptianNPC(Transform p, string name, Vector3 pos, float yaw, string model, Color robeColor, bool keffiyeh, bool wave, bool holdSchweppes = false)
+    {
+        var r = new GameObject(name).transform; r.SetParent(p, false); r.localPosition = pos; r.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        var tints = new Dictionary<string, Color>
+        {
+            { "LightBrown", robeColor },
+            { "Red_Dark", robeColor },
+            { "Purple", robeColor },
+            { "Orange", robeColor },
+            { "Skin", model == "Suit" || model == "Casual_Hoodie" ? Palette.Hex("#F0C8A8") : Palette.Hex("#B87E52") }
+        };
+        var rig = CharacterRigBuilder.SpawnRig(model, r, 1.0f, tints, periodicWave: wave, defaultState: "Idle");
+        if (keffiyeh && rig != null)
+            CharacterRigBuilder.AttachEgyptianKeffiyeh(rig, mWhite, mBlack);
+        if (holdSchweppes && rig != null)
+        {
+            var rh = CharacterRigBuilder.FindBone(rig, "LowerArm.R");
+            if (rh != null) BuildSchweppesBottle(rh, "HeldBottle", new Vector3(0.02f, 0.22f, 0.06f), 0.9f);
+        }
+    }
+
+    private static void BuildHustlers(Transform w)
+    {
+        var hs = new GameObject("StreetHustlers").transform; hs.SetParent(w, false);
+        // 12 Hustlers on CLEAN EMPTY ROAD LANES (zero props in path -> zero stuck/tweaking!)
+        (string n, Vector3 a, Vector3 b, float spd, int amt, string line)[] defs =
+        {
+            ("Hustler_Main1", new Vector3(-7f, 0.02f, 22f), new Vector3(7f, 0.02f, 22f), 3.9f, 3, "quick $2 math trick — oops $3!"),
+            ("Hustler_Main2", new Vector3(7f, 0.02f, 44f), new Vector3(-7f, 0.02f, 44f), 4.2f, 4, "ONLY camel to pyramids! $4!"),
+            ("Hustler_Main3", new Vector3(-7f, 0.02f, 96f), new Vector3(7f, 0.02f, 96f), 4.4f, 5, "VIP souvenir tax! $5!"),
+            ("Hustler_Main4", new Vector3(7f, 0.02f, 124f), new Vector3(-7f, 0.02f, 124f), 4.6f, 6, "no free road crossing! $6!"),
+            ("Hustler_West1", new Vector3(-76f, 0.02f, 24f), new Vector3(-76f, 0.02f, 52f), 4.0f, 4, "best camel tour bro! $4!"),
+            ("Hustler_West2", new Vector3(-76f, 0.02f, 92f), new Vector3(-76f, 0.02f, 126f), 4.2f, 5, "secret spice tax! $5!"),
+            ("Hustler_East1", new Vector3(76f, 0.02f, 24f), new Vector3(76f, 0.02f, 54f), 4.2f, 6, "best exchange rate! -$6!"),
+            ("Hustler_East2", new Vector3(76f, 0.02f, 94f), new Vector3(76f, 0.02f, 126f), 4.5f, 7, "VIP taxi meter broken! -$7!"),
+            ("Hustler_CrossW", new Vector3(-56f, 0.02f, 72f), new Vector3(-20f, 0.02f, 72f), 4.3f, 4, "crossroad toll my friend!"),
+            ("Hustler_CrossE", new Vector3(20f, 0.02f, 72f), new Vector3(56f, 0.02f, 72f), 4.3f, 5, "free perfume! oops $5!"),
+            ("Hustler_PlatW", new Vector3(-52f, 0.02f, 178f), new Vector3(-16f, 0.02f, 178f), 4.8f, 6, "sphinx ticket check! -$6!"),
+            ("Hustler_PlatE", new Vector3(16f, 0.02f, 178f), new Vector3(52f, 0.02f, 178f), 4.8f, 6, "pyramid photo fee! -$6!"),
+        };
+        string[] models = { "Casual_2", "Beach", "Adventurer" };
+        for (int i = 0; i < defs.Length; i++)
+        {
+            var d = defs[i];
+            var g = new GameObject(d.n); g.transform.SetParent(hs, false); g.transform.position = d.a;
+            var tints = new Dictionary<string, Color>
+            {
+                { "Skin", Palette.Hex("#B3794D") },
+                { "LightBrown", Palette.Hex("#C93A2B") },
+                { "Green", Palette.Hex("#B83227") },
+                { "Red_Dark", Palette.Hex("#B83227") }
+            };
+            var rig = CharacterRigBuilder.SpawnRig(models[i % models.Length], g.transform, 1.0f, tints, defaultState: "Walk", runThreshold: 5.5f);
+            if (rig != null) CharacterRigBuilder.AttachEgyptianKeffiyeh(rig, mWhite, mBlack);
+            var ai = g.AddComponent<CairoHustlerAI>();
+            ai.pointA = d.a; ai.pointB = d.b; ai.speed = d.spd; ai.scamDollars = d.amt; ai.scamLine = d.line;
+            g.AddComponent<RagdollTrigger>();
+        }
+    }
+
+    private static void BuildPeterAndBoss(Transform w)
+    {
+        // EXACT CairoChaos Peter standing right outside Star View Inn ([P] cycles all 3 skins!)
+        var peter = new GameObject("PeterReunited").transform; peter.SetParent(w, false);
+        peter.position = new Vector3(4.5f, 0.04f, -18f); peter.rotation = Quaternion.Euler(0f, -160f, 0f);
+        CharacterRigBuilder.BuildCairoChaosPeter(peter, PeterSkinVariant.PyramidDrip, allowHotkeyCycle: true,
+            out _, out _, out _, out _, out _);
+
+        // Keffiyeh Seller Boss waiting dramatically on the Giza Plateau in front of the Great Pyramid!
+        var boss = new GameObject("KeffiyehSellerBoss").transform; boss.SetParent(w, false);
+        boss.position = new Vector3(0f, 0.04f, 200f); boss.rotation = Quaternion.Euler(0f, 180f, 0f);
+        var bTints = new Dictionary<string, Color>
+        {
+            { "Skin", Palette.Hex("#B87E52") },
+            { "LightBrown", Palette.Hex("#CBE3F2") },
+            { "White", Palette.Hex("#365C8C") },
+            { "LightBlue", Palette.Hex("#365C8C") },
+            { "Red_Dark", Palette.Hex("#365C8C") }
+        };
+        var bRig = CharacterRigBuilder.SpawnRig("Casual_2", boss, 1.12f, bTints, periodicWave: true);
+        if (bRig != null)
+            CharacterRigBuilder.DressKeffiyehBossAccessories(bRig, mBlack, mWhite, mRed, mLime, mTote, mWhite, mCigOrange);
+        BuildSign("BossSign", boss, new Vector3(0f, 3.6f, 0f), "KEFFIYEH SELLER [E]\nBEST PRICE MY FRIEND!", Palette.ShadowDark, mAwningGold, new Vector3(4.8f, 1.25f, 0.24f), 180f);
+        var ring = Prim(PrimitiveType.Cylinder, "BossBeacon", boss, new Vector3(0f, 0.02f, 0f), new Vector3(5.4f, 0.01f, 5.4f), mGold);
+        var cs = boss.gameObject.AddComponent<CairoStoryStop>();
+        cs.stopKind = CairoStopKind.KeffiyehBoss; cs.promptLabel = "[E] NEGOTIATE KEFFIYEH"; cs.interactRadius = 7.0f; cs.beaconRing = ring;
+    }
+
+    private static GameObject BuildPlayer(out FPPlayerController fp, out Camera cam, out GameObject schVM, out GameObject laysVM)
+    {
+        var go = new GameObject("FPPlayer_Cairo"); go.transform.position = new Vector3(0f, 0.15f, -50f);
+        var cc = go.AddComponent<CharacterController>(); cc.height = 1.85f; cc.radius = 0.42f; cc.center = new Vector3(0f, 0.92f, 0f);
+        var camGo = new GameObject("Main Camera"); camGo.tag = "MainCamera"; camGo.transform.SetParent(go.transform, false); camGo.transform.localPosition = new Vector3(0f, 1.62f, 0f);
+        cam = camGo.AddComponent<Camera>(); cam.nearClipPlane = 0.08f; cam.farClipPlane = 450f; cam.fieldOfView = 70f;
+        camGo.AddComponent<AudioListener>();
+        var uac = camGo.AddComponent<UniversalAdditionalCameraData>(); uac.renderPostProcessing = false;
+
+        fp = go.AddComponent<FPPlayerController>(); fp.playerCamera = cam; fp.walkSpeed = 7.8f; fp.sprintSpeed = 13.0f; fp.jumpVelocity = 7.6f;
+
+        schVM = new GameObject("VM_Schweppes"); schVM.transform.SetParent(camGo.transform, false);
+        schVM.transform.localPosition = new Vector3(0.42f, -0.34f, 0.72f); schVM.transform.localRotation = Quaternion.Euler(-8f, -12f, 8f);
+        BuildSchweppesBottle(schVM.transform, "Bottle", Vector3.zero, 1.15f); schVM.SetActive(false);
+
+        laysVM = new GameObject("VM_Lays"); laysVM.transform.SetParent(camGo.transform, false);
+        laysVM.transform.localPosition = new Vector3(0.42f, -0.30f, 0.72f); laysVM.transform.localRotation = Quaternion.Euler(-8f, -18f, 10f);
+        BuildLaysBag(laysVM.transform, "Bag", Vector3.zero, paprika: false, scale: 1.05f); laysVM.SetActive(false);
+
+        var inv = go.AddComponent<CairoSnackInventory>(); inv.schweppesViewmodel = schVM; inv.laysViewmodel = laysVM;
+        return go;
+    }
+
+    private static RectTransform UIPanel(string n, Transform p, Vector2 ancMin, Vector2 ancMax, Vector2 pos, Vector2 sz, Color col)
+    {
+        var g = new GameObject(n, typeof(RectTransform), typeof(Image)); g.transform.SetParent(p, false);
+        var rt = g.GetComponent<RectTransform>(); rt.anchorMin = ancMin; rt.anchorMax = ancMax; rt.anchoredPosition = pos; rt.sizeDelta = sz;
+        var im = g.GetComponent<Image>(); im.sprite = solidSprite; im.color = col;
+        return rt;
+    }
+
+    private static TextMeshProUGUI UIText(string n, Transform p, string txt, float sz, Color col, TextAlignmentOptions align = TextAlignmentOptions.Center)
+    {
+        var g = new GameObject(n, typeof(RectTransform), typeof(TextMeshProUGUI)); g.transform.SetParent(p, false);
+        var t = g.GetComponent<TextMeshProUGUI>(); if (tmpFont != null) t.font = tmpFont;
+        t.text = txt; t.fontSize = sz; t.color = col; t.alignment = align;
+        return t;
+    }
+
+    private static Button UIBtn(string n, Transform p, string label, Color bg, Color fg, Vector2 pos, Vector2 sz, out TextMeshProUGUI outLbl)
+    {
+        var rt = UIPanel(n, p, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, sz, bg);
+        var b = rt.gameObject.AddComponent<Button>();
+        outLbl = UIText("Lbl", rt, label, 20f, fg);
+        outLbl.rectTransform.anchorMin = Vector2.zero; outLbl.rectTransform.anchorMax = Vector2.one; outLbl.rectTransform.sizeDelta = Vector2.zero;
+        return b;
+    }
+
+    private static void BuildUI(CairoDirector dir, GameObject playerGo, GameObject schVM, GameObject laysVM, Camera cam)
+    {
+        var cGo = new GameObject("CairoCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        var cv = cGo.GetComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceOverlay;
+        var cs = cGo.GetComponent<CanvasScaler>(); cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; cs.referenceResolution = new Vector2(1280f, 720f);
+
+        // Title Overlay
+        var title = UIPanel("TitlePanel", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.08f, 0.06f, 0.05f, 0.72f));
+        var tt = UIText("T", title, "LEVEL 3: GIZA OPEN WORLD", 48f, Palette.AccentGold); tt.rectTransform.anchoredPosition = new Vector2(0f, 110f); tt.rectTransform.sizeDelta = new Vector2(1100f, 80f);
+        var sub = UIText("S", title, "6 STREETS • 11 WALK-IN STORES • MINIMAP [TAB] • PAWN DROP [G] • 3-SKIN PETER [P]", 16f, Color.white); sub.rectTransform.anchoredPosition = new Vector2(0f, 40f); sub.rectTransform.sizeDelta = new Vector2(1100f, 40f);
+        dir.playButton = UIBtn("PlayCairo", title, "WAKE UP IN STAR VIEW INN", Palette.HazardOrange, Color.white, new Vector2(0f, -50f), new Vector2(360f, 60f), out _);
+        dir.titlePanel = title.gameObject;
+
+        // HUD
+        var hud = UIPanel("HUDPanel", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0));
+        hud.GetComponent<Image>().raycastTarget = false;
+        dir.hudPanel = hud.gameObject;
+
+        // Top-Left Checklist
+        var cl = UIPanel("Checklist", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(162f, -66f), new Vector2(300f, 112f), new Color(0.08f, 0.11f, 0.16f, 0.80f));
+        dir.checklistText = UIText("Chk", cl, "", 13.5f, Palette.AccentGold, TextAlignmentOptions.TopLeft);
+        dir.checklistText.rectTransform.anchorMin = Vector2.zero; dir.checklistText.rectTransform.anchorMax = Vector2.one;
+        dir.checklistText.rectTransform.offsetMin = new Vector2(10f, 6f); dir.checklistText.rectTransform.offsetMax = new Vector2(-10f, -8f);
+
+        // Squad Patience Meter right under Checklist!
+        var patBox = UIPanel("PatienceBox", hud, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(162f, -142f), new Vector2(300f, 28f), new Color(0.08f, 0.11f, 0.16f, 0.85f));
+        var patFillRt = UIPanel("Fill", patBox, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.24f, 0.84f, 0.48f));
+        var patFill = patFillRt.GetComponent<Image>(); patFill.type = Image.Type.Filled; patFill.fillMethod = Image.FillMethod.Horizontal; patFill.fillAmount = 0.85f;
+        var patTxt = UIText("Lbl", patBox, "PATIENCE 85%  •  VIBING", 12.5f, Color.white);
+        patTxt.rectTransform.anchorMin = Vector2.zero; patTxt.rectTransform.anchorMax = Vector2.one; patTxt.rectTransform.sizeDelta = Vector2.zero;
+        var pat = patBox.gameObject.AddComponent<FriendsPatienceHUD>(); pat.fillBar = patFill; pat.labelText = patTxt;
+
+        // Top-Center Zone Bar
+        var zBar = UIPanel("ZoneBar", hud, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(460f, 32f), new Color(0.08f, 0.11f, 0.16f, 0.80f));
+        dir.zoneText = UIText("Zone", zBar, "AL MANSOUREYA RD", 14.5f, Palette.PropTealLight);
+        dir.zoneText.rectTransform.anchorMin = Vector2.zero; dir.zoneText.rectTransform.anchorMax = Vector2.one; dir.zoneText.rectTransform.sizeDelta = Vector2.zero;
+
+        // Top-Right Wallet
+        var wBar = UIPanel("WalletBar", hud, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-108f, -24f), new Vector2(196f, 36f), new Color(0.08f, 0.11f, 0.16f, 0.86f));
+        dir.walletText = UIText("Wallet", wBar, "$40 USD", 20f, Palette.AccentGold);
+        dir.walletText.rectTransform.anchorMin = Vector2.zero; dir.walletText.rectTransform.anchorMax = Vector2.one; dir.walletText.rectTransform.sizeDelta = Vector2.zero;
+
+        // Top-Right REAL CORNER GPS MINIMAP ([Tab] expands!)
+        var mmBox = UIPanel("Minimap", hud, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, -54f), new Vector2(196f, 196f), new Color(0.08f, 0.10f, 0.14f, 0.92f));
+        mmBox.pivot = new Vector2(1f, 1f);
+        var mapImgGo = new GameObject("MapImg", typeof(RectTransform), typeof(RawImage)); mapImgGo.transform.SetParent(mmBox, false);
+        var mapRt = mapImgGo.GetComponent<RectTransform>(); mapRt.anchorMin = Vector2.zero; mapRt.anchorMax = Vector2.one; mapRt.offsetMin = new Vector2(5f, 18f); mapRt.offsetMax = new Vector2(-5f, -5f);
+        var arrowRt = UIPanel("PlayerArrow", mapRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(12f, 12f), new Color(1f, 1f, 1f, 0.98f));
+        UIText("Tip", arrowRt, "▲", 14f, Color.cyan).rectTransform.sizeDelta = new Vector2(16f, 16f);
+        var mmHint = UIText("Hint", mmBox, "[TAB] BIG MAP", 10.5f, Palette.AccentGold);
+        mmHint.rectTransform.anchorMin = new Vector2(0f, 0f); mmHint.rectTransform.anchorMax = new Vector2(1f, 0f); mmHint.rectTransform.anchoredPosition = new Vector2(0f, 9f); mmHint.rectTransform.sizeDelta = new Vector2(0f, 16f);
+        var mm = mmBox.gameObject.AddComponent<GizaMinimap>();
+        mm.player = playerGo.transform; mm.container = mmBox; mm.mapImage = mapImgGo.GetComponent<RawImage>(); mm.playerArrow = arrowRt; mm.hintText = mmHint;
+
+        // Center Banner + Prompt Pill + Bottom Controls
+        var bn = UIText("Banner", hud, "", 24f, Palette.AccentGold); bn.rectTransform.anchoredPosition = new Vector2(0f, 150f); bn.rectTransform.sizeDelta = new Vector2(960f, 44f); bn.gameObject.SetActive(false); dir.bannerText = bn;
+        var pp = UIPanel("PromptPill", hud, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -155f), new Vector2(400f, 42f), new Color(0.08f, 0.11f, 0.16f, 0.90f));
+        dir.promptPillText = UIText("PT", pp, "", 17f, Palette.AccentGold); dir.promptPillText.rectTransform.anchorMin = Vector2.zero; dir.promptPillText.rectTransform.anchorMax = Vector2.one; dir.promptPillText.rectTransform.sizeDelta = Vector2.zero;
+        pp.gameObject.SetActive(false); dir.promptPill = pp.gameObject;
+
+        var bot = UIPanel("BottomBar", hud, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(940f, 34f), new Color(0.08f, 0.11f, 0.16f, 0.80f));
+        var bt = UIText("BT", bot, "WASD: WALK • E: INTERACT • G: GRAB/DROP LOOT • F: SHOVE (RAGDOLL) • P: PETER SKIN • TAB: MAP • 1-2: SNACKS • 4: CAM • T: TIME", 11.2f, Color.white);
+        bt.rectTransform.anchorMin = Vector2.zero; bt.rectTransform.anchorMax = Vector2.one; bt.rectTransform.sizeDelta = Vector2.zero;
+
+        // Chat Toast
+        var ch = UIPanel("ChatBubble", hud, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(220f, 84f), new Vector2(400f, 70f), new Color(0.08f, 0.11f, 0.16f, 0.90f));
+        dir.chatSenderText = UIText("CS", ch, "", 13f, Palette.AccentGold, TextAlignmentOptions.Left); dir.chatSenderText.rectTransform.anchoredPosition = new Vector2(0f, 18f); dir.chatSenderText.rectTransform.sizeDelta = new Vector2(370f, 22f);
+        dir.chatMessageText = UIText("CM", ch, "", 14f, Color.white, TextAlignmentOptions.Left); dir.chatMessageText.rectTransform.anchoredPosition = new Vector2(0f, -10f); dir.chatMessageText.rectTransform.sizeDelta = new Vector2(370f, 36f);
+        ch.gameObject.SetActive(false); dir.chatBubble = ch.gameObject;
+
+        // Paranoia Vignette
+        var pv = UIPanel("ParanoiaVig", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.55f, 0.16f, 0.85f, 0f));
+        pv.GetComponent<Image>().raycastTarget = false; pv.SetAsFirstSibling(); dir.paranoiaVignette = pv.GetComponent<Image>();
+
+        // Choice Modal
+        var cm = UIPanel("ChoiceModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 300f), new Color(0.08f, 0.11f, 0.16f, 0.96f));
+        dir.choiceTitleText = UIText("CT", cm, "", 24f, Palette.AccentGold); dir.choiceTitleText.rectTransform.anchoredPosition = new Vector2(0f, 102f); dir.choiceTitleText.rectTransform.sizeDelta = new Vector2(520f, 40f);
+        dir.choiceBodyText = UIText("CB", cm, "", 16f, Color.white); dir.choiceBodyText.rectTransform.anchoredPosition = new Vector2(0f, 24f); dir.choiceBodyText.rectTransform.sizeDelta = new Vector2(500f, 96f);
+        dir.choiceBtnA = UIBtn("BtnA", cm, "A", Palette.PropTeal, Color.white, new Vector2(0f, -52f), new Vector2(460f, 44f), out dir.choiceLabelA);
+        dir.choiceBtnB = UIBtn("BtnB", cm, "B", Palette.HazardRed, Color.white, new Vector2(0f, -108f), new Vector2(460f, 44f), out dir.choiceLabelB);
+        cm.gameObject.SetActive(false); dir.choiceModal = cm.gameObject;
+
+        // Note Modal
+        var nm = UIPanel("NoteModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 260f), new Color(0.95f, 0.90f, 0.78f, 0.98f));
+        dir.noteTitleText = UIText("NT", nm, "", 21f, Palette.ShadowDark); dir.noteTitleText.rectTransform.anchoredPosition = new Vector2(0f, 88f); dir.noteTitleText.rectTransform.sizeDelta = new Vector2(420f, 36f);
+        dir.noteBodyText = UIText("NB", nm, "", 16f, Palette.ShadowDark); dir.noteBodyText.rectTransform.anchoredPosition = new Vector2(0f, 8f); dir.noteBodyText.rectTransform.sizeDelta = new Vector2(420f, 110f);
+        dir.noteCloseBtn = UIBtn("Close", nm, "CLOSE [ESC]", Palette.ShadowDark, Palette.AccentGold, new Vector2(0f, -86f), new Vector2(200f, 40f), out _);
+        nm.gameObject.SetActive(false); dir.noteModal = nm.gameObject;
+
+        // Vault Keypad Modal
+        var vm = UIPanel("VaultModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360f, 420f), new Color(0.08f, 0.11f, 0.16f, 0.97f));
+        dir.vaultDisplayText = UIText("VD", vm, "____", 34f, Palette.PropTealLight); dir.vaultDisplayText.rectTransform.anchoredPosition = new Vector2(0f, 160f); dir.vaultDisplayText.rectTransform.sizeDelta = new Vector2(300f, 48f);
+        dir.vaultFeedbackText = UIText("VF", vm, "", 14f, Palette.AccentGold); dir.vaultFeedbackText.rectTransform.anchoredPosition = new Vector2(0f, 120f); dir.vaultFeedbackText.rectTransform.sizeDelta = new Vector2(300f, 28f);
+        dir.vaultDigitBtns = new Button[10];
+        for (int i = 0; i < 10; i++)
+        {
+            float bx = (i == 0) ? 0f : (((i - 1) % 3) - 1) * 78f;
+            float by = (i == 0) ? -105f : 60f - ((i - 1) / 3) * 55f;
+            dir.vaultDigitBtns[i] = UIBtn($"D_{i}", vm, i.ToString(), Palette.PanelDark, Color.white, new Vector2(bx, by), new Vector2(68f, 46f), out _);
+        }
+        dir.vaultClearBtn = UIBtn("VC", vm, "CLR", Palette.HazardRed, Color.white, new Vector2(-78f, -105f), new Vector2(68f, 46f), out _);
+        dir.vaultEnterBtn = UIBtn("VE", vm, "OK", Palette.PropTeal, Color.white, new Vector2(78f, -105f), new Vector2(68f, 46f), out _);
+        dir.vaultCloseBtn = UIBtn("VCl", vm, "CLOSE [ESC]", Palette.ShadowDark, Color.white, new Vector2(0f, -168f), new Vector2(180f, 36f), out _);
+        vm.gameObject.SetActive(false); dir.vaultModal = vm.gameObject;
+
+        // Sphinx Modal
+        var sm = UIPanel("SphinxModal", cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 300f), new Color(0.10f, 0.08f, 0.16f, 0.97f));
+        dir.sphinxDisplayText = UIText("SD", sm, "", 24f, Palette.AccentGold); dir.sphinxDisplayText.rectTransform.anchoredPosition = new Vector2(0f, 96f); dir.sphinxDisplayText.rectTransform.sizeDelta = new Vector2(420f, 40f);
+        dir.sphinxFeedbackText = UIText("SF", sm, "", 14f, Palette.PropTealLight); dir.sphinxFeedbackText.rectTransform.anchoredPosition = new Vector2(0f, 54f); dir.sphinxFeedbackText.rectTransform.sizeDelta = new Vector2(420f, 28f);
+        string[] rNames = { "SUN", "CAMEL", "SCARAB", "EYE" };
+        dir.sphinxRuneBtns = new Button[4];
+        for (int i = 0; i < 4; i++)
+            dir.sphinxRuneBtns[i] = UIBtn($"R_{rNames[i]}", sm, rNames[i], Palette.Hex("#6C3B8E"), Color.white, new Vector2(-156f + i * 104f, -8f), new Vector2(96f, 48f), out _);
+        dir.sphinxClearBtn = UIBtn("SC", sm, "RESET", Palette.HazardRed, Color.white, new Vector2(-80f, -88f), new Vector2(140f, 38f), out _);
+        dir.sphinxCloseBtn = UIBtn("SCl", sm, "CLOSE [ESC]", Palette.ShadowDark, Color.white, new Vector2(80f, -88f), new Vector2(140f, 38f), out _);
+        sm.gameObject.SetActive(false); dir.sphinxModal = sm.gameObject;
+
+        // End Panel
+        var ep = UIPanel("EndPanel", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.08f, 0.12f, 0.92f));
+        dir.endTitleText = UIText("ET", ep, "VICTORY!", 46f, Palette.AccentGold); dir.endTitleText.rectTransform.anchoredPosition = new Vector2(0f, 80f); dir.endTitleText.rectTransform.sizeDelta = new Vector2(900f, 70f);
+        dir.endSubText = UIText("ES", ep, "", 20f, Color.white); dir.endSubText.rectTransform.anchoredPosition = new Vector2(0f, 0f); dir.endSubText.rectTransform.sizeDelta = new Vector2(900f, 80f);
+        dir.restartButton = UIBtn("Restart", ep, "PLAY AGAIN [R]", Palette.PropTeal, Color.white, new Vector2(-115f, -90f), new Vector2(200f, 50f), out _);
+        dir.menuButton = UIBtn("Menu", ep, "MAIN MENU [M]", Palette.HazardOrange, Color.white, new Vector2(115f, -90f), new Vector2(200f, 50f), out _);
+        ep.gameObject.SetActive(false); dir.endPanel = ep.gameObject;
+
+        // Wire Phone Camera ([4])
+        var vf = UIPanel("CamViewfinder", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.14f));
+        var vfSub = UIText("Subj", vf, "", 20f, Palette.AccentGold); vfSub.rectTransform.anchoredPosition = new Vector2(0f, -210f); vfSub.rectTransform.sizeDelta = new Vector2(600f, 40f);
+        vf.gameObject.SetActive(false);
+        var fl = UIPanel("CamFlash", cGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0f));
+        fl.GetComponent<Image>().raycastTarget = false;
+        var pc = playerGo.AddComponent<CairoPhoneCamera>();
+        pc.playerCamera = cam;
+        pc.viewfinderOverlay = vf.gameObject;
+        pc.flashOverlay = fl.GetComponent<Image>();
+        pc.subjectText = vfSub;
+    }
+}

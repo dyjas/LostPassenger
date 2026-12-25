@@ -457,6 +457,7 @@ namespace LostPassenger.FP
         {
             MemoriesFound++;
             Dollars += bonus;
+            FriendsPatienceHUD.Instance?.AddPatience(+5f);
             ShowBanner($"CLUE {MemoriesFound}/{totalMemories}! +${bonus} USD", Palette.PropTealLight);
             ShowChat("PETER MEMORY", $"{name}: {line}", Palette.PropTealLight);
             RefreshHUD();
@@ -465,15 +466,16 @@ namespace LostPassenger.FP
         public void AddPhotoBonus(int bonus, string subject)
         {
             Dollars += bonus;
-            ShowBanner($"PHOTO: {subject}! +${bonus} USD", Palette.AccentGold);
-            ShowChat("TRIP ALBUM", $"saved iconic shot of {subject}! (+${bonus} USD)", Palette.AccentGold);
+            FriendsPatienceHUD.Instance?.AddPatience(+4f);
+            ShowBanner($"{subject}! +${bonus} USD", Palette.AccentGold);
+            ShowChat("TRIP FEED", $"{subject} (+${bonus} USD)", Palette.AccentGold);
             RefreshHUD();
         }
 
         public void Spend(int amount)
         {
             Dollars = Mathf.Max(0, Dollars - amount);
-            if (Dollars == 0) ShowBanner("0 USD! CHECK MINI-MART OR VAULT!", Palette.HazardRed);
+            if (Dollars == 0) ShowBanner("0 USD! CHECK MINI-MART, PAWN, OR VAULT!", Palette.HazardRed);
             RefreshHUD();
         }
 
@@ -482,6 +484,7 @@ namespace LostPassenger.FP
             if (!IsRunning || ended || IsModalOpen) return;
             AirportAudio.Instance?.PlayBonk();
             Spend(amount);
+            FriendsPatienceHUD.Instance?.AddPatience(-12f, "GOT SCAMMED");
             ShowBanner($"SCAMMED! -${amount} USD", Palette.HazardRed);
             ShowChat("STREET HUSTLER", line, Palette.HazardRed);
         }
@@ -583,6 +586,7 @@ namespace LostPassenger.FP
                     if (toR.magnitude < 3.6f && Vector3.Angle(player.transform.forward, toR.normalized) < 70f)
                     {
                         r.LaunchRagdoll(player.transform.forward * 10.5f + Vector3.up * 5.8f, 6.0f);
+                        FriendsPatienceHUD.Instance?.AddPatience(+7f, "SAVED BY SHOVE LOL");
                         ShowBanner("SHOVE! RAGDOLL!", Palette.AccentGold);
                         ShowChat("PETER", "STOP SCAMMING US BRO!! *shoves hustler*", Palette.AccentGold);
                         break;
@@ -610,6 +614,10 @@ namespace LostPassenger.FP
                         foreach (var sp in FindObjectsByType<GizaSphinxPuzzle>())
                             if (!sp.IsSolved && Vector3.Distance(pp, sp.transform.position) <= sp.interactRadius)
                             { near = "[E] SPHINX RUNE PEDESTAL"; break; }
+                    if (near == null && GrabbableLoot.CurrentlyHeld == null)
+                        foreach (var lt in FindObjectsByType<GrabbableLoot>())
+                            if (!lt.Delivered && Vector3.Distance(pp, lt.transform.position) <= lt.grabDistance)
+                            { near = $"[G] GRAB {lt.lootLabel} (${lt.sellValue})"; break; }
                 }
                 promptPill.SetActive(near != null);
                 if (near != null) promptPillText.text = near;
@@ -639,13 +647,21 @@ namespace LostPassenger.FP
             {
                 Vector3 pos = player.transform.position;
                 string zName = pos.y > 3.6f ? "STAR VIEW INN ROOFTOP"
-                    : (pos.z < -26f ? "STAR VIEW INN • ROOM 304"
-                    : (pos.z < -12f ? "STAR VIEW INN • LOBBY"
-                    : (pos.x < -17f && pos.z < 8f ? "GIZA MINI-MART"
-                    : (pos.z > 62f ? "PYRAMID PLATEAU"
-                    : (pos.x < -28f ? "CAMEL STABLES"
-                    : (pos.x > 28f ? "EXCHANGE & TAXI ALLEY" : "AL MANSOUREYA RD, GIZA"))))));
-                float pyrDist = Mathf.Max(0f, 92f - pos.z);
+                    : (pos.z < -42f ? "STAR VIEW INN • ROOM 304"
+                    : (pos.z < -18f ? "STAR VIEW INN • LOBBY"
+                    : (pos.z > 158f ? "GIZA PLATEAU • PYRAMIDS"
+                    : (pos.x < -88f ? "CAMEL STABLES & BEDOUIN CAMP"
+                    : (pos.x > 88f ? "GIZA GARAGE & TAXI DEPOT"
+                    : (pos.z >= 62f && pos.z <= 82f ? "MARKET CROSS RD"
+                    : (pos.z >= 136f && pos.z <= 156f ? "PLATEAU GATE RD"
+                    : (pos.z >= -16f && pos.z <= 4f ? "HOTEL BLVD"
+                    : (pos.x >= -86f && pos.x <= -66f ? "BAZAAR SOUQ LN"
+                    : (pos.x >= 66f && pos.x <= 86f ? "TAXI & EXCHANGE ST"
+                    : (pos.x >= -12f && pos.x <= 12f ? "AL MANSOUREYA RD"
+                    : (pos.x < 0f && pos.z < 62f ? "MINI-MART & SHISHA QTR"
+                    : (pos.x > 0f && pos.z < 62f ? "PERFUME & CIGAR QTR"
+                    : (pos.x < 0f ? "DINNER & SPICE BAZAAR" : "EXCHANGE & PAWN DISTRICT"))))))))))))));
+                float pyrDist = Mathf.Max(0f, 258f - pos.z);
                 zoneText.text = $"{zName}   •   PYRAMID: {pyrDist:0}m";
             }
             if (paranoiaTimer > 0f)
