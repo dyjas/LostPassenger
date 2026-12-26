@@ -45,12 +45,17 @@ namespace LostPassenger.FP
             var dir = CairoDirector.Instance;
             if (dir == null || !dir.IsRunning || dir.IsModalOpen) return;
 
+            float minX = Mathf.Min(pointA.x, pointB.x) - 14f;
+            float maxX = Mathf.Max(pointA.x, pointB.x) + 14f;
+            float minZ = Mathf.Min(pointA.z, pointB.z) - 14f;
+            float maxZ = Mathf.Max(pointA.z, pointB.z) + 14f;
+
             if (stunTimer > 0f)
             {
                 stunTimer -= Time.deltaTime;
                 Vector3 nextFlee = transform.position + fleeDir * (speed * 0.9f * Time.deltaTime);
-                nextFlee.x = Mathf.Clamp(nextFlee.x, -136f, 136f);
-                nextFlee.z = Mathf.Clamp(nextFlee.z, -22f, 228f);
+                nextFlee.x = Mathf.Clamp(nextFlee.x, minX, maxX);
+                nextFlee.z = Mathf.Clamp(nextFlee.z, minZ, maxZ);
                 transform.position = nextFlee;
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(fleeDir), Time.deltaTime * 10f);
                 return;
@@ -64,8 +69,8 @@ namespace LostPassenger.FP
                 if (toCoin.magnitude > 0.85f)
                 {
                     Vector3 nextCoin = transform.position + toCoin.normalized * (speed * 1.15f * Time.deltaTime);
-                    nextCoin.x = Mathf.Clamp(nextCoin.x, -136f, 136f);
-                    nextCoin.z = Mathf.Clamp(nextCoin.z, -22f, 228f);
+                    nextCoin.x = Mathf.Clamp(nextCoin.x, minX, maxX);
+                    nextCoin.z = Mathf.Clamp(nextCoin.z, minZ, maxZ);
                     transform.position = nextCoin;
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toCoin.normalized), Time.deltaTime * 10f);
                 }

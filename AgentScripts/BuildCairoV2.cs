@@ -1054,15 +1054,23 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cube, "WallS", dt, new Vector3(0f, 2.5f, -60f), new Vector3(122f, 5f, 2f), mStone, true);
         BuildSign("DtBanner", dt, new Vector3(0f, 9f, 56f), "★ DOWNTOWN CAIRO CENTER ★\nSHAWARMA • EXCHANGE • PLAZA", Palette.ShadowDark, mPalaceGold, new Vector3(22f, 2.8f, 0.4f), 0f);
 
-        // Return Green Cairo Bus back to Star View Inn!
+        // Return Green Cairo Bus back to Star View Inn + covered transit shelter!
         BuildInteractiveGreenBus(dt, "DowntownReturnBus", new Vector3(0f, 0.02f, -28f), 90f,
             "GIZA HOTEL (STAR VIEW INN)", "Back at Star View Inn on Hotel Blvd!",
             new Vector3(48f, 0.25f, -8.5f), 180f);
+        Prim(PrimitiveType.Cube, "BusShelterRoof", dt, new Vector3(0f, 3.2f, -35f), new Vector3(11f, 0.28f, 4.0f), mMetalPole, true);
+        Prim(PrimitiveType.Cube, "BusShelterBack", dt, new Vector3(0f, 1.6f, -36.8f), new Vector3(10.8f, 3.2f, 0.22f), mGlassClear);
+        Prim(PrimitiveType.Cube, "BusBench", dt, new Vector3(0f, 0.55f, -35.8f), new Vector3(6.0f, 0.16f, 0.85f), mWood, true);
+        BuildSign("BusStopSign", dt, new Vector3(0f, 4.1f, -35f), "CAPITAL BUS 122 STOP\n→ STAR VIEW INN • GIZA", Palette.ShadowDark, mGold, new Vector3(6.2f, 1.05f, 0.22f), 0f);
 
-        // Central Tahrir-style Nile Fountain + Obelisk
+        // Central Tahrir-style Nile Fountain + Obelisk + soft water mist + surrounding palms!
         Prim(PrimitiveType.Cylinder, "FountainRim", dt, new Vector3(0f, 0.45f, 6f), new Vector3(12f, 0.9f, 12f), mMarbleWhite, true);
         Prim(PrimitiveType.Cylinder, "FountainWater", dt, new Vector3(0f, 0.92f, 6f), new Vector3(10.6f, 0.08f, 10.6f), mIceBlue);
         Prim(PrimitiveType.Cube, "Obelisk", dt, new Vector3(0f, 6.5f, 6f), new Vector3(1.8f, 12f, 1.8f), mPalaceGold, true);
+        AddLamp(dt, new Vector3(0f, 12.8f, 6f), Palette.Hex("#FFE094"), 24f, 18f);
+        foreach (float px in new[] { -11f, 11f })
+            foreach (float pz in new[] { -4f, 16f })
+                SpawnAsset("Assets/Low Poly Arabian City Pack/Prefabs/Pieces/Trees/date_tree0.prefab", dt, dt.position + new Vector3(px, 0f, pz), px * 5f, 2.2f);
 
         // 6 tall Downtown Cairo apartment/office towers framing all sides!
         (Vector3 lp, float yaw, float bw, int fl, bool alt)[] dtTowers =
@@ -1080,16 +1088,50 @@ public static class BuildCairoV2
             tw.localPosition = twd.lp; tw.localRotation = Quaternion.Euler(0f, twd.yaw, 0f);
             float th = twd.fl * 3.2f;
             Prim(PrimitiveType.Cube, "Body", tw, new Vector3(0f, th * 0.5f, 0f), new Vector3(twd.bw, th, 14f), twd.alt ? mAptConcreteAlt : mAptConcrete, true);
+            Prim(PrimitiveType.Cube, "Parapet", tw, new Vector3(0f, th + 0.55f, 0f), new Vector3(twd.bw + 0.3f, 1.1f, 14.3f), mAptConcreteAlt);
             for (int f = 1; f < twd.fl; f++)
             {
                 float fy = f * 3.2f + 1.4f;
                 for (int c = -2; c <= 2; c++)
+                {
                     Prim(PrimitiveType.Cube, "Win", tw, new Vector3(c * 4.2f, fy, 7.06f), new Vector3(2.2f, 1.5f, 0.14f), mAptWindow);
+                    if (((f * 5 + c * 3) & 3) == 0)
+                        Prim(PrimitiveType.Cube, "AC", tw, new Vector3(c * 4.2f + 1.25f, fy - 0.42f, 7.36f), new Vector3(0.75f, 0.5f, 0.4f), mWhite);
+                }
             }
         }
 
-        // Downtown Walk-In Café & Shawarma Lounge
+        // Downtown Walk-In Café & Bistro (West plaza)
         BuildGroundFloorLuxuryBistro(dt, dt.position + new Vector3(-24f, 0f, 6f), -90f);
+
+        // ---- DOWNTOWN 3-STOP MINI-QUEST ("The $200 USD Panic" -> +$40 Bonus!) ----
+        // 1) Money Changer / Exchange Booth (East plaza)
+        var dtEx = BuildWalkInStore(dt, "DowntownExchangeBooth", dt.position + new Vector3(24f, 0f, -8f), 90f, 10f, 9f, mAwningTeal,
+            "DOWNTOWN EXCHANGE [E]\nUSD → VOUCHER + $10", "Suit", Palette.Hex("#1E5F6B"), addKeffiyeh: false);
+        var ds1 = dtEx.AddComponent<CairoDowntownStop>();
+        ds1.stopKind = DowntownStopKind.ExchangeBooth; ds1.promptLabel = "[E] EXCHANGE USD FOR VOUCHER"; ds1.interactRadius = 5.4f;
+
+        // 2) Duty Free Liquor & Cigar Shop (North-West plaza)
+        var dtDf = BuildWalkInStore(dt, "DowntownDutyFree", dt.position + new Vector3(-16f, 0f, 30f), 180f, 12f, 9f, mAwningPurple,
+            "CAIRO DUTY FREE [E]\n2 BOTTLES / PASSPORT • CIGS", "Casual_2", Palette.Hex("#6C3B8E"), addKeffiyeh: false);
+        BuildSchweppesBottle(dtDf.transform, "DfSch", new Vector3(-2.0f, 1.2f, 0.4f), 1.15f);
+        BuildSparklingCan(dtDf.transform, "DfCan", new Vector3(2.0f, 1.2f, 0.4f), 1.15f);
+        var ds2 = dtDf.AddComponent<CairoDowntownStop>();
+        ds2.stopKind = DowntownStopKind.DutyFree; ds2.promptLabel = "[E] CLAIM DUTY FREE HAUL"; ds2.interactRadius = 5.8f;
+
+        // 3) Street Shawarma & Fresh Juice Cart (North-East plaza)
+        var dtSh = BuildWalkInStore(dt, "DowntownShawarma", dt.position + new Vector3(16f, 0f, 30f), 180f, 11f, 9f, mAwningOrange,
+            "DOWNTOWN SHAWARMA [E]\nFRESH PITA • JUICE • $4", "Beach", Palette.Hex("#C96F24"), addKeffiyeh: true);
+        var ds3 = dtSh.AddComponent<CairoDowntownStop>();
+        ds3.stopKind = DowntownStopKind.ShawarmaCart; ds3.promptLabel = "[E] EAT DOWNTOWN SHAWARMA"; ds3.interactRadius = 5.6f;
+
+        // Downtown Pawn Drop-Off Stall + 1 Bonus Duty Free Loot Bag ($20!)
+        var dtPawn = Prim(PrimitiveType.Cylinder, "DowntownPawnPad", dt, new Vector3(22f, 0.08f, 18f), new Vector3(4.6f, 0.04f, 4.6f), mTeal);
+        dtPawn.AddComponent<CairoPawnDropOff>().acceptRadius = 3.8f;
+        BuildSign("DtPawnSign", dt, new Vector3(22f, 2.2f, 18f), "DOWNTOWN PAWN [G]\nDROP LOOT FOR USD!", Palette.ShadowDark, mTeal, new Vector3(3.8f, 0.85f, 0.16f), 0f);
+        var dfLoot = Prim(PrimitiveType.Cube, "DUTY FREE BAG", dt, new Vector3(-16f, 0.50f, 22f), new Vector3(0.75f, 0.6f, 0.5f), mPurple, true);
+        var dfGL = dfLoot.AddComponent<GrabbableLoot>();
+        dfGL.lootLabel = "DUTY FREE BAG"; dfGL.sellValue = 20;
 
         // Downtown Treasure Chest ($35 + 2 Schweppes + 2 Lay's!)
         var ch = new GameObject("Chest_DowntownCairo").transform; ch.SetParent(dt, false); ch.localPosition = new Vector3(24f, 0.04f, 6f);
@@ -1100,7 +1142,21 @@ public static class BuildCairoV2
         gc.lidPivot = lid; gc.chestLabel = "DOWNTOWN STASH"; gc.bonusDollars = 35; gc.bonusSchweppes = 2; gc.bonusLays = 2;
         BuildSign("Tag_DtChest", ch, new Vector3(0f, 2.0f, 0f), "DOWNTOWN CHEST [E]\n+$35 USD!", Palette.ShadowDark, mGold, new Vector3(3.2f, 0.82f, 0.16f), 0f);
 
-        // Streetlamps & palms around the fountain
+        // 2 Downtown Street Hustlers (shovable ragdolls!)
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 pa = dt.position + (i == 0 ? new Vector3(-12f, 0.06f, 18f) : new Vector3(12f, 0.06f, -4f));
+            Vector3 pb = dt.position + (i == 0 ? new Vector3(12f, 0.06f, 18f) : new Vector3(-12f, 0.06f, -4f));
+            var hg = new GameObject($"DtHustler_{i + 1}"); hg.transform.SetParent(dt, false); hg.transform.position = pa;
+            var hTints = new Dictionary<string, Color> { { "Skin", Palette.Hex("#B3794D") }, { "LightBrown", Palette.Hex("#C93A2B") }, { "Red_Dark", Palette.Hex("#B83227") } };
+            var hRig = CharacterRigBuilder.SpawnRig(i == 0 ? "Casual_2" : "Beach", hg.transform, 1.0f, hTints, defaultState: "Walk", runThreshold: 5.5f);
+            if (hRig != null) CharacterRigBuilder.AttachEgyptianKeffiyeh(hRig, mWhite, mBlack);
+            var ai = hg.AddComponent<CairoHustlerAI>();
+            ai.pointA = pa; ai.pointB = pb; ai.speed = 3.8f; ai.scamDollars = 4; ai.scamLine = "welcome to Downtown bro! city tax $4!";
+            hg.AddComponent<RagdollTrigger>();
+        }
+
+        // Streetlamps & locals around the fountain
         foreach (float lx in new[] { -14f, 14f })
             foreach (float lz in new[] { -10f, 22f })
                 BuildLampPost(dt, new Vector3(lx, 0f, lz));

@@ -704,6 +704,10 @@ namespace LostPassenger.FP
                         foreach (var gv in FindObjectsByType<GizaVehicle>())
                             if (!gv.IsRidden && Vector3.Distance(pp, gv.transform.position) <= gv.interactRadius)
                             { near = gv.vehicleKind == GizaVehicleKind.Camel ? "[E] RIDE CAMEL" : "[E] DRIVE CAIRO TAXI"; break; }
+                    if (near == null)
+                        foreach (var ds in FindObjectsByType<CairoDowntownStop>())
+                            if (!ds.Completed && Vector3.Distance(pp, ds.transform.position) <= ds.interactRadius)
+                            { near = ds.promptLabel; break; }
                     if (near == null && ActiveVehicle == null)
                         foreach (var bs in FindObjectsByType<CairoBusStop>())
                             if (Vector3.Distance(pp, bs.transform.position) <= bs.interactRadius)
