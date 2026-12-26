@@ -32,7 +32,7 @@ namespace LostPassenger.FP
             if (IsSolved) return;
             var dir = CairoDirector.Instance;
             if (dir == null || !dir.IsRunning || dir.IsModalOpen || dir.player == null) return;
-            if (Vector3.Distance(dir.player.transform.position, transform.position) <= interactRadius && eKey.WasPressedThisFrame())
+            if (Vector3.Distance(dir.player.transform.position, transform.position) <= interactRadius && eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
             {
                 AirportAudio.Instance?.PlayFlashlight();
                 dir.OpenSphinxModal(this);

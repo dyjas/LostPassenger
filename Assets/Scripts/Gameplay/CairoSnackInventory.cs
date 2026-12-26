@@ -265,7 +265,7 @@ namespace LostPassenger.FP
                 }
             }
 
-            if (useKey.WasPressedThisFrame() && Cursor.lockState == CursorLockMode.Locked && SelectedSlot >= 1 && GetCount(SelectedSlot) > 0)
+            if (GrabbableLoot.CurrentlyHeld == null && useKey.WasPressedThisFrame() && Cursor.lockState == CursorLockMode.Locked && SelectedSlot >= 1 && GetCount(SelectedSlot) > 0)
             {
                 animatingSlot = SelectedSlot;
                 useAnim = 0.28f;

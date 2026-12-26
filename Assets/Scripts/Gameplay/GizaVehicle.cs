@@ -132,7 +132,7 @@ namespace LostPassenger.FP
             {
                 if (dir.ActiveVehicle == null && cd <= 0f &&
                     Vector3.Distance(dir.player.transform.position, transform.position) <= interactRadius &&
-                    eKey.WasPressedThisFrame())
+                    eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
                 {
                     SetRidden(true);
                 }

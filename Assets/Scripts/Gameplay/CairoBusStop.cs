@@ -37,7 +37,7 @@ namespace LostPassenger.FP
             if (dir.ActiveVehicle != null) return;
 
             if (Vector3.Distance(dir.player.transform.position, transform.position) <= interactRadius &&
-                eKey.WasPressedThisFrame())
+                eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
             {
                 cooldown = 1.2f;
                 BoardBus(dir);

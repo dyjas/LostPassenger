@@ -51,7 +51,7 @@ namespace LostPassenger.FP
             if (dir == null || !dir.IsRunning || dir.IsModalOpen || dir.player == null) return;
 
             float d = Vector3.Distance(dir.player.transform.position, transform.position);
-            if (d <= interactRadius && interactKey.WasPressedThisFrame())
+            if (d <= interactRadius && interactKey.WasPressedThisFrame() && dir.TryConsumeInteract())
             {
                 dir.OpenStopChoice(this);
             }

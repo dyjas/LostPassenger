@@ -13,6 +13,9 @@ namespace LostPassenger.FP
         public GameObject beaconPillar;
         public TextMeshProUGUI compassText;
 
+        private Transform cachedTarget;
+        private string cachedLabel = "";
+        private float cacheTimer;
         private float pulse;
 
         private Transform FindCurrentTarget(CairoDirector dir, out string label)
@@ -83,7 +86,14 @@ namespace LostPassenger.FP
                 return;
             }
 
-            var target = FindCurrentTarget(dir, out string lbl);
+            cacheTimer -= Time.deltaTime;
+            if (cacheTimer <= 0f || cachedTarget == null)
+            {
+                cacheTimer = 0.25f;
+                cachedTarget = FindCurrentTarget(dir, out cachedLabel);
+            }
+            var target = cachedTarget;
+            string lbl = cachedLabel;
             if (target == null)
             {
                 if (beaconPillar != null) beaconPillar.SetActive(false);

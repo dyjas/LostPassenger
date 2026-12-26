@@ -192,6 +192,12 @@ namespace LostPassenger.FP
                    $"Offer 2 Zilla + Medallion!   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
         }
 
+        public void ForceClose()
+        {
+            IsOpen = false;
+            if (journalModal != null) journalModal.SetActive(false);
+        }
+
         public void SetOpen(bool open)
         {
             var dir = CairoDirector.Instance;

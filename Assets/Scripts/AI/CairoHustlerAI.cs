@@ -43,12 +43,15 @@ namespace LostPassenger.FP
         {
             if (cooldown > 0f) cooldown -= Time.deltaTime;
             var dir = CairoDirector.Instance;
-            if (dir == null || !dir.IsRunning) return;
+            if (dir == null || !dir.IsRunning || dir.IsModalOpen) return;
 
             if (stunTimer > 0f)
             {
                 stunTimer -= Time.deltaTime;
-                transform.position += fleeDir * (speed * 0.9f * Time.deltaTime);
+                Vector3 nextFlee = transform.position + fleeDir * (speed * 0.9f * Time.deltaTime);
+                nextFlee.x = Mathf.Clamp(nextFlee.x, -136f, 136f);
+                nextFlee.z = Mathf.Clamp(nextFlee.z, -22f, 228f);
+                transform.position = nextFlee;
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(fleeDir), Time.deltaTime * 10f);
                 return;
             }
@@ -60,7 +63,10 @@ namespace LostPassenger.FP
                 toCoin.y = 0f;
                 if (toCoin.magnitude > 0.85f)
                 {
-                    transform.position += toCoin.normalized * (speed * 1.15f * Time.deltaTime);
+                    Vector3 nextCoin = transform.position + toCoin.normalized * (speed * 1.15f * Time.deltaTime);
+                    nextCoin.x = Mathf.Clamp(nextCoin.x, -136f, 136f);
+                    nextCoin.z = Mathf.Clamp(nextCoin.z, -22f, 228f);
+                    transform.position = nextCoin;
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toCoin.normalized), Time.deltaTime * 10f);
                 }
                 else

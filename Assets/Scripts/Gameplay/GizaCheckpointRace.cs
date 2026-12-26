@@ -82,7 +82,7 @@ namespace LostPassenger.FP
 
             if (!IsRacing)
             {
-                if (!dir.IsModalOpen && Vector3.Distance(dir.player.transform.position, transform.position) <= triggerRadius && eKey.WasPressedThisFrame())
+                if (!dir.IsModalOpen && Vector3.Distance(dir.player.transform.position, transform.position) <= triggerRadius && eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
                     StartRace();
                 return;
             }

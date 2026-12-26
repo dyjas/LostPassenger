@@ -110,6 +110,7 @@ namespace LostPassenger.FP
         private float hudRefreshTimer;
         private float baseFov = 70f;
         private bool ended;
+        private int lastInteractFrame = -1;
         private System.Action pendingChoiceA;
         private System.Action pendingChoiceB;
         private InputAction restartKey;
@@ -210,6 +211,13 @@ namespace LostPassenger.FP
             IsModalOpen = open;
         }
 
+        public bool TryConsumeInteract()
+        {
+            if (lastInteractFrame == Time.frameCount) return false;
+            lastInteractFrame = Time.frameCount;
+            return true;
+        }
+
         public void CloseAllModals()
         {
             IsModalOpen = false;
@@ -217,8 +225,8 @@ namespace LostPassenger.FP
             if (noteModal != null) noteModal.SetActive(false);
             if (vaultModal != null) vaultModal.SetActive(false);
             if (sphinxModal != null) sphinxModal.SetActive(false);
-            if (CairoJournal.Instance != null && CairoJournal.Instance.journalModal != null)
-                CairoJournal.Instance.journalModal.SetActive(false);
+            if (CairoJournal.Instance != null)
+                CairoJournal.Instance.ForceClose();
             if (CairoHaggleMinigame.Instance != null && CairoHaggleMinigame.Instance.IsPlaying)
                 CairoHaggleMinigame.Instance.Close();
             if (CairoCasino.Instance != null && CairoCasino.Instance.IsOpen)
@@ -680,6 +688,22 @@ namespace LostPassenger.FP
                         if (readyBag != null && Vector3.Distance(pp, HotelBagDrop.Instance.transform.position) <= HotelBagDrop.Instance.acceptRadius + 2.5f)
                             near = $"[E] OPEN {readyBag.lootLabel} FOR LOOT!";
                     }
+                    if (near == null)
+                        foreach (var st in FindObjectsByType<CairoStoryStop>())
+                            if (!st.Completed && Vector3.Distance(pp, st.transform.position) <= st.interactRadius)
+                            { near = st.promptLabel; break; }
+                    if (near == null)
+                        foreach (var sh in FindObjectsByType<CairoStoreShelf>())
+                            if (Vector3.Distance(pp, sh.transform.position) <= sh.interactRadius)
+                            { near = sh.snackKind == CairoSnackKind.Schweppes ? $"[E] BUY SCHWEPPES (${sh.priceDollars})" : $"[E] BUY LAY'S (${sh.priceDollars})"; break; }
+                    if (near == null)
+                        foreach (var hk in FindObjectsByType<HookahLounge>())
+                            if (Vector3.Distance(pp, hk.transform.position) <= hk.interactRadius)
+                            { near = "[E] SMOKE APPLE SHISHA"; break; }
+                    if (near == null && ActiveVehicle == null)
+                        foreach (var gv in FindObjectsByType<GizaVehicle>())
+                            if (!gv.IsRidden && Vector3.Distance(pp, gv.transform.position) <= gv.interactRadius)
+                            { near = gv.vehicleKind == GizaVehicleKind.Camel ? "[E] RIDE CAMEL" : "[E] DRIVE CAIRO TAXI"; break; }
                     if (near == null && ActiveVehicle == null)
                         foreach (var bs in FindObjectsByType<CairoBusStop>())
                             if (Vector3.Distance(pp, bs.transform.position) <= bs.interactRadius)

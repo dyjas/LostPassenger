@@ -41,7 +41,7 @@ namespace LostPassenger.FP
             if (dir.player == null || cooldown > 0f) return;
 
             if (Vector3.Distance(dir.player.transform.position, transform.position) <= interactRadius &&
-                eKey.WasPressedThisFrame())
+                eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
             {
                 cooldown = 0.5f;
                 casino.Open(gameKind);

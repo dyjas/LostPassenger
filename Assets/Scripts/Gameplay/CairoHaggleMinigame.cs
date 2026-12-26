@@ -115,7 +115,7 @@ namespace LostPassenger.FP
             {
                 if (!dir.IsModalOpen && cooldown <= 0f && dir.player != null &&
                     Vector3.Distance(dir.player.transform.position, transform.position) <= interactRadius &&
-                    eKey.WasPressedThisFrame())
+                    eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
                 {
                     Open();
                 }

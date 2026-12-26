@@ -51,7 +51,7 @@ namespace LostPassenger.FP
             if (ready == null) return;
 
             float pd = Vector3.Distance(dir.player.transform.position, transform.position);
-            if (pd <= acceptRadius + 2.5f && eKey.WasPressedThisFrame())
+            if (pd <= acceptRadius + 2.5f && eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
             {
                 OpenBag(ready, dir);
             }

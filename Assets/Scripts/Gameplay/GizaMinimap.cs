@@ -66,6 +66,12 @@ namespace LostPassenger.FP
                 dynamicPins.Add((c.transform, new Color32(60, 225, 225, 255), 4));
             foreach (var sp in FindObjectsByType<GizaSphinxPuzzle>())
                 dynamicPins.Add((sp.transform, new Color32(195, 120, 255, 255), 4));
+            foreach (var bs in FindObjectsByType<CairoBusStop>())
+                dynamicPins.Add((bs.transform, new Color32(48, 210, 82, 255), 5));
+            foreach (var ch in FindObjectsByType<GizaChest>())
+                dynamicPins.Add((ch.transform, new Color32(255, 198, 52, 255), 3));
+            if (HotelBagDrop.Instance != null)
+                dynamicPins.Add((HotelBagDrop.Instance.transform, new Color32(255, 224, 96, 255), 4));
         }
 
         private int WxToPx(float x) => Mathf.Clamp(Mathf.RoundToInt((x - minX) / (maxX - minX) * (TexSize - 1)), 0, TexSize - 1);
@@ -100,8 +106,11 @@ namespace LostPassenger.FP
             FillRectWorld(basePixels, -130f, 62f, 130f, 82f, road);       // Market Cross Rd
             FillRectWorld(basePixels, -130f, 136f, 130f, 156f, road);     // Plateau Gate Rd
 
-            // City Blocks / Districts
-            FillRectWorld(basePixels, -22f, -66f, 22f, -20f, new Color32(232, 222, 198, 255)); // Star View Inn
+            // City Blocks / Districts (updated to match expanded Hotel, Casino & ground-floor restaurants!)
+            FillRectWorld(basePixels, -24f, -70f, 24f, -26f, new Color32(236, 228, 206, 255)); // Star View Inn Suite 304 + Lobby
+            FillRectWorld(basePixels, -53f, -47f, -31f, -33f, new Color32(232, 134, 48, 255)); // Baladi Meze Restaurant
+            FillRectWorld(basePixels, 36f, -47f, 60f, -29f, new Color32(182, 42, 92, 255));    // Nile Gold Casino
+            FillRectWorld(basePixels, 67f, -47f, 89f, -33f, new Color32(34, 162, 152, 255));   // Luxury Bistro
             FillRectWorld(basePixels, -62f, 8f, -16f, 58f, new Color32(138, 108, 72, 255));    // SW Mini-Mart Quarter
             FillRectWorld(basePixels, 16f, 8f, 62f, 58f, new Color32(138, 108, 72, 255));      // SE Perfume/Cig Quarter
             FillRectWorld(basePixels, -62f, 86f, -16f, 132f, new Color32(138, 108, 72, 255));  // NW Dinner/Spice Quarter
@@ -150,7 +159,11 @@ namespace LostPassenger.FP
                 expanded = !expanded;
                 container.sizeDelta = expanded ? new Vector2(430f, 430f) : new Vector2(196f, 196f);
                 container.anchoredPosition = expanded ? new Vector2(-24f, -72f) : new Vector2(-18f, -66f);
-                if (hintText != null) hintText.text = expanded ? "[TAB] SHRINK MAP" : "[TAB] BIG MAP";
+            }
+            if (hintText != null && player != null)
+            {
+                bool inDt = player.position.x > 195f;
+                hintText.text = inDt ? "DOWNTOWN CAIRO (BUS)" : (expanded ? "[TAB] SHRINK MAP" : "[TAB] BIG MAP");
             }
 
             refreshTimer -= Time.deltaTime;

@@ -35,7 +35,7 @@ namespace LostPassenger.FP
             if (dir == null || !dir.IsRunning || dir.IsModalOpen || dir.player == null) return;
 
             float d = Vector3.Distance(dir.player.transform.position, transform.position);
-            if (d <= interactRadius && cd <= 0f && eKey.WasPressedThisFrame())
+            if (d <= interactRadius && cd <= 0f && eKey.WasPressedThisFrame() && dir.TryConsumeInteract())
             {
                 cd = 0.6f;
                 var inv = dir.player.GetComponent<CairoSnackInventory>();
