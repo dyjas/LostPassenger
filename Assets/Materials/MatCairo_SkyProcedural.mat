@@ -26,13 +26,13 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _AtmosphereThickness: 1.139425
-    - _Exposure: 1.0241781
+    - _AtmosphereThickness: 0.82
+    - _Exposure: 1.08
     - _SunDisk: 2
     - _SunSize: 0.036
     - _SunSizeConvergence: 6
     m_Colors:
     - _GroundColor: {r: 0.76, g: 0.61, b: 0.43, a: 1}
-    - _SkyTint: {r: 0.5178461, g: 0.576583, b: 0.760826, a: 1}
+    - _SkyTint: {r: 0.4, g: 0.62, b: 0.95, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

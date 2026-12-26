@@ -90,6 +90,7 @@ namespace LostPassenger.FP
         public void BoardBus(CairoDirector dir)
         {
             if (dir == null || dir.player == null) return;
+            bool paid = dir.TrySpend(2);
             var cc = dir.player.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
             dir.player.transform.position = destinationPos;
@@ -97,8 +98,8 @@ namespace LostPassenger.FP
             if (cc != null) cc.enabled = true;
 
             AirportAudio.Instance?.PlayCanClink();
-            dir.ShowBanner($"CAPITAL BUS 122 → {routeLabel}!", Palette.AccentGold);
-            dir.ShowChat("BUS DRIVER", arrivalLine, Palette.PropTealLight);
+            dir.ShowBanner(paid ? $"CAPITAL BUS 122 (-$2) → {routeLabel}!" : $"CAPITAL BUS 122 (FREE!) → {routeLabel}!", Palette.AccentGold);
+            dir.ShowChat("BUS DRIVER", paid ? arrivalLine : "no $2 fare? hop in the back this once my friend! " + arrivalLine, Palette.PropTealLight);
         }
 
         private IEnumerator BusRideRoutine(CairoDirector dir)

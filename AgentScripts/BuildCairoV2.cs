@@ -490,7 +490,7 @@ public static class BuildCairoV2
         // Glowing Gold HOTEL LUGGAGE DROP ZONE (bring Peter's Suitcase & Casper's Bag here -> [E] Open!)
         var bagPad = Prim(PrimitiveType.Cylinder, "HotelBagDropPad", h, new Vector3(0f, 0.12f, 0.6f), new Vector3(4.8f, 0.04f, 4.8f), mPalaceGold);
         bagPad.AddComponent<HotelBagDrop>().acceptRadius = 4.2f;
-        BuildSign("BagDropSign", h, new Vector3(0f, 3.65f, 0.6f), "LUGGAGE DROP ZONE\nBRING BAGS [G] → [E] OPEN!", Palette.ShadowDark, mGold, new Vector3(4.6f, 0.90f, 0.16f), 0f);
+        BuildSign("BagDropSign", h, new Vector3(0f, 3.85f, 0.6f), "SUITE 304 LUGGAGE PAD", Palette.ShadowDark, mGold, new Vector3(3.4f, 0.62f, 0.14f), 0f);
 
         // ---- INTERIOR WALLS w/ wide doors to Bedroom (West), Bathroom (South), Kitchen (East) ----
         // West Bedroom divider (local x = -8, doorway z = -5..0)
@@ -668,7 +668,7 @@ public static class BuildCairoV2
             Prim(PrimitiveType.Cylinder, "LeverArm", m, new Vector3(0.68f, 1.25f, 0.05f), new Vector3(0.06f, 0.45f, 0.06f), mSparkCanSilver).transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
             Prim(PrimitiveType.Sphere, "LeverKnob", m, new Vector3(0.68f, 1.66f, 0.22f), Vector3.one * 0.16f, mNeonPink);
         }
-        BuildSign("SlotsTag", slotsStation, new Vector3(0f, 3.0f, 0f), "PHARAOH SLOTS [E]\nJACKPOT 10x!", Palette.ShadowDark, mGold, new Vector3(3.6f, 0.88f, 0.18f), 180f);
+        BuildSign("SlotsTag", slotsStation, new Vector3(0f, 3.0f, 0f), "PHARAOH SLOTS", Palette.ShadowDark, mGold, new Vector3(2.8f, 0.56f, 0.14f), 180f);
         var stSlots = slotsStation.gameObject.AddComponent<CairoCasinoStation>();
         stSlots.gameKind = CasinoGameKind.Slots; stSlots.stationLabel = "PHARAOH SLOTS"; stSlots.interactRadius = 3.8f;
 
@@ -685,7 +685,7 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cylinder, "ChipR", roul, new Vector3(-0.6f, 1.04f, -0.8f), new Vector3(0.20f, 0.08f, 0.20f), mRed);
         Prim(PrimitiveType.Cylinder, "ChipG", roul, new Vector3(0.2f, 1.04f, -1.1f), new Vector3(0.20f, 0.06f, 0.20f), mGold);
         Prim(PrimitiveType.Cylinder, "ChipB", roul, new Vector3(0.6f, 1.04f, -0.4f), new Vector3(0.20f, 0.10f, 0.20f), mBlue);
-        BuildSign("RouletteTag", roul, new Vector3(0f, 2.75f, 0f), "CAIRO ROULETTE [E]\n2x • 0 = 14x", Color.white, mAwningRed, new Vector3(4.2f, 0.90f, 0.18f), 0f);
+        BuildSign("RouletteTag", roul, new Vector3(0f, 2.75f, 0f), "CAIRO ROULETTE", Color.white, mAwningRed, new Vector3(3.0f, 0.56f, 0.14f), 0f);
         var stRoul = roul.gameObject.AddComponent<CairoCasinoStation>();
         stRoul.gameKind = CasinoGameKind.Roulette; stRoul.stationLabel = "CAIRO ROULETTE"; stRoul.interactRadius = 4.2f;
 
@@ -699,7 +699,7 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cube, "DealerCard", bj, new Vector3(-0.15f, 1.00f, 0.35f), new Vector3(0.22f, 0.02f, 0.30f), mRed);
         Prim(PrimitiveType.Cylinder, "Chips", bj, new Vector3(0.95f, 1.05f, -0.25f), new Vector3(0.22f, 0.09f, 0.22f), mGold);
         SpawnEgyptianNPC(bj, "BlackjackDealer", new Vector3(0f, 0f, 1.85f), 180f, "Suit", Palette.Hex("#1A2233"), keffiyeh: false, wave: true);
-        BuildSign("BjTag", bj, new Vector3(0f, 2.95f, 0f), "BLACKJACK 21 [E]\nBEAT DEALER • 2.5x!", Palette.ShadowDark, mAwningGold, new Vector3(3.8f, 0.90f, 0.18f), 0f);
+        BuildSign("BjTag", bj, new Vector3(0f, 2.95f, 0f), "BLACKJACK 21", Palette.ShadowDark, mAwningGold, new Vector3(2.8f, 0.56f, 0.14f), 0f);
         var stBj = bj.gameObject.AddComponent<CairoCasinoStation>();
         stBj.gameKind = CasinoGameKind.Blackjack; stBj.stationLabel = "BLACKJACK 21"; stBj.interactRadius = 4.2f;
 
@@ -1765,9 +1765,12 @@ public static class BuildCairoV2
         peter.position = new Vector3(3.4f, 0.04f, -18f); peter.rotation = Quaternion.Euler(0f, 180f, 0f);
         CharacterRigBuilder.BuildCairoChaosPeter(peter, PeterSkinVariant.PyramidDrip, allowHotkeyCycle: true,
             out _, out _, out _, out _, out _);
+        peter.gameObject.AddComponent<CairoCrewNPC>().member = CrewMemberKind.Peter;
 
-        CharacterRigBuilder.BuildCasperNPC(w, "Crew_Casper", new Vector3(0.0f, 0.04f, -18f), 180f);
-        CharacterRigBuilder.BuildMateuszNPC(w, "Crew_Mateusz", new Vector3(-3.4f, 0.04f, -18f), 180f);
+        var casperGo = CharacterRigBuilder.BuildCasperNPC(w, "Crew_Casper", new Vector3(0.0f, 0.04f, -18f), 180f);
+        if (casperGo != null) casperGo.AddComponent<CairoCrewNPC>().member = CrewMemberKind.Casper;
+        var matGo = CharacterRigBuilder.BuildMateuszNPC(w, "Crew_Mateusz", new Vector3(-3.4f, 0.04f, -18f), 180f);
+        if (matGo != null) matGo.AddComponent<CairoCrewNPC>().member = CrewMemberKind.Mateusz;
 
         // Keffiyeh Seller Boss waiting dramatically on the Giza Plateau in front of the Great Pyramid!
         var boss = new GameObject("KeffiyehSellerBoss").transform; boss.SetParent(w, false);

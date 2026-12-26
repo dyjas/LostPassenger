@@ -101,6 +101,7 @@ namespace LostPassenger.FP
             if (endPanel != null) endPanel.SetActive(false);
             if (alertBanner != null) alertBanner.SetActive(false);
             if (player != null) { player.ControlsActive = true; player.SetCursorLocked(true); player.RefillStamina(); }
+            LevelIntroCard.Show("DAY 1  •  FRANKFURT LAYOVER (LAST CALL)", "Kraków flight delayed! Grab 3 bags & drag Peter to Gate B42 before takeoff.", 2.6f);
             ShowChat("YOU", "krakow flight delayed!! SPRINT & JUMP the holes, grab 3 bags & drag Peter to Gate B42!", Palette.PropTealLight);
         }
 

@@ -202,7 +202,8 @@ namespace LostPassenger.FP
             if (hudPanel != null) hudPanel.SetActive(true);
             if (endPanel != null) endPanel.SetActive(false);
             if (player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
-            ShowChat("CASPER", "Peter LOST his passport! Crack the Exchange Vault (EGP), solve the Sphinx Runes & finish all 4 stops!", Palette.AccentGold);
+            LevelIntroCard.Show("DAY 2  •  CAIRO, EGYPT", "Peter finally landed with everyone's bags — broke, no eSIM, only USD.\nReturn the bags to Room 304, earn EGP & recover the passport!", 2.8f);
+            ShowChat("CASPER", "Peter LOST his passport! Return our bags to Room 304, crack the Vault & hit the bazaar!", Palette.AccentGold);
             RefreshHUD();
         }
 
@@ -398,10 +399,13 @@ namespace LostPassenger.FP
                     break;
 
                 case CairoStopKind.Restaurant:
+                    bool brokeAtDinner = Dollars <= 5;
                     SetChoiceUI("LUXURY-LOOKING RESTAURANT",
-                        "Everyone ordered steaks & cocktails.\nMenu says: still water & pita are FREE!",
+                        brokeAtDinner
+                            ? "You only have $" + Dollars + " left! Everyone else ordered steaks & cocktails.\nThank god still water & pita are FREE..."
+                            : "Everyone ordered steaks & cocktails.\nMenu says: still water & pita are FREE!",
                         "SPARKLING WATER (-$12, +2 H2O)", () => { Spend(12); player?.GetComponent<CairoSnackInventory>()?.AddSparklingWater(2); MarkStop(stop, "Dinner"); ShowChat("CASPER", "\"don't be ridiculous I'll buy you water\" — bro picked SPARKLING [5]!!", Palette.HazardRed); },
-                        "FREE PITA + STILL WATER (+1 H2O)", () => { player?.GetComponent<CairoSnackInventory>()?.AddSparklingWater(1); ScamsDodged++; MarkStop(stop, "Dinner"); ShowChat("WAITER", "smart tourist. free pita + water [5] for you!", Palette.PropTealLight); });
+                        "FREE PITA + STILL WATER (+1 H2O)", () => { player?.GetComponent<CairoSnackInventory>()?.AddSparklingWater(1); ScamsDodged++; MarkStop(stop, "Dinner"); ShowChat("WAITER", brokeAtDinner ? "poor friend! free pita & still water [5] for you." : "smart tourist. free pita + water [5] for you!", Palette.PropTealLight); });
                     break;
 
                 case CairoStopKind.IceCreamParanoia:
@@ -708,6 +712,10 @@ namespace LostPassenger.FP
                         foreach (var ds in FindObjectsByType<CairoDowntownStop>())
                             if (!ds.Completed && Vector3.Distance(pp, ds.transform.position) <= ds.interactRadius)
                             { near = ds.promptLabel; break; }
+                    if (near == null && ActiveVehicle == null)
+                        foreach (var cn in FindObjectsByType<CairoCrewNPC>())
+                            if (Vector3.Distance(pp, cn.transform.position) <= cn.interactRadius)
+                            { near = $"[E] TALK TO {cn.GetDisplayName()}"; break; }
                     if (near == null && ActiveVehicle == null)
                         foreach (var bs in FindObjectsByType<CairoBusStop>())
                             if (Vector3.Distance(pp, bs.transform.position) <= bs.interactRadius)

@@ -195,6 +195,7 @@ namespace LostPassenger.FP
             if (hudPanel != null) hudPanel.SetActive(true);
             if (endPanel != null) endPanel.SetActive(false);
             if (player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
+            LevelIntroCard.Show("3:00 AM  •  FRANKFURT AIRPORT", "Peter missed the gate — everyone else is on the way to Cairo.\nSurvive the night, find the bags & sneak into the cargo hold!", 2.8f);
             ShowChat("CAIRO BOYS GC", "it's dead quiet at 3am... read notes, crack the café safe, restore power & escape!", Palette.PropTealLight);
             RefreshChecklist();
         }
