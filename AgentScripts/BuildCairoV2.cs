@@ -514,7 +514,10 @@ public static class BuildCairoV2
             Prim(PrimitiveType.Cube, $"Pillow_{bz}", h, new Vector3(-19.0f, 0.96f, bz), new Vector3(0.9f, 0.22f, 2.2f), mWhite);
         }
         Prim(PrimitiveType.Cube, "Nightstand", h, new Vector3(-16.0f, 0.45f, -16.8f), new Vector3(1.6f, 0.85f, 1.4f), mWood, true);
+        Prim(PrimitiveType.Cylinder, "BedLampBase", h, new Vector3(-15.5f, 0.96f, -16.8f), new Vector3(0.24f, 0.14f, 0.24f), mPalaceGold);
+        Prim(PrimitiveType.Cylinder, "BedLampShade", h, new Vector3(-15.5f, 1.24f, -16.8f), new Vector3(0.42f, 0.22f, 0.42f), mBrassLamp);
         Prim(PrimitiveType.Cube, "Wardrobe", h, new Vector3(-13.5f, 1.55f, -20.8f), new Vector3(4.6f, 3.0f, 1.3f), mMahogany, true);
+        Prim(PrimitiveType.Cube, "WardTrim", h, new Vector3(-13.5f, 1.55f, -20.12f), new Vector3(0.08f, 2.7f, 0.06f), mPalaceGold);
         AddLamp(h, new Vector3(-16f, 6.2f, -9f), Palette.Hex("#FFEAC2"), 22f, 18f);
         BuildSign("BedLbl", h, new Vector3(-8.4f, 3.8f, -2.5f), "MASTER BEDROOM", Palette.ShadowDark, mPalaceGold, new Vector3(3.8f, 0.68f, 0.12f), 90f);
 
@@ -524,10 +527,12 @@ public static class BuildCairoV2
         Prim(PrimitiveType.Cube, "TubBody", h, new Vector3(-4.2f, 0.46f, -18.5f), new Vector3(4.8f, 0.82f, 2.4f), mWhite, true);
         Prim(PrimitiveType.Cube, "TubWater", h, new Vector3(-4.2f, 0.88f, -18.5f), new Vector3(4.2f, 0.06f, 1.8f), mIceBlue);
         Prim(PrimitiveType.Cylinder, "Faucet", h, new Vector3(-6.2f, 1.05f, -18.5f), new Vector3(0.14f, 0.25f, 0.14f), mSparkCanSilver);
-        // Double Sink Vanity + Mirror
+        // Double Sink Vanity + Gold-Framed Mirror + Shower Glass Partition
+        Prim(PrimitiveType.Cube, "ShowerGlass", h, new Vector3(-1.75f, 1.5f, -18.5f), new Vector3(0.08f, 2.2f, 2.6f), mGlassClear);
         Prim(PrimitiveType.Cube, "Vanity", h, new Vector3(3.5f, 0.48f, -20.2f), new Vector3(5.2f, 0.90f, 1.4f), mWood, true);
         Prim(PrimitiveType.Cube, "VanityTop", h, new Vector3(3.5f, 0.96f, -20.2f), new Vector3(5.4f, 0.10f, 1.5f), mMarbleWhite);
-        Prim(PrimitiveType.Cube, "Mirror", h, new Vector3(3.5f, 2.1f, -21.45f), new Vector3(4.4f, 1.6f, 0.08f), mSparkCanSilver);
+        Prim(PrimitiveType.Cube, "MirrorFrame", h, new Vector3(3.5f, 2.1f, -21.48f), new Vector3(4.65f, 1.82f, 0.06f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "Mirror", h, new Vector3(3.5f, 2.1f, -21.43f), new Vector3(4.4f, 1.6f, 0.08f), mSparkCanSilver);
         // Toilet + Towel Rack
         Prim(PrimitiveType.Cube, "ToiletBase", h, new Vector3(5.4f, 0.26f, -14.5f), new Vector3(0.85f, 0.50f, 1.15f), mWhite, true);
         Prim(PrimitiveType.Cube, "ToiletTank", h, new Vector3(5.85f, 0.78f, -14.5f), new Vector3(0.45f, 0.85f, 0.95f), mWhite, true);
@@ -546,11 +551,14 @@ public static class BuildCairoV2
         foreach (float bx in new[] { -0.5f, 0.5f })
             foreach (float bz in new[] { -0.4f, 0.4f })
                 Prim(PrimitiveType.Cylinder, "Burner", h, new Vector3(14f + bx, 1.09f, -20.1f + bz), new Vector3(0.45f, 0.02f, 0.45f), mSparkCanSilver);
-        // Stainless Steel Fridge + Snacks!
+        // Stainless Steel Fridge + Handles + Kitchen Sink + Snacks!
         Prim(PrimitiveType.Cube, "Fridge", h, new Vector3(22.2f, 1.35f, -19.8f), new Vector3(2.0f, 2.7f, 1.8f), mSparkCanSilver, true);
-        BuildSchweppesBottle(h, "KitSchweppes", new Vector3(18.5f, 1.12f, -20.0f), 1.0f);
-        BuildLaysBag(h, "KitLays", new Vector3(19.5f, 1.24f, -20.0f), true, 0.95f);
-        // Kitchen Dining Table + 4 chairs
+        Prim(PrimitiveType.Cube, "FridgeHandle", h, new Vector3(21.45f, 1.45f, -18.86f), new Vector3(0.08f, 0.85f, 0.10f), mBlack);
+        Prim(PrimitiveType.Cube, "KitchenSink", h, new Vector3(17.5f, 1.07f, -20.1f), new Vector3(1.5f, 0.08f, 1.0f), mBlack);
+        Prim(PrimitiveType.Cylinder, "SinkFaucet", h, new Vector3(17.5f, 1.24f, -20.5f), new Vector3(0.08f, 0.22f, 0.08f), mSparkCanSilver);
+        BuildSchweppesBottle(h, "KitSchweppes", new Vector3(19.2f, 1.12f, -20.0f), 1.0f);
+        BuildLaysBag(h, "KitLays", new Vector3(20.1f, 1.24f, -20.0f), true, 0.95f);
+        // Kitchen Dining Table + 4 legged chairs
         Prim(PrimitiveType.Cube, "KitTable", h, new Vector3(16f, 0.76f, -8f), new Vector3(4.2f, 0.10f, 2.4f), mWood, true);
         for (int lx = -1; lx <= 1; lx += 2)
             for (int lz = -1; lz <= 1; lz += 2)
@@ -560,6 +568,9 @@ public static class BuildCairoV2
             {
                 Prim(PrimitiveType.Cube, "KChairSeat", h, new Vector3(16f + cx, 0.44f, -8f + cz), new Vector3(0.55f, 0.06f, 0.55f), mMahogany, true);
                 Prim(PrimitiveType.Cube, "KChairBack", h, new Vector3(16f + cx, 0.76f, -8f + cz + (cz > 0 ? 0.24f : -0.24f)), new Vector3(0.55f, 0.58f, 0.06f), mMahogany);
+                for (int lx = -1; lx <= 1; lx += 2)
+                    for (int lz = -1; lz <= 1; lz += 2)
+                        Prim(PrimitiveType.Cube, "KCLeg", h, new Vector3(16f + cx + lx * 0.21f, 0.22f, -8f + cz + lz * 0.21f), new Vector3(0.05f, 0.44f, 0.05f), mMahogany);
             }
         AddLamp(h, new Vector3(16f, 6.2f, -9f), Palette.Hex("#FFF0D2"), 24f, 20f);
         BuildSign("KitLbl", h, new Vector3(8.4f, 3.8f, -2.5f), "KITCHEN & DINING", Palette.ShadowDark, mPalaceGold, new Vector3(4.0f, 0.68f, 0.12f), -90f);
@@ -1129,7 +1140,10 @@ public static class BuildCairoV2
         var dtPawn = Prim(PrimitiveType.Cylinder, "DowntownPawnPad", dt, new Vector3(22f, 0.08f, 18f), new Vector3(4.6f, 0.04f, 4.6f), mTeal);
         dtPawn.AddComponent<CairoPawnDropOff>().acceptRadius = 3.8f;
         BuildSign("DtPawnSign", dt, new Vector3(22f, 2.2f, 18f), "DOWNTOWN PAWN [G]\nDROP LOOT FOR USD!", Palette.ShadowDark, mTeal, new Vector3(3.8f, 0.85f, 0.16f), 0f);
-        var dfLoot = Prim(PrimitiveType.Cube, "DUTY FREE BAG", dt, new Vector3(-16f, 0.50f, 22f), new Vector3(0.75f, 0.6f, 0.5f), mPurple, true);
+        var dfLoot = Prim(PrimitiveType.Cube, "DUTY FREE BAG", dt, new Vector3(-16f, 0.50f, 22f), new Vector3(0.68f, 0.54f, 0.34f), mPurple, true);
+        Prim(PrimitiveType.Cube, "DfCrest", dfLoot.transform, new Vector3(0f, 0.04f, 0.52f), new Vector3(0.45f, 0.28f, 0.08f), mPalaceGold);
+        Prim(PrimitiveType.Cube, "DfHandle1", dfLoot.transform, new Vector3(0f, 0.68f, 0.32f), new Vector3(0.42f, 0.36f, 0.08f), mWhite);
+        Prim(PrimitiveType.Cube, "DfHandle2", dfLoot.transform, new Vector3(0f, 0.68f, -0.32f), new Vector3(0.42f, 0.36f, 0.08f), mWhite);
         var dfGL = dfLoot.AddComponent<GrabbableLoot>();
         dfGL.lootLabel = "DUTY FREE BAG"; dfGL.sellValue = 20;
 
@@ -1623,6 +1637,37 @@ public static class BuildCairoV2
         foreach (var it in items)
         {
             var box = Prim(PrimitiveType.Cube, it.name, gl, it.pos, it.sz, it.mat, true);
+            // Layered hero prop details so luggage & artifacts look sculpted instead of plain cubes!
+            if (it.name == "PETER'S SUITCASE")
+            {
+                Prim(PrimitiveType.Cube, "Rib", box.transform, new Vector3(0f, 0f, 0.52f), new Vector3(0.72f, 0.78f, 0.08f), mBlack);
+                Prim(PrimitiveType.Cube, "HandleRailL", box.transform, new Vector3(-0.22f, 0.74f, 0f), new Vector3(0.06f, 0.55f, 0.12f), mSparkCanSilver);
+                Prim(PrimitiveType.Cube, "HandleRailR", box.transform, new Vector3(0.22f, 0.74f, 0f), new Vector3(0.06f, 0.55f, 0.12f), mSparkCanSilver);
+                Prim(PrimitiveType.Cube, "HandleGrip", box.transform, new Vector3(0f, 1.0f, 0f), new Vector3(0.55f, 0.10f, 0.18f), mBlack);
+                Prim(PrimitiveType.Cylinder, "WhL", box.transform, new Vector3(-0.34f, -0.56f, 0f), new Vector3(0.20f, 0.12f, 0.20f), mBlack).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                Prim(PrimitiveType.Cylinder, "WhR", box.transform, new Vector3(0.34f, -0.56f, 0f), new Vector3(0.20f, 0.12f, 0.20f), mBlack).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            }
+            else if (it.name == "CASPER'S BAG")
+            {
+                Prim(PrimitiveType.Cube, "ZipperStripe", box.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.95f, 0.10f, 0.35f), mPalaceGold);
+                Prim(PrimitiveType.Cube, "SidePocket", box.transform, new Vector3(0f, -0.05f, 0.55f), new Vector3(0.65f, 0.62f, 0.16f), mBlack);
+                Prim(PrimitiveType.Cube, "Strap", box.transform, new Vector3(0f, 0.68f, 0f), new Vector3(0.62f, 0.32f, 0.14f), mBlack);
+            }
+            else if (it.name == "GOLDEN AMPHORA")
+            {
+                Prim(PrimitiveType.Sphere, "Belly", box.transform, new Vector3(0f, -0.08f, 0f), new Vector3(1.18f, 0.90f, 1.18f), mPalaceGold);
+                Prim(PrimitiveType.Cylinder, "Neck", box.transform, new Vector3(0f, 0.58f, 0f), new Vector3(0.45f, 0.35f, 0.45f), mPalaceGold);
+                Prim(PrimitiveType.Cylinder, "Rim", box.transform, new Vector3(0f, 0.90f, 0f), new Vector3(0.65f, 0.08f, 0.65f), mGold);
+            }
+            else if (it.name == "ANCIENT RELIC")
+            {
+                Prim(PrimitiveType.Cylinder, "BaseRing", box.transform, new Vector3(0f, -0.45f, 0f), new Vector3(1.15f, 0.10f, 1.15f), mPalaceGold);
+                Prim(PrimitiveType.Sphere, "CoreOrb", box.transform, new Vector3(0f, 0.48f, 0f), new Vector3(0.75f, 0.65f, 0.75f), mGold);
+            }
+            else
+            {
+                Prim(PrimitiveType.Cube, "Band", box.transform, new Vector3(0f, 0f, 0f), new Vector3(1.04f, 0.18f, 1.04f), mPalaceGold);
+            }
             var loot = box.AddComponent<GrabbableLoot>();
             loot.lootLabel = it.name;
             loot.sellValue = it.val;
