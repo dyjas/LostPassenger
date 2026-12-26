@@ -75,6 +75,7 @@ namespace LostPassenger.FP
 
         public bool IsRunning { get; private set; }
         public bool IsModalOpen { get; private set; }
+        public int LastModalCloseFrame { get; private set; } = -1;
         public bool IsPlayerHidden { get; private set; }
         public HidingLocker CurrentLocker { get; private set; }
 
@@ -379,6 +380,7 @@ namespace LostPassenger.FP
 
         public void CloseAllModals()
         {
+            if (IsModalOpen) LastModalCloseFrame = Time.frameCount;
             IsModalOpen = false;
             if (noteModal != null) noteModal.SetActive(false);
             if (keypadModal != null) keypadModal.SetActive(false);
@@ -573,6 +575,7 @@ namespace LostPassenger.FP
 
         private void Update()
         {
+            if (PauseMenuController.IsPaused) return;
             if (IsModalOpen && escCloseKey != null && escCloseKey.WasPressedThisFrame())
             {
                 CloseAllModals();

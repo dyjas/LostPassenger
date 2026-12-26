@@ -190,6 +190,7 @@ namespace LostPassenger.FP
 
         private void Update()
         {
+            if (PauseMenuController.IsPaused) return;
             if (menuKey != null && menuKey.WasPressedThisFrame())
             {
                 Cursor.lockState = CursorLockMode.None; Cursor.visible = true;

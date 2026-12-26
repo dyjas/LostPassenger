@@ -76,6 +76,7 @@ public static class BuildCairoV2
 
         var sys = new GameObject("CairoSystems");
         sys.AddComponent<AirportAudio>();
+        sys.AddComponent<CairoAmbienceAudio>();
         var dir = sys.AddComponent<CairoDirector>();
         dir.player = fp;
         dir.playerCamera = cam;
@@ -1484,20 +1485,133 @@ public static class BuildCairoV2
         AddLamp(l, new Vector3(dirX * 1.85f, 8.2f, 0f), Palette.Hex("#FFD685"), 22f, 16f);
     }
 
-    private static void BuildNoteProp(Transform p, string name, Vector3 pos, GizaNoteKind kind, int idx, string title, string template)
+    private static float FindSupportY(Vector3 pos, float maxDrop, out bool needsPedestal)
     {
-        bool tablet = kind == GizaNoteKind.SphinxOrder;
-        var g = new GameObject(name); g.transform.SetParent(p, false); g.transform.position = pos;
-        if (tablet)
+        Physics.SyncTransforms();
+        if (Physics.Raycast(pos + Vector3.up * 0.18f, Vector3.down, out var hit, maxDrop))
         {
-            Prim(PrimitiveType.Cylinder, "Stele", g.transform, Vector3.zero, new Vector3(0.46f, 0.42f, 0.16f), mPyramid);
-            Prim(PrimitiveType.Sphere, "Glint", g.transform, new Vector3(0f, 0.15f, 0.12f), Vector3.one * 0.14f, mTeal);
+            float gap = pos.y - hit.point.y;
+            needsPedestal = gap > 0.34f;
+            return hit.point.y;
+        }
+        needsPedestal = pos.y > 0.34f;
+        return 0.0f;
+    }
+
+    private static void AddDisplayPedestal(Transform parent, float topLocalY, float baseLocalY, bool stone)
+    {
+        float h = topLocalY - baseLocalY;
+        if (h < 0.18f) return;
+        if (stone)
+        {
+            Prim(PrimitiveType.Cube, "PedBase", parent, new Vector3(0f, baseLocalY + 0.07f, 0f), new Vector3(0.95f, 0.14f, 0.72f), mStone, true);
+            Prim(PrimitiveType.Cube, "PedShaft", parent, new Vector3(0f, baseLocalY + h * 0.5f, 0f), new Vector3(0.62f, h, 0.44f), mPyramid, true);
+            Prim(PrimitiveType.Cube, "PedCap", parent, new Vector3(0f, topLocalY - 0.04f, 0f), new Vector3(0.88f, 0.08f, 0.66f), mStone, true);
         }
         else
         {
-            Prim(PrimitiveType.Cylinder, "Scroll", g.transform, Vector3.zero, new Vector3(0.14f, 0.30f, 0.14f), mWhite).transform.localRotation = Quaternion.Euler(0f, 24f, 90f);
-            Prim(PrimitiveType.Sphere, "Seal", g.transform, new Vector3(0f, 0.08f, 0f), Vector3.one * 0.11f, mRed);
+            // Clean timber side table with 4 legs
+            Prim(PrimitiveType.Cube, "TblTop", parent, new Vector3(0f, topLocalY - 0.035f, 0f), new Vector3(0.92f, 0.07f, 0.66f), mWood, true);
+            float legH = Mathf.Max(0.10f, h - 0.07f);
+            float legY = baseLocalY + legH * 0.5f;
+            foreach (float lx in new[] { -0.37f, 0.37f })
+                foreach (float lz in new[] { -0.24f, 0.24f })
+                    Prim(PrimitiveType.Cube, "TblLeg", parent, new Vector3(lx, legY, lz), new Vector3(0.06f, legH, 0.06f), mBlack, true);
         }
+    }
+
+    private static void AddSoftClueGlow(Transform parent, float y, Color col, float ringScale)
+    {
+        var glowMat = PBR($"ClueMat_{ColorUtility.ToHtmlStringRGB(col)}", col * 0.75f, null, null, 0.45f, 0.15f, 0f, col * 0.25f);
+        Prim(PrimitiveType.Cube, "BeaconRing", parent, new Vector3(0f, y, 0f), new Vector3(ringScale * 0.72f, 0.008f, ringScale * 0.56f), glowMat);
+        AddLamp(parent, new Vector3(0f, y + 0.52f, 0f), col, 0.48f, 2.8f);
+    }
+
+    private static void BuildNoteProp(Transform p, string name, Vector3 pos, GizaNoteKind kind, int idx, string title, string template)
+    {
+        float groundY = FindSupportY(pos, 12f, out bool needsPed);
+        float propY = needsPed ? Mathf.Max(groundY + 0.86f, pos.y) : groundY;
+        var g = new GameObject(name);
+        g.transform.SetParent(p, false);
+        g.transform.position = new Vector3(pos.x, propY, pos.z);
+
+        bool isTablet = kind == GizaNoteKind.SphinxOrder;
+        bool isPhone = name.Contains("Wallet");
+        bool isDiary = name.Contains("Diary") || name.Contains("KeffiyehHint");
+        bool isBoardingPass = name.Contains("Room304") || name.Contains("Bakery");
+
+        if (needsPed)
+            AddDisplayPedestal(g.transform, 0f, groundY - propY, isTablet);
+
+        if (isTablet)
+        {
+            // Carved stepped sandstone stele with recessed glowing teal hieroglyph bands
+            var steleMat = PBR("TabletStone", Palette.Hex("#C5A678"), null, null, 0.28f, 0.05f);
+            var glyphMat = PBR("TabletGlyph", Palette.Hex("#3FE0D0"), null, null, 0.6f, 0.3f, 0f, Palette.Hex("#1AA6A0") * 1.6f);
+            Prim(PrimitiveType.Cube, "Plinth", g.transform, new Vector3(0f, 0.045f, 0f), new Vector3(0.62f, 0.09f, 0.28f), mStone);
+            Prim(PrimitiveType.Cube, "Slab", g.transform, new Vector3(0f, 0.36f, 0f), new Vector3(0.48f, 0.56f, 0.14f), steleMat).transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "Crown", g.transform, new Vector3(0f, 0.66f, -0.04f), new Vector3(0.36f, 0.08f, 0.12f), mPalaceGold).transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "GlyphBand1", g.transform, new Vector3(0f, 0.48f, 0.06f), new Vector3(0.32f, 0.04f, 0.025f), glyphMat).transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "GlyphBand2", g.transform, new Vector3(0f, 0.36f, 0.075f), new Vector3(0.24f, 0.04f, 0.025f), glyphMat).transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "GlyphBand3", g.transform, new Vector3(0f, 0.24f, 0.09f), new Vector3(0.30f, 0.04f, 0.025f), glyphMat).transform.localRotation = Quaternion.Euler(-8f, 0f, 0f);
+            AddSoftClueGlow(g.transform, 0.008f, Palette.Hex("#3FE0D0"), 0.72f);
+        }
+        else if (isPhone)
+        {
+            // Dark-bezel smartphone resting flat on table with glowing lock-screen
+            var screenMat = PBR("PhoneGlow", Palette.Hex("#88D4FF"), null, null, 0.9f, 0.1f, 0f, Palette.Hex("#2F9EFF") * 1.1f);
+            var phone = new GameObject("PhoneProp").transform;
+            phone.SetParent(g.transform, false);
+            phone.localRotation = Quaternion.Euler(0f, -18f, 0f);
+            Prim(PrimitiveType.Cube, "Body", phone, new Vector3(0f, 0.014f, 0f), new Vector3(0.18f, 0.022f, 0.34f), mBlack);
+            Prim(PrimitiveType.Cube, "Screen", phone, new Vector3(0f, 0.026f, 0f), new Vector3(0.155f, 0.004f, 0.29f), screenMat);
+            Prim(PrimitiveType.Cube, "NotifBar", phone, new Vector3(0f, 0.029f, 0.07f), new Vector3(0.13f, 0.003f, 0.04f), mWhite);
+            AddSoftClueGlow(g.transform, 0.008f, Palette.Hex("#5BC0FF"), 0.56f);
+        }
+        else if (isDiary)
+        {
+            // Leather-bound pocket diary with gold clasp & bookmark ribbon
+            var leather = PBR("DiaryLeather", Palette.Hex("#6B3A26"), null, null, 0.32f, 0.05f);
+            var book = new GameObject("DiaryProp").transform;
+            book.SetParent(g.transform, false);
+            book.localRotation = Quaternion.Euler(0f, 16f, 0f);
+            Prim(PrimitiveType.Cube, "CoverBot", book, new Vector3(0f, 0.018f, 0f), new Vector3(0.32f, 0.036f, 0.42f), leather);
+            Prim(PrimitiveType.Cube, "Pages", book, new Vector3(0.012f, 0.040f, 0f), new Vector3(0.29f, 0.024f, 0.39f), mWhite);
+            Prim(PrimitiveType.Cube, "CoverTop", book, new Vector3(0f, 0.056f, 0f), new Vector3(0.32f, 0.016f, 0.42f), leather);
+            Prim(PrimitiveType.Cube, "Spine", book, new Vector3(-0.155f, 0.036f, 0f), new Vector3(0.028f, 0.058f, 0.42f), mPalaceGold);
+            Prim(PrimitiveType.Cube, "Ribbon", book, new Vector3(0.05f, 0.036f, 0.23f), new Vector3(0.03f, 0.008f, 0.14f), mRed);
+            AddSoftClueGlow(g.transform, 0.008f, Palette.AccentGold, 0.58f);
+        }
+        else if (isBoardingPass)
+        {
+            // Slightly crumpled boarding pass / airline delay sheet with teal stripe & red stamp
+            var paperMat = PBR("BoardingPaper", Palette.Hex("#F4EFE2"), null, null, 0.25f, 0.0f);
+            var pass = new GameObject("BoardingPass").transform;
+            pass.SetParent(g.transform, false);
+            pass.localRotation = Quaternion.Euler(0f, 22f, 0f);
+            Prim(PrimitiveType.Cube, "SheetA", pass, new Vector3(-0.07f, 0.014f, 0f), new Vector3(0.32f, 0.010f, 0.22f), paperMat).transform.localRotation = Quaternion.Euler(0f, 0f, 2f);
+            Prim(PrimitiveType.Cube, "SheetB", pass, new Vector3(0.11f, 0.018f, 0.01f), new Vector3(0.18f, 0.010f, 0.21f), paperMat).transform.localRotation = Quaternion.Euler(2f, -4f, -7f);
+            Prim(PrimitiveType.Cube, "AirlineStripe", pass, new Vector3(-0.02f, 0.022f, 0.075f), new Vector3(0.42f, 0.005f, 0.042f), mAwningTeal);
+            Prim(PrimitiveType.Cube, "DelayStamp", pass, new Vector3(0.06f, 0.025f, -0.02f), new Vector3(0.11f, 0.005f, 0.052f), mRed);
+            Prim(PrimitiveType.Cube, "Barcode", pass, new Vector3(-0.15f, 0.022f, -0.05f), new Vector3(0.09f, 0.004f, 0.06f), mBlack);
+            AddSoftClueGlow(g.transform, 0.006f, Palette.Hex("#35526B"), 0.72f);
+        }
+        else
+        {
+            // Printed paper receipt / ledger slip with dark ink lines & brass clip
+            var slipMat = PBR("ReceiptPaper", Palette.Hex("#F7F5EE"), null, null, 0.2f, 0.0f);
+            var slip = new GameObject("ReceiptProp").transform;
+            slip.SetParent(g.transform, false);
+            slip.localRotation = Quaternion.Euler(0f, -15f, 0f);
+            Prim(PrimitiveType.Cube, "Base", slip, new Vector3(0f, 0.010f, 0f), new Vector3(0.24f, 0.010f, 0.38f), slipMat);
+            Prim(PrimitiveType.Cube, "Curl", slip, new Vector3(0f, 0.024f, -0.17f), new Vector3(0.24f, 0.008f, 0.08f), slipMat).transform.localRotation = Quaternion.Euler(26f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "Ink1", slip, new Vector3(0f, 0.017f, 0.11f), new Vector3(0.17f, 0.003f, 0.022f), mBlack);
+            Prim(PrimitiveType.Cube, "Ink2", slip, new Vector3(-0.02f, 0.017f, 0.04f), new Vector3(0.13f, 0.003f, 0.016f), mBlack);
+            Prim(PrimitiveType.Cube, "Ink3", slip, new Vector3(0f, 0.017f, -0.03f), new Vector3(0.16f, 0.003f, 0.016f), mBlack);
+            Prim(PrimitiveType.Cube, "Clip", slip, new Vector3(-0.08f, 0.020f, 0.16f), new Vector3(0.055f, 0.012f, 0.035f), mPalaceGold);
+            AddSoftClueGlow(g.transform, 0.008f, Palette.AccentGold, 0.56f);
+        }
+
         var gn = g.AddComponent<GizaClueNote>();
         gn.noteKind = kind; gn.index = idx; gn.title = title; gn.bodyTemplate = template; gn.interactRadius = 4.2f;
     }
@@ -1507,7 +1621,7 @@ public static class BuildCairoV2
         var pz = new GameObject("GizaPuzzles").transform; pz.SetParent(w, false);
 
         // 4 Hidden Vault Digit Scrolls across the big map!
-        BuildNoteProp(pz, "Note1_Room304", new Vector3(-16.0f, 1.0f, -64.8f), GizaNoteKind.VaultDigit, 0,
+        BuildNoteProp(pz, "Note1_Room304", new Vector3(-16.12f, 1.0f, -64.8f), GizaNoteKind.VaultDigit, 0,
             "ROOM 304 DELAY SHEET", "Krakow -> Frankfurt delayed!\n\nEXCHANGE VAULT DIGIT #{0}: {1}");
         BuildNoteProp(pz, "Note2_MiniMart", new Vector3(-33.5f, 0.9f, 34.5f), GizaNoteKind.VaultDigit, 1,
             "LAY'S RECEIPT", "Tucked beside Schweppes fridge!\n\nEXCHANGE VAULT DIGIT #{0}: {1}");
@@ -1683,16 +1797,56 @@ public static class BuildCairoV2
         var c = new GameObject("Memories").transform; c.SetParent(w, false);
         (string n, Vector3 p, string label, string line, int bonus)[] defs =
         {
-            ("Clue_Receipt", new Vector3(24f, 1.0f, 16f), "DELAYED TICKET", "Krakow -> Frankfurt gate missed!", 5),
-            ("Clue_USD", new Vector3(44f, 1.0f, 79f), "100 USD BILL", "bro nobody accepts USD in Cairo!", 6),
-            ("Clue_2Zilla", new Vector3(-28f, 1.0f, 178f), "2 ZILLA COIN", "do you want 2 zilla??", 8),
-            ("Clue_SiriNote", new Vector3(36f, 1.0f, 40f), "SIRI'S TEXT", "literally says: NO PERFUME!", 6),
-            ("Clue_Sparkling", new Vector3(-24f, 1.0f, 112f), "SPARKLING H2O", "casper offered free still water!", 7),
+            ("Clue_Receipt", new Vector3(24f, 0.90f, 16f), "DELAYED TICKET", "Krakow -> Frankfurt gate missed!", 5),
+            ("Clue_USD", new Vector3(44f, 0.90f, 79f), "100 USD BILL", "bro nobody accepts USD in Cairo!", 6),
+            ("Clue_2Zilla", new Vector3(-28f, 0.90f, 178f), "2 ZILLA COIN", "do you want 2 zilla??", 8),
+            ("Clue_SiriNote", new Vector3(36f, 0.90f, 40f), "SIRI'S TEXT", "literally says: NO PERFUME!", 6),
+            ("Clue_Sparkling", new Vector3(-24f, 0.90f, 112f), "SPARKLING H2O", "casper offered free still water!", 7),
         };
+        var mUsd = PBR("UsdGreen", Palette.Hex("#4B8B4F"), null, null, 0.25f, 0.0f);
+        var mPaper = PBR("TicketCream", Palette.Hex("#F4EFE2"), null, null, 0.25f, 0.0f);
+        var mScreen = PBR("SiriScreen", Palette.Hex("#FF9AD0"), null, null, 0.9f, 0.1f, 0f, Palette.Hex("#FF5AA8") * 1.1f);
+        var mWater = PBR("SparkWater", Palette.Hex("#78D2F5"), null, null, 0.92f, 0.1f);
         foreach (var d in defs)
         {
-            var s = Prim(PrimitiveType.Sphere, d.n, c, d.p, Vector3.one * 0.55f, mGold);
-            var cc = s.AddComponent<CairoCollectible>();
+            float groundY = FindSupportY(d.p, 10f, out bool needsPed);
+            float propY = needsPed ? Mathf.Max(groundY + 0.86f, d.p.y) : groundY;
+            var g = new GameObject(d.n); g.transform.SetParent(c, false);
+            g.transform.position = new Vector3(d.p.x, propY, d.p.z);
+            if (needsPed)
+                AddDisplayPedestal(g.transform, 0f, groundY - propY, d.n == "Clue_2Zilla");
+
+            if (d.n == "Clue_Receipt")
+            {
+                Prim(PrimitiveType.Cube, "Ticket", g.transform, new Vector3(0f, 0.012f, 0f), new Vector3(0.42f, 0.014f, 0.22f), mPaper).transform.localRotation = Quaternion.Euler(0f, 18f, 0f);
+                Prim(PrimitiveType.Cube, "RedStamp", g.transform, new Vector3(0.05f, 0.022f, 0.0f), new Vector3(0.14f, 0.005f, 0.07f), mRed).transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            }
+            else if (d.n == "Clue_USD")
+            {
+                Prim(PrimitiveType.Cube, "BillStack", g.transform, new Vector3(0f, 0.032f, 0f), new Vector3(0.32f, 0.055f, 0.15f), mUsd).transform.localRotation = Quaternion.Euler(0f, -14f, 0f);
+                Prim(PrimitiveType.Cube, "Band", g.transform, new Vector3(0f, 0.034f, 0f), new Vector3(0.08f, 0.060f, 0.156f), mWhite).transform.localRotation = Quaternion.Euler(0f, -14f, 0f);
+            }
+            else if (d.n == "Clue_2Zilla")
+            {
+                Prim(PrimitiveType.Cube, "Stand", g.transform, new Vector3(0f, 0.03f, 0f), new Vector3(0.34f, 0.06f, 0.22f), mRed);
+                Prim(PrimitiveType.Cylinder, "CoinOuter", g.transform, new Vector3(0f, 0.21f, 0f), new Vector3(0.32f, 0.026f, 0.32f), mPalaceGold).transform.localRotation = Quaternion.Euler(78f, 12f, 0f);
+                Prim(PrimitiveType.Cylinder, "CoinCore", g.transform, new Vector3(0f, 0.21f, 0f), new Vector3(0.20f, 0.030f, 0.20f), mSparkCanSilver).transform.localRotation = Quaternion.Euler(78f, 12f, 0f);
+            }
+            else if (d.n == "Clue_SiriNote")
+            {
+                Prim(PrimitiveType.Cube, "PhoneBody", g.transform, new Vector3(0f, 0.015f, 0f), new Vector3(0.18f, 0.022f, 0.34f), mBlack).transform.localRotation = Quaternion.Euler(0f, 20f, 0f);
+                Prim(PrimitiveType.Cube, "Screen", g.transform, new Vector3(0f, 0.028f, 0f), new Vector3(0.155f, 0.004f, 0.29f), mScreen).transform.localRotation = Quaternion.Euler(0f, 20f, 0f);
+            }
+            else
+            {
+                Prim(PrimitiveType.Cylinder, "Bottle", g.transform, new Vector3(0f, 0.20f, 0f), new Vector3(0.14f, 0.20f, 0.14f), mGlassClear);
+                Prim(PrimitiveType.Cylinder, "Liquid", g.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.125f, 0.13f, 0.125f), mWater);
+                Prim(PrimitiveType.Cylinder, "Label", g.transform, new Vector3(0f, 0.16f, 0f), new Vector3(0.145f, 0.06f, 0.145f), mTeal);
+                Prim(PrimitiveType.Cylinder, "Cap", g.transform, new Vector3(0f, 0.42f, 0f), new Vector3(0.065f, 0.03f, 0.065f), mBlue);
+            }
+            AddSoftClueGlow(g.transform, 0.008f, Palette.AccentGold, 0.58f);
+
+            var cc = g.AddComponent<CairoCollectible>();
             cc.itemName = d.label; cc.chatLine = d.line; cc.bonusDollars = d.bonus;
         }
     }

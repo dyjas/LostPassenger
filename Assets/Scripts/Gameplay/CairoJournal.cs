@@ -92,6 +92,14 @@ namespace LostPassenger.FP
             if (IsOpen) RefreshModal();
         }
 
+        public void RecordMilestone(string key, string title, string body, string tag = "TRIP LOG")
+        {
+            if (string.IsNullOrEmpty(key) || !collectedKeys.Add(key)) return;
+            entries.Add(new Entry { key = key, title = title, body = body, tag = tag });
+            selectedIndex = entries.Count - 1;
+            if (IsOpen) RefreshModal();
+        }
+
         public int VaultDigitsFoundCount()
         {
             int c = 0;
@@ -144,17 +152,44 @@ namespace LostPassenger.FP
                 return "";
             }
 
+            int bags = dir.BagsReturned;
+            if (bags < 2)
+            {
+                var held = GrabbableLoot.CurrentlyHeld;
+                if (held != null && held.isFriendBag)
+                {
+                    return $"<b>STEP 1/7 • RETURN CREW BAGS ({bags}/2)</b>\n" +
+                           $"Carrying: {held.lootLabel}\n" +
+                           $"Drop on Room 304 Pad{DistTo("HotelBagDropPad")} & press [E]!";
+                }
+
+                GrabbableLoot nearestBag = null;
+                float bestBagDist = float.MaxValue;
+                foreach (var l in FindObjectsByType<GrabbableLoot>())
+                {
+                    if (l == null || l.Delivered || !l.isFriendBag) continue;
+                    float d = Vector3.Distance(pp, l.transform.position);
+                    if (d < bestBagDist) { bestBagDist = d; nearestBag = l; }
+                }
+                string bagHint = nearestBag != null
+                    ? $"{nearestBag.lootLabel} ({Mathf.RoundToInt(bestBagDist)}m) → [G] to Room 304"
+                    : "Bring Peter & Casper's bags to Room 304 [E]";
+                return $"<b>STEP 1/7 • RETURN CREW BAGS ({bags}/2)</b>\n" +
+                       $"Next: {bagHint}\n" +
+                       $"Vault: {VaultDigitsFoundCount()}/4  •  [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
+            }
+
             if (!dir.HasEgpPack)
             {
                 int vc = VaultDigitsFoundCount();
                 if (vc < 4)
                 {
                     string dist = NearestUnread(GizaNoteKind.VaultDigit, out string lbl);
-                    return $"<b>STEP 1/6 • FIND VAULT NOTES ({vc}/4)</b>\n" +
+                    return $"<b>STEP 2/7 • FIND VAULT NOTES ({vc}/4)</b>\n" +
                            $"Next: {lbl}{dist}\n" +
                            $"Code so far: {VaultProgressString()}   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
                 }
-                return $"<b>STEP 2/6 • CRACK EXCHANGE VAULT</b>\n" +
+                return $"<b>STEP 3/7 • CRACK EXCHANGE VAULT</b>\n" +
                        $"Go to NE District Vault{DistTo("ExchangeVault")}\n" +
                        $"Enter Code: <color=#F5C438>{dir.VaultCode}</color>   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
             }
@@ -165,11 +200,11 @@ namespace LostPassenger.FP
                 if (rc < 3)
                 {
                     string dist = NearestUnread(GizaNoteKind.SphinxOrder, out string lbl);
-                    return $"<b>STEP 3/6 • FIND SPHINX TABLETS ({rc}/3)</b>\n" +
+                    return $"<b>STEP 4/7 • FIND SPHINX TABLETS ({rc}/3)</b>\n" +
                            $"Next: {lbl}{dist}\n" +
                            $"Runes: {SphinxProgressString()}   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
                 }
-                return $"<b>STEP 4/6 • ACTIVATE SPHINX RUNES</b>\n" +
+                return $"<b>STEP 5/7 • ACTIVATE SPHINX RUNES</b>\n" +
                        $"North Plateau Pedestal{DistTo("SphinxPedestal")}\n" +
                        $"Order: <color=#F5C438>{SphinxProgressString()}</color>   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
             }
@@ -182,14 +217,15 @@ namespace LostPassenger.FP
                 string stopObj = !dir.CigDone ? "CigShop" :
                                  (!dir.PerfumeDone ? "PerfumeShop" :
                                  (!dir.DinnerDone ? "FancyRestaurant" : "IceCreamParlor"));
-                return $"<b>STEP 5/6 • BAZAAR STOPS ({dir.StopsDone}/{dir.totalStops})</b>\n" +
+                return $"<b>STEP 6/7 • BAZAAR STOPS ({dir.StopsDone}/{dir.totalStops})</b>\n" +
                        $"Next: {nextStop}{DistTo(stopObj)}\n" +
                        $"Press [E] inside store   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
             }
 
-            return $"<b>STEP 6/6 • RECOVER THE PASSPORT!</b>\n" +
+            string zillaHint = dir.HasTwoZillaCoin ? "2 Zilla Coin + EGP + Stories!" : "Offer 2 Zilla + EGP + Medallion!";
+            return $"<b>STEP 7/7 • RECOVER THE PASSPORT!</b>\n" +
                    $"Keffiyeh Seller at Great Pyramid{DistTo("KeffiyehSellerBoss")}\n" +
-                   $"Offer 2 Zilla + Medallion!   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
+                   $"{zillaHint}   •   [J] JOURNAL ({CollectedCount}/{TotalNotesInWorld})";
         }
 
         public void ForceClose()
@@ -221,9 +257,18 @@ namespace LostPassenger.FP
             var dir = CairoDirector.Instance;
             if (activeStepText != null) activeStepText.text = BuildActiveTaskSummary(dir);
             if (codesText != null)
-                codesText.text = $"EXCHANGE VAULT CODE:  <color=#F5C438>{VaultProgressString()}</color>   ({VaultDigitsFoundCount()}/4)\n" +
-                                 $"SPHINX RUNE ORDER:    <color=#4CC9FF>{SphinxProgressString()}</color>   ({RunesFoundCount()}/3)";
-            if (entryCountText != null) entryCountText.text = $"COLLECTED NOTES: {entries.Count} / {TotalNotesInWorld}";
+            {
+                int bags = dir != null ? dir.BagsReturned : 0;
+                string zilla = (dir != null && dir.HasTwoZillaCoin) ? "<color=#4EC4B4>FOUND</color>" : "<color=#B9C6D3>MISSING</color>";
+                string egpState = (dir != null && dir.HasEgpPack) ? "UNLOCKED!" : $"{VaultDigitsFoundCount()}/4";
+                string sphState = (dir != null && dir.HasSphinxMedallion) ? "EARNED!" : $"{RunesFoundCount()}/3";
+                int stops = dir != null ? dir.StopsDone : 0;
+                int totalStops = dir != null ? dir.totalStops : 4;
+                codesText.text =
+                    $"CREW BAGS (ROOM 304):  <color=#F5C438>{bags}/2</color>   •   2 ZILLA COIN: {zilla}   •   STOPS: {stops}/{totalStops}\n" +
+                    $"EXCHANGE VAULT CODE:  <color=#F5C438>{VaultProgressString()}</color> ({egpState})   •   SPHINX: <color=#4CC9FF>{SphinxProgressString()}</color> ({sphState})";
+            }
+            if (entryCountText != null) entryCountText.text = $"LOGGED ENTRIES: {entries.Count}   (NOTES: {TotalNotesInWorld} IN WORLD)";
 
             if (entries.Count == 0)
             {
@@ -241,6 +286,7 @@ namespace LostPassenger.FP
 
         private void Update()
         {
+            if (PauseMenuController.IsPaused) return;
             var dir = CairoDirector.Instance;
             if (dir == null || !dir.IsRunning) return;
             if (jKey.WasPressedThisFrame())

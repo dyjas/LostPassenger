@@ -179,7 +179,8 @@ namespace LostPassenger.FP
 
         private void Update()
         {
-            if (escapeAction != null && escapeAction.WasPressedThisFrame())
+            if (PauseMenuController.IsPaused) return;
+            if (escapeAction != null && escapeAction.WasPressedThisFrame() && PauseMenuController.Instance == null)
                 SetCursorLocked(false);
 
             if (!ControlsActive) return;

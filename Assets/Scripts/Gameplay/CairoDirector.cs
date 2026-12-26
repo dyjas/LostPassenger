@@ -79,6 +79,7 @@ namespace LostPassenger.FP
 
         public bool IsRunning { get; private set; }
         public bool IsModalOpen { get; private set; }
+        public int LastModalCloseFrame { get; private set; } = -1;
         public bool ParanoiaActive { get; private set; }
         public int Dollars { get; private set; }
         public int StopsDone { get; private set; }
@@ -89,6 +90,8 @@ namespace LostPassenger.FP
         public GizaVehicle ActiveVehicle { get; private set; }
         public bool HasEgpPack { get; private set; }
         public bool HasSphinxMedallion { get; private set; }
+        public bool HasTwoZillaCoin { get; private set; }
+        public int BagsReturned => HotelBagDrop.Instance != null ? HotelBagDrop.Instance.bagsOpened : 0;
         public bool CigDone { get; private set; }
         public bool PerfumeDone { get; private set; }
         public bool DinnerDone { get; private set; }
@@ -96,7 +99,7 @@ namespace LostPassenger.FP
         public string VaultCode { get; private set; } = "5274";
         public string[] SphinxOrder { get; private set; } = { "SUN", "CAMEL", "SCARAB" };
 
-        public bool KeffiyehUnlocked => StopsDone >= totalStops && HasEgpPack && HasSphinxMedallion;
+        public bool KeffiyehUnlocked => BagsReturned >= 2 && StopsDone >= totalStops && HasEgpPack && HasSphinxMedallion;
 
         private readonly string[] runeNames = { "SUN", "CAMEL", "SCARAB", "EYE" };
         private readonly System.Collections.Generic.List<string> sphinxEntry = new();
@@ -202,6 +205,8 @@ namespace LostPassenger.FP
             if (hudPanel != null) hudPanel.SetActive(true);
             if (endPanel != null) endPanel.SetActive(false);
             if (player != null) { player.ControlsActive = true; player.SetCursorLocked(true); }
+            if (CairoAmbienceAudio.Instance == null)
+                gameObject.AddComponent<CairoAmbienceAudio>();
             LevelIntroCard.Show("DAY 2  •  CAIRO, EGYPT", "Peter finally landed with everyone's bags — broke, no eSIM, only USD.\nReturn the bags to Room 304, earn EGP & recover the passport!", 2.8f);
             ShowChat("CASPER", "Peter LOST his passport! Return our bags to Room 304, crack the Vault & hit the bazaar!", Palette.AccentGold);
             RefreshHUD();
@@ -214,6 +219,7 @@ namespace LostPassenger.FP
 
         public bool TryConsumeInteract()
         {
+            if (PauseMenuController.IsPaused) return false;
             if (lastInteractFrame == Time.frameCount) return false;
             lastInteractFrame = Time.frameCount;
             return true;
@@ -221,6 +227,7 @@ namespace LostPassenger.FP
 
         public void CloseAllModals()
         {
+            if (IsModalOpen) LastModalCloseFrame = Time.frameCount;
             IsModalOpen = false;
             if (choiceModal != null) choiceModal.SetActive(false);
             if (noteModal != null) noteModal.SetActive(false);
@@ -289,6 +296,7 @@ namespace LostPassenger.FP
                 HasEgpPack = true;
                 Dollars += 25;
                 ScamsDodged++;
+                AirportAudio.Instance?.PlayCashRegister();
                 AirportAudio.Instance?.PlayKeycard();
                 activeVault?.MarkUnlocked();
                 CloseAllModals();
@@ -369,11 +377,12 @@ namespace LostPassenger.FP
             {
                 AirportAudio.Instance?.PlayDoorLocked();
                 string missing = "";
-                if (StopsDone < totalStops) missing += $"Bazaar ({StopsDone}/{totalStops}) ";
+                if (BagsReturned < 2) missing += $"Crew Bags ({BagsReturned}/2) ";
                 if (!HasEgpPack) missing += "EGP Vault ";
-                if (!HasSphinxMedallion) missing += "Sphinx Medallion";
-                ShowBanner($"NEED: {missing}", Palette.HazardOrange);
-                ShowChat("KEFFIYEH SELLER", $"Wait my friend! Still missing: {missing}! Solve Giza first!", Palette.AccentGold);
+                if (!HasSphinxMedallion) missing += "Sphinx Medallion ";
+                if (StopsDone < totalStops) missing += $"Bazaar ({StopsDone}/{totalStops})";
+                ShowBanner($"NEED: {missing.Trim()}", Palette.HazardOrange);
+                ShowChat("KEFFIYEH SELLER", $"Wait my friend! Still missing: {missing.Trim()}! Finish the whole trip first!", Palette.AccentGold);
                 return;
             }
 
@@ -416,10 +425,16 @@ namespace LostPassenger.FP
                     break;
 
                 case CairoStopKind.KeffiyehBoss:
+                    string zillaLine = HasTwoZillaCoin
+                        ? "And I see the LEGENDARY 2 Zilla Coin in your pocket — real Giza scholar!"
+                        : "I heard you learned the 2 Zilla rule the hard way at Supa's!";
                     SetChoiceUI("KEFFIYEH SELLER — FINAL TEST",
-                        "He holds Peter's LOST PASSPORT & a crisp keffiyeh scarf!\n\"You have EGP & the Sphinx Medallion! Final offer?\"",
-                        "PAY $50 SCAM PRICE", () => { Spend(15); TriggerParanoia(10f); ShowChat("KEFFIYEH SELLER", "HAHA NO MY FRIEND — HAGGLE LIKE A TRUE GIZA LEGEND!", Palette.HazardRed); },
-                        "OFFER 2 ZILLA + MEDALLION", () => { ScamsDodged++; Finish(true); });
+                        "He holds Peter's LOST PASSPORT & a crisp keffiyeh scarf!\n" +
+                        $"\"Bags returned to Room 304 ({BagsReturned}/2), real EGP from the Vault, Supa's cigs, Siri's perfume, free pita & ice cream paranoia — what a trip!\n" +
+                        $"{zillaLine}\"",
+                        "PAY $50 SCAM PRICE", () => { Spend(15); TriggerParanoia(10f); ShowChat("KEFFIYEH SELLER", "HAHA NO MY FRIEND — DON'T GET SCAMMED AT THE FINISH LINE! USE 2 ZILLA + EGP!", Palette.HazardRed); },
+                        HasTwoZillaCoin ? "FLEX 2 ZILLA COIN + EGP + STORIES" : "OFFER 2 ZILLA + EGP + MEDALLION",
+                        () => { ScamsDodged++; Finish(true); });
                     break;
             }
         }
@@ -488,11 +503,19 @@ namespace LostPassenger.FP
         {
             MemoriesFound++;
             Dollars += bonus;
+            if (!string.IsNullOrEmpty(name) && name.ToUpperInvariant().Contains("2 ZILLA"))
+            {
+                HasTwoZillaCoin = true;
+                CairoJournal.Instance?.RecordMilestone("mem_2zilla", "2 ZILLA COIN FOUND",
+                    "Picked up the legendary 2 Zilla coin near the Plateau! Bring it to the Keffiyeh Seller finale!", "TRIP ITEM");
+            }
             FriendsPatienceHUD.Instance?.AddPatience(+5f);
             ShowBanner($"CLUE {MemoriesFound}/{totalMemories}! +${bonus} USD", Palette.PropTealLight);
             ShowChat("PETER MEMORY", $"{name}: {line}", Palette.PropTealLight);
             RefreshHUD();
         }
+
+        public void NotifyProgressChanged() => RefreshHUD();
 
         public void AddPhotoBonus(int bonus, string subject)
         {
@@ -589,12 +612,14 @@ namespace LostPassenger.FP
                 }
                 else
                 {
+                    string sBag = BagsReturned >= 2 ? "[X]" : "[ ]";
                     string sV = HasEgpPack ? "[X]" : "[ ]";
                     string sS = HasSphinxMedallion ? "[X]" : "[ ]";
                     string sB = StopsDone >= totalStops ? "[X]" : "[ ]";
                     string sK = KeffiyehUnlocked ? "[!]" : "[ ]";
                     checklistText.text =
                         $"THE LOST PASSPORT\n" +
+                        $"{sBag} Crew Bags in Rm 304 ({BagsReturned}/2)\n" +
                         $"{sV} Exchange Vault (4 Notes)\n" +
                         $"{sS} Sphinx Runes (3 Tablets)\n" +
                         $"{sB} Bazaar Stops ({StopsDone}/{totalStops})\n" +
@@ -618,13 +643,17 @@ namespace LostPassenger.FP
             }
             if (endSubText != null)
             {
-                endSubText.text = $"Cracked Vault ({VaultCode}), solved Sphinx ({SphinxOrder[0]}-{SphinxOrder[1]}-{SphinxOrder[2]}) & beat the Keffiyeh Seller!\n" +
-                                  $"Wallet: ${Dollars} USD + EGP  •  Memories: {MemoriesFound}/{totalMemories}  •  Scams Dodged: {ScamsDodged}";
+                string zillaTag = HasTwoZillaCoin ? "FOUND" : "MISSED";
+                endSubText.text =
+                    $"Bags in Room 304: {BagsReturned}/2  •  EGP Vault: {VaultCode}  •  Sphinx: {SphinxOrder[0]}-{SphinxOrder[1]}-{SphinxOrder[2]}\n" +
+                    $"2 Zilla Coin: {zillaTag}  •  Bazaar Stories: {StopsDone}/{totalStops}  •  Memories: {MemoriesFound}/{totalMemories}\n" +
+                    $"Wallet: ${Dollars} USD + EGP  •  Scams Dodged: {ScamsDodged}";
             }
         }
 
         private void Update()
         {
+            if (PauseMenuController.IsPaused) return;
             if (IsRunning && !IsModalOpen)
             {
                 hudRefreshTimer -= Time.deltaTime;

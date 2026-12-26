@@ -71,7 +71,7 @@ namespace LostPassenger.FP
                     Completed = true;
                     ExchangeDone = true;
                     dir.AddDollars(10);
-                    AirportAudio.Instance?.PlayPickup();
+                    AirportAudio.Instance?.PlayCashRegister();
                     FriendsPatienceHUD.Instance?.AddPatience(6f, "Got Downtown Voucher!");
                     dir.ShowBanner($"DOWNTOWN QUEST ({CompletedCount}/3): +$10 & VOUCHER!", Palette.AccentGold);
                     dir.ShowChat("MONEY CHANGER", "bro USD is useless here too — take this Duty Free voucher + 10 bucks!", Palette.PropTealLight);
@@ -103,6 +103,7 @@ namespace LostPassenger.FP
             if (CompletedCount >= 3)
             {
                 dir.AddDollars(40);
+                AirportAudio.Instance?.PlayCashRegister();
                 FriendsPatienceHUD.Instance?.AddPatience(20f, "DOWNTOWN LEGEND!!");
                 dir.ShowBanner("DOWNTOWN RUN COMPLETE! +$40 USD BONUS!", Palette.AccentGold);
                 dir.ShowChat("CASPER", "OK THAT BUS TRIP WAS WORTH IT!! Grab the green bus back to Giza!", Palette.AccentGold);

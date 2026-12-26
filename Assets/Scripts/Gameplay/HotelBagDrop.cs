@@ -75,10 +75,18 @@ namespace LostPassenger.FP
                 if (lays > 0) inv.AddLays(lays);
                 if (coins > 0) inv.AddCoins(coins);
             }
-            AirportAudio.Instance?.PlayCanClink();
-            FriendsPatienceHUD.Instance?.AddPatience(+14f, $"FOUND {label}!");
-            dir.ShowBanner($"OPENED {label}! +${val} USD & SNACKS!", Palette.AccentGold);
-            dir.ShowChat("CASPER", $"YES!! You got {label} back to Room 304! Found ${val} USD inside!", Palette.PropTealLight);
+            AirportAudio.Instance?.PlayCashRegister();
+            string noteBody = label.Contains("PETER")
+                ? $"Peter's suitcase finally made it inside Room 304! Found ${val} USD plus snacks inside. Crew bags returned: {bagsOpened}/2."
+                : $"Casper's duffel bag is back safe in Room 304! Found ${val} USD, snacks & souvenir coins inside. Crew bags returned: {bagsOpened}/2.";
+            CairoJournal.Instance?.RecordMilestone($"bag_{label}", $"{label} RETURNED", noteBody, "TRIP LOG");
+            FriendsPatienceHUD.Instance?.AddPatience(+14f, $"FOUND {label} ({bagsOpened}/2)!");
+            string bannerTail = bagsOpened >= 2 ? "ALL BAGS SAFE! CHECK VAULT!" : $"({bagsOpened}/2 BAGS)";
+            dir.ShowBanner($"OPENED {label}! +${val} USD • {bannerTail}", Palette.AccentGold);
+            dir.ShowChat("CASPER", bagsOpened >= 2
+                ? $"YES!! Both bags are safe in Room 304! Found ${val} USD inside — now crack the Exchange Vault for EGP!"
+                : $"YES!! You got {label} back to Room 304 ({bagsOpened}/2)! Found ${val} USD inside!", Palette.PropTealLight);
+            dir.NotifyProgressChanged();
         }
     }
 }

@@ -97,7 +97,7 @@ namespace LostPassenger.FP
             dir.player.transform.rotation = Quaternion.Euler(0f, destinationYaw, 0f);
             if (cc != null) cc.enabled = true;
 
-            AirportAudio.Instance?.PlayCanClink();
+            AirportAudio.Instance?.PlayBusDoorChime();
             dir.ShowBanner(paid ? $"CAPITAL BUS 122 (-$2) → {routeLabel}!" : $"CAPITAL BUS 122 (FREE!) → {routeLabel}!", Palette.AccentGold);
             dir.ShowChat("BUS DRIVER", paid ? arrivalLine : "no $2 fare? hop in the back this once my friend! " + arrivalLine, Palette.PropTealLight);
         }
@@ -110,7 +110,8 @@ namespace LostPassenger.FP
 
             fadeCanvas.gameObject.SetActive(true);
             fadeText.text = $"CAPITAL BUS 122\n→  {routeLabel}";
-            AirportAudio.Instance?.PlayDoorOpen();
+            AirportAudio.Instance?.PlayBusDoorChime();
+            AirportAudio.Instance?.PlayBusEngine();
 
             // Fade to black
             float t = 0f;

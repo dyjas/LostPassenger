@@ -31,6 +31,7 @@ namespace LostPassenger.FP
                     l.MarkDelivered();
                     totalDelivered++;
                     totalEarned += val;
+                    AirportAudio.Instance?.PlayCashRegister();
                     dir.AddPhotoBonus(val, $"PAWNED {label}");
                     FriendsPatienceHUD.Instance?.AddPatience(+10f, $"SOLD {label} +${val}");
                 }

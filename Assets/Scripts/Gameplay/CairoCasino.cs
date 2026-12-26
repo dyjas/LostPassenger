@@ -241,7 +241,19 @@ namespace LostPassenger.FP
         {
             var dir = CairoDirector.Instance;
             dir?.AddDollars(payout);
-            AirportAudio.Instance?.PlayCanClink();
+            if (huge)
+            {
+                AirportAudio.Instance?.PlayCashRegister();
+                AirportAudio.Instance?.PlaySlotWin();
+            }
+            else if (payout >= 20)
+            {
+                AirportAudio.Instance?.PlayCashRegister();
+            }
+            else
+            {
+                AirportAudio.Instance?.PlaySlotWin();
+            }
             SetStatus(msg, Palette.PropTealLight);
             if (huge)
             {
@@ -407,6 +419,7 @@ namespace LostPassenger.FP
             bjPlayer.Add(DrawCard()); bjDealer.Add(DrawCard());
             bjInRound = true;
             bjRevealDealer = false;
+            AirportAudio.Instance?.PlayCardFlip();
             RefreshBlackjackUI();
 
             if (HandValue(bjPlayer) == 21)
@@ -428,7 +441,7 @@ namespace LostPassenger.FP
         {
             if (!bjInRound) return;
             bjPlayer.Add(DrawCard());
-            AirportAudio.Instance?.PlayCanClink();
+            AirportAudio.Instance?.PlayCardFlip();
             RefreshBlackjackUI();
 
             int pv = HandValue(bjPlayer);
@@ -450,6 +463,7 @@ namespace LostPassenger.FP
         {
             if (!bjInRound) return;
             bjRevealDealer = true;
+            AirportAudio.Instance?.PlayCardFlip();
             while (HandValue(bjDealer) < 17) bjDealer.Add(DrawCard());
             bjInRound = false;
             RefreshBlackjackUI();
@@ -483,6 +497,7 @@ namespace LostPassenger.FP
                 if (slotTickTimer <= 0f)
                 {
                     slotTickTimer = 0.06f;
+                    AirportAudio.Instance?.PlaySlotTick();
                     if (slotReelTexts != null)
                     {
                         for (int i = 0; i < 3 && i < slotReelTexts.Length; i++)
@@ -505,6 +520,7 @@ namespace LostPassenger.FP
                 {
                     float progress = 1f - Mathf.Clamp01(rouletteTimer / 1.8f);
                     rouletteTickTimer = Mathf.Lerp(0.04f, 0.22f, progress * progress);
+                    AirportAudio.Instance?.PlaySlotTick();
                     ShowRouletteNumber(Random.Range(0, 37));
                 }
                 if (rouletteTimer <= 0f) FinishRouletteSpin();
